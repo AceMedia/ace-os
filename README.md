@@ -62,9 +62,11 @@ It should support as much of the Python ecosystem as possible, PyWheels especial
 
 **9. Extensible.** A plugin surface and config model, with a capability and approval gate so approved people can build deeper modules. Nothing deep ships by default.
 
-**10. My own brand and browser.** Ace Media visual identity throughout, and if the Eiger browser grows into a fuller browser its default home points at my own sites and work.
+**10. A native assistant.** A first-class, OS-wide AI assistant running a lightweight local model, local-first and offline-capable, with the same confirm-before-acting, no-offensive-capability posture as the rails.
 
-**11. Release discipline.** Dev, beta and main channels with a clean update path and a rollback I trust, plus the standing developer build with the extra bits.
+**11. My own brand and browser.** Ace Media visual identity throughout, and if the Eiger browser grows into a fuller browser its default home points at my own sites and work.
+
+**12. Release discipline.** Dev, beta and main channels with a clean update path and a rollback I trust, plus the standing developer build with the extra bits.
 
 ## Visual identity
 
@@ -73,6 +75,12 @@ Ace OS wears the Ace Media brand: the Ace Media logo, the styling from acemedia.
 ## The browser
 
 If I build or expand the Eiger browser into a fuller browser for the OS, its default homepage and suggestions point at my **own** projects, websites and work: acemedia.ninja, acemedia.host and my own sites. Client work that I host counts as my own work and points at my site. It does **not** default to the client-facing sites themselves (not Paddy Power News, not the IG or Egbert Taylor sites). My website is the default.
+
+## The assistant
+
+Ace OS has a native AI assistant as a first-class, OS-wide capability, not a feature buried in one app. It runs a lightweight local model on the device (LiquidAI LFM2.5 2.6B Q4_K_M is the starting default, and I like it), with other local or remote models pluggable through a thin interface. It is local-first and works offline, reaching out only when I have chosen a remote model and allowed it.
+
+It can act on the machine and the rails, but always through the same safety posture as everything else here: honest and confirm before acting, no offensive capability, receive-only on the rails with an explicit Allow-sending step, and rail-arbitration so it waits its turn for a radio. A battery and brown-out gate keeps a heavy prompt from flattening the device. It reaches the system and rails only through the OS service boundaries (so it sits alongside the radios and the plugin surface), never by a back door. In the current AIO v2 app this is going in as a chat tab; in Ace OS it is promoted to an OS service any surface can summon.
 
 ## A near-term bridge (before Ace OS)
 
