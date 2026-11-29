@@ -4,44 +4,64 @@ This is the order I am going to attack Ace OS in, and what unblocks what. It is 
 
 ## Where I am
 
-Planning. Repo created, vision written, workstreams scoped as issues. No OS code yet. The next real step is the base image, because almost everything else sits on top of it.
+Planning. Repo created, vision written, workstreams scoped as issues. No OS code yet. Two things come before the first OS layer: assessing what I already run on AceHost and the Ace Pi, and standing up the WSL path so I can iterate without an SD card. Then the base image, because almost everything else sits on top of it.
+
+## The relationship to remember
+
+Ace OS does not replace AceHost. AceHost is the hosting and it stays. Ace OS is the local and device OS, and the two coexist. There is always a developer build with the extra bits that I run myself. The plan below is for the local OS.
 
 ## The order of attack
 
-I am building this in layers, bottom up, because each layer is the ground the next one stands on. The one exception is the WSL path, which I want running early and in parallel so I can iterate on the GUI without reaching for an SD card every time.
+Bottom up, because each layer is the ground the next one stands on. Two tracks run alongside from the start: the WSL dev path, and the assessment and carry-over work.
 
-### Phase 0: foundations (unblocks everything)
-1. **Base image and kernel.** Pick the base, lock the kernel family to the uConsole's, get the device tree and overlays right for the hardware. Nothing else is real until this boots.
-2. **Boot and SD imaging.** A reproducible image build and a flash-to-SD workflow, so I can test-boot on a spare card without touching my daily setup. This is the safety net for all later work.
+### Phase 0: know what I have, and set up to iterate
+1. **Assess AceHost and the Ace Pi.** Go through what I already run and configure, and capture what Ace OS should reuse. This feeds everything.
+2. **WSL dev and test path.** Stand this up early so I can iterate on the GUI and plumbing before each change goes near hardware.
 
-### Phase 1: the machine becomes mine (the core idea)
-3. **GUI as shell.** `ops_gui` as the session I boot into: compositor, launcher, recovery. This is the heart of the whole project.
-4. **Terminal and TTY switching.** Switch from the GUI to a real terminal and back, like the uConsole does now. Needed before I would trust the GUI-as-shell on a machine I depend on, because it is my escape hatch.
+### Phase 1: foundations (unblocks everything)
+3. **Base image and kernel.** Pick a lean base, lock the kernel family to the uConsole's, get the device tree and overlays right. Keep it small.
+4. **Boot, SD and USB imaging.** A reproducible image build small enough to live on a USB stick, and a flash-to-SD workflow, so I can test-boot without touching my daily setup.
+5. **Python ecosystem support.** Make as much of the Python ecosystem work as possible, PyWheels especially, because so much of what I build needs it.
 
-### Phase 2: it goes everywhere
-5. **Hardware variants.** Make the one image adapt across the uConsole and other Pis including Ace Pi. Hardware abstraction so I am not maintaining a build per machine.
-6. **Connectivity and radios.** Promote the uConsole rails ethos (GPS, LoRa and mesh, SDR, Wi-Fi, Bluetooth) to first-class OS services rather than app-level pokes.
+### Phase 2: the machine becomes mine
+6. **GUI as shell.** `ops_gui` as the session I can boot into: the AIO rails GUI as the face of the machine.
+7. **Profiles and modes.** Full desktop experience, and a device and kiosk mode that boots straight into the rails GUI, configurable per device.
+8. **Terminal and TTY switching.** Switch from the GUI to a real terminal and back, like the uConsole does now. My escape hatch.
+9. **Visual identity and branding.** The Ace Media brand throughout: logo, the acemedia.ninja and acemedia.host styling, the uConsole GUI styling.
 
-### Phase 3: it does the big jobs
-7. **Gaming layer.** Proton and Steam, the GPU and driver story, applied where the hardware suits it (desktop-class rather than handheld).
-8. **Extensibility, plugins and config.** A plugin surface and a config model, with a capability and approval gate so approved people can build deeper modules. Nothing deep ships by default.
+### Phase 3: it goes everywhere
+10. **Hardware variants.** One image adapting across the uConsole, Ace Pi and other Pis.
+11. **Alternative platforms.** macOS and MacBook (Apple Silicon vs Intel is an open question), and the Steam Deck as an alternative OS.
+12. **AIO v3 rails (Flipper Zero class).** Research what Flipper Zero class hardware does and plan the v3 rails around it, with room for new rails. Design and plan only, no offensive capability ships.
+13. **Connectivity and radios as OS services.** Promote the uConsole rails ethos (GPS, LoRa and mesh, SDR, Wi-Fi, Bluetooth) to first-class OS services.
 
-### Phase 4: I can live on it
-9. **Release channels and updates.** Dev, beta and main, image updates and a rollback I trust. This is what turns a thing I test-boot into a thing I run.
+### Phase 4: it connects my world
+14. **Clustering and shared processing.** Multiple Pis coexist and share processing, extending to a PC when needed.
+15. **Network detection of rail devices.** Detect uConsole and rail devices on the network and offer their UI and connection across the whole network.
+16. **Near-term bridge.** In the current uConsole app, before Ace OS: a local server and web UI with full parity that streams the GUI to a browser for remote control. A stepping stone, doable now.
+
+### Phase 5: it does the big jobs
+17. **Gaming layer.** Steam fullscreen, Big Picture, gamescope and Proton, applied where the hardware suits it, and on the Steam Deck.
+18. **Extensibility, plugins and config.** A plugin surface and config model with a capability and approval gate. Nothing deep ships by default.
+19. **Eiger browser.** If it grows into a fuller browser, its default home points at my own sites and work, not client-facing sites.
+
+### Phase 6: I can live on it
+20. **Release channels and updates.** Dev, beta and main, image updates and a rollback I trust, plus the standing developer build.
 
 ### Running alongside, from early on
-- **WSL dev and test path.** Stand this up during Phase 0 and 1 so I can iterate on the GUI and the plumbing under WSL before each change has to go near real hardware.
-- **Learnings carry-over.** Keep `docs/learnings-carry-over.md` current as I lift patterns from AceHost, the Pi and aiov2_ctl, so the knowledge moves with the project.
+- **Ace Pi backup.** Back up the Ace Pi this is planned on into its own separate private repo, so its setup can be rolled out onto another device. Secrets handled carefully and never committed. Scope and secret handling to be confirmed before anything is created or pushed.
+- **Learnings carry-over.** Keep `docs/learnings-carry-over.md` current as I lift patterns across, so the knowledge moves with the project.
 
 ## What unblocks what
 
-- Base image unblocks everything. It is step one for a reason.
-- SD imaging unblocks safe testing of every later layer.
-- GUI as shell unblocks terminal switching, and both together are the minimum that makes this feel like Ace OS rather than a themed Linux.
-- Hardware variants and the radio services can go in parallel once the GUI shell is stable, because they touch different parts.
-- Gaming and plugins are later: they matter, but they do not block the core identity of the OS.
+- Assessing AceHost and the Ace Pi feeds the base image, the services and the carry-over doc.
+- Base image unblocks everything on the OS side. SD and USB imaging unblock safe testing of every later layer.
+- GUI as shell unblocks profiles, terminal switching and branding.
+- Hardware variants and the radio and rail services can go in parallel once the GUI shell is stable.
+- Clustering and network detection build on the services and the networked mindset the near-term bridge proves.
+- Gaming, plugins and the browser are later: they matter, but they do not block the core identity of the OS.
 - Release channels come once there is something worth shipping on channels.
 
 ## How I will know a layer is done
 
-Each workstream issue carries its own "how it is tested" section. In general: it boots, it survives a reboot, I can get to a terminal, and a bad state is recoverable from the SD card without losing my daily machine. If a layer cannot pass that bar it is not done, it is in progress.
+Each workstream issue carries its own "how it is tested" section. In general: it boots, it survives a reboot, I can get to a terminal, the image stays small enough for its target, and a bad state is recoverable from the SD card without losing my daily machine. If a layer cannot pass that bar it is not done, it is in progress.

@@ -2,6 +2,12 @@
 
 Ace OS is not a blank sheet. I have already built and run the pieces it ties together, and the point of this doc is to make sure that knowledge moves into the OS instead of being relearned. This is where I capture what to reuse from each island, and the traps I already know about.
 
+Before I build the OS I go and assess what I already run, chiefly on AceHost and on the Ace Pi this is being planned on, and distil the good decisions out of them. Ace OS should be the portable version of what already works, not a fresh guess.
+
+## Ace OS and AceHost coexist
+
+Worth stating plainly so the carry-over stays honest: Ace OS does not replace AceHost. AceHost is the hosting and it stays. Ace OS is the local and device OS, and the two work together. There is always a developer build with the extra bits that I run myself. So when I lift something from AceHost, I am lifting a pattern or a decision into the local OS, not moving AceHost onto it.
+
 ## From aiov2_ctl (the AIO v2 control app)
 
 This is the closest thing to a prototype Ace OS already has.
@@ -20,7 +26,13 @@ This is the closest thing to a prototype Ace OS already has.
 ## From AceHost
 
 - The hosting and deployment discipline is the model for the OS update and channel story. Clean deploys, known-good states, rollbacks I trust.
-- Whatever connective services live on AceHost are candidates for the "one connective OS" promise. The OS should be able to reach my world the way AceHost already does, rather than each machine being an island.
+- Whatever connective services live on AceHost are candidates for the connective, networked side of the OS. The OS should be able to reach my world the way AceHost already does, rather than each machine being an island. AceHost stays as the hosting; the OS carries the pattern, not the host.
+- The Ace Media brand lives here (logos at `acemedia.host/ace-logo.svg` and `ace-logo-pixel.svg`, brand marks under `acemedia.host/assets/icons/`, palette deep navy `#10233a`, mid blue `#336699`, orange accent `#f39510`). That is the OS visual identity, so the assessment should capture the brand tokens as well as the config.
+
+## The assessment itself
+
+- Go through AceHost's config and setup and the Ace Pi's, and write down what Ace OS should reuse: service patterns, deploy and rollback discipline, the connective glue, the brand tokens.
+- The Ace Pi gets its own separate private backup repo so its setup can be rolled out onto another device. Secrets are handled carefully and never committed. That backup is itself a form of assessment: deciding what matters enough to capture is the same question as what Ace OS should carry.
 
 ## Traps I already know about
 

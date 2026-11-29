@@ -4,50 +4,85 @@ This is my planning repo for Ace OS, the AIO v3 operating system. There is no OS
 
 ## What Ace OS is
 
-Ace OS is a ground-up Linux operating system where the OS itself **is** the uConsole GUI app. Today, on the AIO v2 setup, I boot into Linux and then run `ops_gui` on top of it as an application. With Ace OS that flips around. The GUI app becomes the shell, the compositor and the launcher, and it is the thing I boot straight into. There is no desktop environment underneath it that I have to think about. The app is the system.
+Ace OS is a ground-up, lightweight Linux operating system that I fully control, build and configure myself, based on everything I have already built. It is the local and device OS for my world: desktops, handhelds and the Pis I run at home. Where the GUI face matters, the OS itself **is** the uConsole GUI app. Today, on the AIO v2 setup, I boot into Linux and then run `ops_gui` on top of it as an application. With Ace OS that flips around. The GUI app becomes the shell I can boot straight into, and the machine behaves like my machine from first boot.
 
-I still get a real terminal. Exactly like the current uConsole, I can switch from the GUI into a TTY and back by switching screens, so nothing is hidden from me and I never lose the Linux underneath. The difference is that the graphical face of the machine is mine, built the way I want it, from first boot.
+I still get a real terminal. Exactly like the current uConsole, I can switch from the GUI into a TTY and back by switching screens, so nothing is hidden from me and I never lose the Linux underneath.
 
-Same kernel family as the uConsole I run now: Raspberry Pi CM4 class hardware. I am not changing architecture. I am building the layer that sits on that kernel and makes the machine behave like my machine.
+## How it relates to AceHost (important)
+
+Ace OS does **not** replace AceHost. AceHost stays, and it is the hosting. Ace OS is the local and device OS that runs on the machines in front of me, and the two coexist. Ace OS complements AceHost for my own personal and developer build before anything goes public: there is always a developer build, the one with the extra bits, that I run myself.
+
+Part of building Ace OS is going and assessing what I have already set up on AceHost and on the Ace Pi this is being planned on, and learning from both. The OS should be the distilled, portable version of the good decisions already living on those machines, not a fresh guess.
 
 ## Why I am doing this
 
-I have built a lot of separate things. AceHost, the Pi (Ace Pi), the uConsole with its AIO v2 control app, the radios and rails ethos around it. They all work, but they are separate islands and I am the only connective tissue between them. I want one OS that ties the whole lot together, that carries over everything I have learned building those islands, and that does everything I need on whatever hardware I put it on.
+I have built a lot of separate things. AceHost, the Pi (Ace Pi), the uConsole with its AIO v2 control app, the radios and rails ethos around it. They all work, but they are separate islands and I am the only connective tissue between them. I want one lightweight OS that ties the local side of my world together, that carries over everything I have learned, and that I control top to bottom.
 
 AIO v2 is an app that runs on an OS. AIO v3 is the OS. That is the jump.
 
+## Two ways it runs
+
+Configurable per device:
+
+- **Full desktop.** A proper desktop experience when the machine is a desktop or a laptop.
+- **Device and kiosk mode.** Boots straight into the AIO rails GUI (today's `ops_gui`), for the uConsole and appliance-style machines.
+
+Both keep the screen-switch to a real terminal and back, like the current uConsole.
+
+## Where it boots
+
+Small and lightweight is a requirement, not a nice-to-have, because of where it has to fit:
+
+- A separate **SD card**, so I can test-boot without touching my daily setup.
+- A **USB stick**, which means the image has to stay small enough to live and run from a USB stick.
+- **Various Raspberry Pis**, including the uConsole and the Ace Pi.
+- **macOS and a MacBook** (Apple Silicon vs Intel feasibility is an open question).
+- The **Steam Deck** as an alternative OS.
+- **WSL** as an early dev and test path wherever that is feasible.
+
+It should support as much of the Python ecosystem as possible, PyWheels especially, because so much of what I build leans on it.
+
 ## The pillars
 
-**1. GUI as the OS.** `ops_gui` becomes the session you boot into: shell, compositor and launcher in one. No separate desktop to fight. The app owns the screen from first boot.
+**1. Mine, lightweight, under my control.** Built and configured by me, from my own stuff, assessing AceHost and the Ace Pi and learning from them. Lean by default.
 
-**2. Terminal switching.** A real TTY one screen-switch away, and back to the GUI the same way, just like the uConsole does now. The Linux underneath is always reachable.
+**2. GUI as the OS.** `ops_gui` as the session I can boot into: the AIO rails GUI as the face of the machine.
 
-**3. Multi-Pi, one image.** It runs on the uConsole, and it runs on other Raspberry Pis including my Ace Pi. One image that adapts to the hardware it finds, rather than a separate build per machine.
+**3. Desktop or kiosk, per device.** A full desktop experience, or boot straight into the rails GUI, configurable per machine.
 
-**4. SD-card boot.** I can flash it to a spare SD card and test-boot it without touching my current working setup. That is non-negotiable. I need to try it and still have my daily machine intact.
+**4. Terminal switching.** A real TTY one screen-switch away and back, like the uConsole now.
 
-**5. WSL test path.** Wherever it is feasible, I can validate parts of it under Windows Subsystem for Linux as an early dev and test loop, before anything touches real hardware.
+**5. Boots anywhere small.** SD, USB stick, Pis, macOS, Steam Deck, WSL for dev. Small image.
 
-**6. Proton gaming.** On suitable hardware it is a proper gaming Linux PC, full Proton and Steam stack. On the handheld it degrades gracefully to what the hardware can do.
+**6. AIO v3 rails.** The next hardware generation is based on Flipper Zero class hardware. Plan the rails around what that does (sub-GHz, NFC, RFID, infrared, iButton, GPIO) with room for new rails later. Research and plan only, no offensive capability ships.
 
-**7. Connective and extensible.** One OS that ties my world together, with a plugin surface so I (and, for approved people only, deeper modules) can hook in. Nothing invasive ships by default.
+**7. Gaming.** Steam fullscreen, Big Picture, gamescope and Proton, so it doubles as a gaming OS and runs on the Steam Deck.
 
-## Release discipline
+**8. Connective across the network.** Clustering so Pis share processing and extend to a PC, and network detection so the OS finds my rail devices and offers their UI across the whole network.
 
-I run the AIO v2 app on dev, beta and main channels with a clean update path, and I want the OS to mirror that where it fits. Dev for me breaking things, beta for the brave, main for the machine I actually depend on. Image updates with a rollback I trust, so a bad update never bricks the machine I am standing in front of.
+**9. Extensible.** A plugin surface and config model, with a capability and approval gate so approved people can build deeper modules. Nothing deep ships by default.
 
-## How it relates to aiov2_ctl
+**10. My own brand and browser.** Ace Media visual identity throughout, and if the Eiger browser grows into a fuller browser its default home points at my own sites and work.
 
-- **aiov2_ctl (AIO v2)** is the control app I run today on the uConsole. It assumes an OS beneath it.
-- **Ace OS (AIO v3)** promotes that app to the OS itself. The GUI I already know becomes the shell I boot into, and the radios, tools and rails I have wired up become first-class OS services rather than things the app pokes at.
+**11. Release discipline.** Dev, beta and main channels with a clean update path and a rollback I trust, plus the standing developer build with the extra bits.
 
-The v2 app is both the prototype and the proof. It already does the hard parts (the GUI, the radio rails, the screen switching) as an app. v3 is me taking what works and rebuilding it as the system, not a guest on the system.
+## Visual identity
+
+Ace OS wears the Ace Media brand: the Ace Media logo, the styling from acemedia.ninja and acemedia.host, and the uConsole GUI styling. The brand assets live on my box (the sites are under `/var/www/html`, the logos at `acemedia.host/ace-logo.svg` and `acemedia.host/ace-logo-pixel.svg`, brand marks under `acemedia.host/assets/icons/`). The core palette is deep navy `#10233a`, mid blue `#336699` and the orange accent `#f39510` on white.
+
+## The browser
+
+If I build or expand the Eiger browser into a fuller browser for the OS, its default homepage and suggestions point at my **own** projects, websites and work: acemedia.ninja, acemedia.host and my own sites. Client work that I host counts as my own work and points at my site. It does **not** default to the client-facing sites themselves (not Paddy Power News, not the IG or Egbert Taylor sites). My website is the default.
+
+## A near-term bridge (before Ace OS)
+
+Separate from the OS and doable now in the current uConsole app: a local server and web UI with full parity that streams the current GUI into a web UI, so the uConsole can be controlled remotely from a browser. I am capturing it here as a planned bridge deliverable because it is a stepping stone to the connective, networked side of Ace OS.
 
 ## How this repo is laid out
 
 - `README.md` (this file): the vision and the pillars.
 - `PLAN.md`: the order of attack, what unblocks what, and where I am.
-- `docs/learnings-carry-over.md`: what I am reusing from AceHost, the Pi and aiov2_ctl, so I do not relearn it.
+- `docs/learnings-carry-over.md`: what I am reusing and the assessment of AceHost and the Ace Pi.
 - GitHub issues: one epic that holds the vision and a checklist, with a sub-issue per workstream.
 
 Planning only for now. When an issue is scoped well enough to build, that is when code starts.
