@@ -44,7 +44,7 @@ Bottom up, because each layer is the ground the next one stands on. Two tracks r
 17. **Gaming layer.** Steam fullscreen, Big Picture, gamescope and Proton, applied where the hardware suits it, and on the Steam Deck.
 18. **Extensibility, plugins and config.** A plugin surface and config model with a capability and approval gate. Nothing deep ships by default.
 19. **Native AI assistant.** A first-class, OS-wide assistant running a lightweight local model (LFM2.5 as default, others pluggable), local-first and offline-capable, acting on the machine and rails through the service boundaries and the same confirm, no-offensive and Allow-sending gates, with a battery and brown-out gate for heavy prompts.
-20. **Eiger browser.** If it grows into a fuller browser, its default home points at my own sites and work, not client-facing sites.
+20. **IGA browser.** If it grows into a fuller browser, its default home points at my own sites and work, not client-facing sites.
 
 ### Phase 6: I can live on it
 20. **Release channels and updates.** Dev, beta and main, image updates and a rollback I trust, plus the standing developer build.

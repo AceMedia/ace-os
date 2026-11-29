@@ -64,7 +64,7 @@ It should support as much of the Python ecosystem as possible, PyWheels especial
 
 **10. A native assistant.** A first-class, OS-wide AI assistant running a lightweight local model, local-first and offline-capable, with the same confirm-before-acting, no-offensive-capability posture as the rails.
 
-**11. My own brand and browser.** Ace Media visual identity throughout, and if the Eiger browser grows into a fuller browser its default home points at my own sites and work.
+**11. My own brand and browser.** Ace Media visual identity throughout, and if the IGA browser grows into a fuller browser its default home points at my own sites and work.
 
 **12. Release discipline.** Dev, beta and main channels with a clean update path and a rollback I trust, plus the standing developer build with the extra bits.
 
@@ -74,7 +74,7 @@ Ace OS wears the Ace Media brand: the Ace Media logo, the styling from acemedia.
 
 ## The browser
 
-If I build or expand the Eiger browser into a fuller browser for the OS, its default homepage and suggestions point at my **own** projects, websites and work: acemedia.ninja, acemedia.host and my own sites. Client work that I host counts as my own work and points at my site. It does **not** default to the client-facing sites themselves (not Paddy Power News, not the IG or Egbert Taylor sites). My website is the default.
+If I build or expand the IGA browser into a fuller browser for the OS, its default homepage and suggestions point at my **own** projects, websites and work: acemedia.ninja, acemedia.host and my own sites. Client work that I host counts as my own work and points at my site. It does **not** default to the client-facing sites themselves (not Paddy Power News, not the IG or Egbert Taylor sites). My website is the default.
 
 ## The assistant
 
