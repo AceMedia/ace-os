@@ -31,7 +31,7 @@ Bottom up, because each layer is the ground the next one stands on. Two tracks r
 
 ### Phase 3: it goes everywhere
 10. **Hardware variants.** One image adapting across the uConsole, Ace Pi and other Pis.
-11. **Alternative platforms.** macOS and MacBook (Apple Silicon vs Intel is an open question), and the Steam Deck as an alternative OS.
+11. **Alternative platforms.** macOS and MacBook on both Apple Silicon and Intel (Intel first, Apple Silicon harder), and the Steam Deck as an alternative OS.
 12. **AIO v3 rails (Flipper Zero class).** Research what Flipper Zero class hardware does and plan the v3 rails around it, with room for new rails. Design and plan only, no offensive capability ships.
 13. **Connectivity and radios as OS services.** Promote the uConsole rails ethos (GPS, LoRa and mesh, SDR, Wi-Fi, Bluetooth) to first-class OS services.
 
@@ -49,7 +49,7 @@ Bottom up, because each layer is the ground the next one stands on. Two tracks r
 20. **Release channels and updates.** Dev, beta and main, image updates and a rollback I trust, plus the standing developer build.
 
 ### Running alongside, from early on
-- **Ace Pi backup.** Back up the Ace Pi this is planned on into its own separate private repo, so its setup can be rolled out onto another device. Secrets handled carefully and never committed. Scope and secret handling to be confirmed before anything is created or pushed.
+- **Ace Pi backup.** Back up the Ace Pi this is planned on into its own separate private repo, so its setup can be rolled out onto another device. Scope confirmed (dotfiles, selected /etc, systemd units and crontabs, nginx and apache config, and the /var/www/html stack config), and sensitive files are encrypted into the repo rather than committed in the clear.
 - **Learnings carry-over.** Keep `docs/learnings-carry-over.md` current as I lift patterns across, so the knowledge moves with the project.
 
 ## What unblocks what

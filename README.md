@@ -36,7 +36,7 @@ Small and lightweight is a requirement, not a nice-to-have, because of where it 
 - A separate **SD card**, so I can test-boot without touching my daily setup.
 - A **USB stick**, which means the image has to stay small enough to live and run from a USB stick.
 - **Various Raspberry Pis**, including the uConsole and the Ace Pi.
-- **macOS and a MacBook** (Apple Silicon vs Intel feasibility is an open question).
+- **macOS and a MacBook**, both Apple Silicon and Intel (Intel is the easier path and likely lands first, Apple Silicon is harder and comes after).
 - The **Steam Deck** as an alternative OS.
 - **WSL** as an early dev and test path wherever that is feasible.
 
