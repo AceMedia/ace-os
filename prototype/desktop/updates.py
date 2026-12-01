@@ -9,7 +9,7 @@ import threading
 import tkinter as tk
 from tkinter import ttk
 
-from . import dialog, feedback, store, theme as t
+from . import dialog, feedback, release_channel, store, theme as t
 from .catalogue import MODULES
 
 BUILD_REVISION = Path("/etc/ace-os/build-revision")
@@ -60,11 +60,19 @@ class Updates:
         self.responses = queue.SimpleQueue()
         self.package_text = tk.StringVar(master=root, value="No package check has run.")
         self.source_text = tk.StringVar(master=root, value="No GitHub check has run.")
+        self.release_text = tk.StringVar(master=root, value="No Ace release check has run.")
+        self.release_available = tk.StringVar(master=root)
+        self.announced_release = ""
+        self.root.after(6_000, self.check_release)
         self.root.after(60_000, self.schedule)
 
     @property
     def package_service(self):
         return Path("/run/ace-store.sock").is_socket()
+
+    def check_release(self):
+        if self.package_service and release_channel.SOURCE.is_file():
+            self.run("check-ace")
 
     def schedule(self):
         prefs = self.preferences.values
@@ -76,14 +84,19 @@ class Updates:
     def run(self, action, module=""):
         if self.active:
             return
-        if action != "source":
+        if action in {"check-ace", "install-ace"}:
+            self.release_text.set("Verifying the signed Ace archive…")
+        elif action != "source":
             self.package_text.set("Working with the configured Debian archive…")
         self.active = True
 
         def worker():
             package = None
             remote = None
-            if action != "source":
+            release = None
+            if action in {"check-ace", "install-ace"}:
+                release = store.request(action, module)
+            elif action != "source":
                 task = "refresh"
                 if action == "remove-module":
                     task = "remove-module"
@@ -92,7 +105,9 @@ class Updates:
                 package = store.request(task, module)
             if action in {"check", "scheduled", "source"}:
                 remote = repository_head()
-            self.responses.put((action, package, remote))
+            if action in {"check", "scheduled", "source"} and self.package_service and release_channel.SOURCE.is_file():
+                release = store.request("check-ace", "")
+            self.responses.put((action, package, remote, release))
 
         threading.Thread(target=worker, daemon=True).start()
         self.root.after(120, self.poll)
@@ -107,11 +122,30 @@ class Updates:
 
     def poll(self):
         try:
-            action, package, remote = self.responses.get_nowait()
+            action, package, remote, release = self.responses.get_nowait()
         except queue.Empty:
             self.root.after(120, self.poll)
             return
         self.active = False
+        if release is not None:
+            ok, result = release
+            if not ok:
+                self.release_available.set("")
+                self.release_text.set(str(result))
+            else:
+                version, available = result["installed"], result["available"]
+                self.release_available.set(available)
+                if available:
+                    self.release_text.set(f"Signed Ace update {available} available. Installed version {version}.")
+                    if available != self.announced_release:
+                        self.root.ace_status.set(f"Signed Ace update {available} available")
+                    self.announced_release = available
+                elif result.get("restart"):
+                    self.release_text.set(f"Ace {version} installed and verified. Restart to load the updated desktop.")
+                    self.root.ace_status.set(f"Ace {version} installed · restart to finish")
+                    self.announced_release = ""
+                else:
+                    self.release_text.set(f"Ace {version} is current on the signed channel.")
         if package is not None:
             ok, message = package
             self.package_text.set(message)
@@ -147,10 +181,37 @@ class Updates:
         window = self.window = t.app_window(self.root)
         window.title("Ace Updates")
         width = min(640, self.root.winfo_screenwidth() - 20)
-        window.geometry(f"{width}x{min(620, self.root.winfo_screenheight() - 45)}")
+        window.geometry(f"{width}x{min(740, self.root.winfo_screenheight() - 45)}")
         frame = tk.Frame(window, padx=14, pady=10)
         frame.pack(fill="both", expand=True)
         tk.Label(frame, text="ACE UPDATES", font=(t.PIXEL, 12), fg=t.ORANGE).pack(anchor="w")
+        tk.Label(frame, text="Signed Ace releases", font=(t.BODY, 19)).pack(anchor="w", pady=(8, 2))
+        if self.package_service and release_channel.SOURCE.is_file():
+            tk.Label(frame, textvariable=self.release_text, justify="left",
+                     wraplength=width - 28).pack(anchor="w")
+            release_row = tk.Frame(frame)
+            release_row.pack(fill="x", pady=(3, 0))
+            tk.Button(release_row, text="Check Ace channel", command=self.check_release).pack(side="left")
+
+            def install_release():
+                version = self.release_available.get()
+                if version and dialog.confirm(window, "Install signed Ace update", f"Install Ace {version}?",
+                                              "Install Ace update"):
+                    self.run("install-ace", version)
+
+            install = tk.Button(release_row, text="Install Ace update", command=install_release)
+            install.pack(side="left", padx=6)
+
+            def enable_install(*_):
+                install.configure(state="normal" if self.release_available.get() else "disabled")
+
+            release_trace = self.release_available.trace_add("write", enable_install)
+            window.bind("<Destroy>", lambda event: self.release_available.trace_remove("write", release_trace)
+                        if event.widget is window else None, add="+")
+            enable_install()
+        else:
+            tk.Label(frame, text="No signed Ace channel configured for this session.",
+                     fg=t.MUTED).pack(anchor="w")
         tk.Label(frame, text="System packages and apps", font=(t.BODY, 19)).pack(anchor="w", pady=(12, 4))
         status = tk.Text(frame, height=3, relief="flat", borderwidth=0, wrap="word", padx=6, pady=4)
         status.pack(fill="both", expand=True)
@@ -163,7 +224,7 @@ class Updates:
 
         trace = self.package_text.trace_add("write", show)
         window.bind("<Destroy>", lambda event: self.package_text.trace_remove("write", trace)
-                    if event.widget is window else None)
+                    if event.widget is window else None, add="+")
         show()
         row = tk.Frame(frame)
         row.pack(fill="x", pady=4)

@@ -8,6 +8,7 @@ import struct
 import subprocess
 import sys
 from pathlib import Path
+from . import release_channel
 from .catalogue import APPS, MODULES
 
 
@@ -50,13 +51,18 @@ def main():
     update_action = action in ("refresh", "upgrade") and key == ""
     app_action = action in ("install", "remove") and isinstance(key, str) and key in APPS
     module_action = action == "remove-module" and isinstance(key, str) and key in MODULES
-    if not (update_action or app_action or module_action):
+    release_action = action == "check-ace" and key == "" or (
+        action == "install-ace" and isinstance(key, str) and release_channel.VERSION.fullmatch(key)
+    )
+    if not (update_action or app_action or module_action or release_action):
         return reply(False, "Unknown Ace package request.")
     installed = Path("/etc/ace-os/installed-vm").is_file()
     persistent = ("persistence-label=ACE_DESKTOP_RW" in Path("/proc/cmdline").read_text().split()
                   and shutil.disk_usage("/").total >= 8 * 1024**3)
     if not (installed or persistent):
         return reply(False, "Start the persistent desktop or installed VM to manage apps.")
+    if release_action:
+        return reply(*release_channel.check(key))
     if update_action:
         return update_packages(action)
     if action in ("remove", "remove-module"):

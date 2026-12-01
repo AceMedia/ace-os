@@ -121,6 +121,18 @@ if [[ -f "$store_unit" ]] && ! grep -q '^ConditionPathExists=' "$store_unit"; th
 fi
 install -d root/etc/ace-os
 git -C "$repo" rev-parse --verify HEAD >root/etc/ace-os/build-revision 2>/dev/null || :
+if [[ -n ${ACE_CHANNEL_URL:-}${ACE_CHANNEL_KEYRING:-}${ACE_CHANNEL_BASELINE:-} ]]; then
+    [[ "$ACE_CHANNEL_URL" =~ ^https://[a-zA-Z0-9./:_-]+$ ||
+       "$ACE_CHANNEL_URL" =~ ^http://10\.0\.2\.2:[0-9]+(/[a-zA-Z0-9./_-]*)?$ ]]
+    [[ -s "$ACE_CHANNEL_KEYRING" && -s "$ACE_CHANNEL_BASELINE" ]]
+    [[ $(dpkg-deb -f "$ACE_CHANNEL_BASELINE" Package) == ace-os-desktop ]]
+    install -Dm644 "$ACE_CHANNEL_KEYRING" root/usr/share/keyrings/ace-os-archive.gpg
+    printf 'deb [signed-by=/usr/share/keyrings/ace-os-archive.gpg] %s preview main\n' "${ACE_CHANNEL_URL%/}" \
+        >root/etc/ace-os/update-channel.list
+    install -m644 "$ACE_CHANNEL_BASELINE" root/tmp/ace-os-desktop.deb
+    chroot root dpkg -i /tmp/ace-os-desktop.deb
+    rm -- root/tmp/ace-os-desktop.deb
+fi
 mkdir -p live boot/grub
 python3 - <<'PY'
 import os

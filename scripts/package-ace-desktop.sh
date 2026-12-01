@@ -1,0 +1,19 @@
+#!/bin/bash
+set -euo pipefail
+repo=$(cd "$(dirname "$0")/.." && pwd)
+version=$1
+out=$(realpath -m "$2")
+dpkg --validate-version "$version"
+scratch=$(mktemp -d)
+trap 'rm -rf -- "$scratch"' EXIT
+install -d "$scratch/DEBIAN" "$scratch/opt/ace-os/desktop"
+install -m644 "$repo"/prototype/desktop/*.py "$scratch/opt/ace-os/desktop/"
+cat >"$scratch/DEBIAN/control" <<EOF
+Package: ace-os-desktop
+Version: $version
+Architecture: all
+Maintainer: AceMedia
+Depends: python3-tk
+Description: Ace AIO OS desktop applications and settings
+EOF
+dpkg-deb --build --root-owner-group "$scratch" "$out"
