@@ -7,8 +7,10 @@ import shutil
 import subprocess
 import threading
 import tkinter as tk
+from tkinter import ttk
 
 from . import dialog, feedback, store, theme as t
+from .catalogue import MODULES
 
 BUILD_REVISION = Path("/etc/ace-os/build-revision")
 SHA = re.compile(r"[0-9a-f]{40}")
@@ -39,6 +41,16 @@ def repository_head():
     return head, ""
 
 
+def installed_modules():
+    try:
+        query = subprocess.run(["dpkg-query", "-W", "-f=${Package} ${db:Status-Status}\n", *MODULES],
+                               capture_output=True, text=True, timeout=3)
+    except (OSError, subprocess.TimeoutExpired):
+        return {}
+    installed = {line.split()[0] for line in query.stdout.splitlines() if line.endswith(" installed")}
+    return {label: package for package, label in MODULES.items() if package in installed}
+
+
 class Updates:
     def __init__(self, root, preferences):
         self.root = root
@@ -61,7 +73,7 @@ class Updates:
             self.run("scheduled" if due and prefs["daily_updates"] and self.package_service else "source")
         self.root.after(3_600_000, self.schedule)
 
-    def run(self, action):
+    def run(self, action, module=""):
         if self.active:
             return
         if action != "source":
@@ -72,13 +84,15 @@ class Updates:
             package = None
             remote = None
             if action != "source":
-                task = "upgrade" if action == "upgrade" or (
-                    action == "scheduled" and self.preferences.values["auto_install_updates"]
-                ) else "refresh"
-                package = store.request(task, "")
+                task = "refresh"
+                if action == "remove-module":
+                    task = "remove-module"
+                elif action == "upgrade" or (action == "scheduled" and self.preferences.values["auto_install_updates"]):
+                    task = "upgrade"
+                package = store.request(task, module)
             if action in {"check", "scheduled", "source"}:
                 remote = repository_head()
-            self.responses.put((package, remote))
+            self.responses.put((action, package, remote))
 
         threading.Thread(target=worker, daemon=True).start()
         self.root.after(120, self.poll)
@@ -93,7 +107,7 @@ class Updates:
 
     def poll(self):
         try:
-            package, remote = self.responses.get_nowait()
+            action, package, remote = self.responses.get_nowait()
         except queue.Empty:
             self.root.after(120, self.poll)
             return
@@ -101,7 +115,11 @@ class Updates:
         if package is not None:
             ok, message = package
             self.package_text.set(message)
-            if ok:
+            if ok and action == "remove-module":
+                self.root.ace_status.set(message)
+                if self.window is not None and self.window.winfo_exists():
+                    self.window.event_generate("<<AceModulesChanged>>")
+            elif ok:
                 self.remember("last_update_check", date.today().isoformat())
                 if message.startswith("Installed") or message.startswith("Available"):
                     self.root.ace_status.set(message)
@@ -129,7 +147,7 @@ class Updates:
         window = self.window = t.app_window(self.root)
         window.title("Ace Updates")
         width = min(640, self.root.winfo_screenwidth() - 20)
-        window.geometry(f"{width}x{min(560, self.root.winfo_screenheight() - 45)}")
+        window.geometry(f"{width}x{min(620, self.root.winfo_screenheight() - 45)}")
         frame = tk.Frame(window, padx=14, pady=10)
         frame.pack(fill="both", expand=True)
         tk.Label(frame, text="ACE UPDATES", font=(t.PIXEL, 12), fg=t.ORANGE).pack(anchor="w")
@@ -174,6 +192,33 @@ class Updates:
         if not self.package_service:
             tk.Label(frame, text="Use the persistent desktop or an installed system to manage packages.",
                      fg=t.MUTED, wraplength=width - 25).pack(anchor="w")
+
+        modules = installed_modules()
+        if modules:
+            module_row = tk.Frame(frame)
+            module_row.pack(fill="x", pady=(8, 4))
+            picker = ttk.Combobox(module_row, values=tuple(modules), state="readonly")
+            picker.set(next(iter(modules)))
+            picker.pack(side="left", fill="x", expand=True)
+
+            def remove_module():
+                label = picker.get()
+                if label in modules and dialog.confirm(window, "Remove optional module",
+                                                       f"Remove {label}? Files in your home folder will be kept.",
+                                                       "Remove module"):
+                    self.run("remove-module", modules[label])
+
+            remove = tk.Button(module_row, text="Remove module", state=package_state, command=remove_module)
+            remove.pack(side="left", padx=(8, 0))
+
+            def reload_modules(_):
+                modules.clear()
+                modules.update(installed_modules())
+                picker.configure(values=tuple(modules))
+                picker.set(next(iter(modules), ""))
+                remove.configure(state=package_state if modules else "disabled")
+
+            window.bind("<<AceModulesChanged>>", reload_modules)
 
         tk.Label(frame, text="Ace development on GitHub", font=(t.BODY, 17)).pack(anchor="w", pady=(10, 2))
         tk.Label(frame, textvariable=self.source_text, justify="left", wraplength=width - 25).pack(anchor="w")

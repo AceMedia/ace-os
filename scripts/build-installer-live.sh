@@ -12,7 +12,7 @@ xorriso -osirrox on -indev "$base" -extract /live/filesystem.squashfs base.sqfs 
     -extract /boot/grub/ace-theme.txt ace-theme.txt
 unsquashfs -processors 8 -d root base.sqfs
 install -m644 "$repo"/prototype/{installer,installer_backend,install_profiles}.py root/opt/ace-os/
-install -m644 "$repo"/scripts/{stage-installed-root,install-to-vm-target}.sh root/opt/ace-os/
+install -m644 "$repo"/scripts/{stage-installed-root,install-to-vm-target,package-installed-module}.sh root/opt/ace-os/
 install -m644 "$repo/prototype/"{ace-info,ace-terminal.sh,ace-gaming.py} root/opt/ace-os/
 install -Dm755 "$repo/prototype/ace-info" root/usr/bin/ace-info
 install -Dm644 "$repo/prototype/ace-terminal.sh" root/etc/profile.d/ace-terminal.sh

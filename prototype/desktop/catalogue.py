@@ -6,3 +6,9 @@ APPS = {
     "file-roller": ("Archive Manager", "Browse and extract archives", "file-roller"),
     "firefox-esr": ("Firefox ESR", "Web browser", "firefox-esr"),
 }
+
+MODULES = {
+    "ace-iga": "IGA browser",
+    "ace-ge-proton": "GE-Proton setup",
+    "ace-nexus": "Nexus Launcher",
+}

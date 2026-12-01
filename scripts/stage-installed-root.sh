@@ -55,6 +55,23 @@ elif [[ "$profile" == light ]]; then
     chroot "$target" runuser -u ace -- mkdir -p /home/ace/.config/ace-os
     printf 'Lightweight\n' | chroot "$target" runuser -u ace -- tee /home/ace/.config/ace-os/layout >/dev/null
 fi
+# Live images use a pinned snapshot for reproducible builds. Installed guests receive
+# the signed Debian stable and security indexes for the release they were built on.
+install -d "$target/etc/apt/sources.list.d"
+: >"$target/etc/apt/sources.list"
+cat >"$target/etc/apt/sources.list.d/debian.sources" <<'EOF'
+Types: deb
+URIs: https://deb.debian.org/debian
+Suites: trixie trixie-updates
+Components: main contrib non-free non-free-firmware
+Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
+
+Types: deb
+URIs: https://security.debian.org/debian-security
+Suites: trixie-security
+Components: main contrib non-free non-free-firmware
+Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
+EOF
 rm -f "$target/etc/fstab"
 cat >"$target/etc/fstab" <<EOF
 UUID=$root_uuid / ext4 defaults 0 1

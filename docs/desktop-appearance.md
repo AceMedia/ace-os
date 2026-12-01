@@ -44,10 +44,10 @@ I put Ace Kit's pixel moon and sun beside the clock. The pixels morph as I switc
 
 I enable **Show tester feedback button** in Desktop appearance when I want to send reports from the taskbar. I can write what I tried, expected and saw, then preview the optional screenshot and session diagnostics. For a game crash I can choose a Proton or game text log and edit the last part of it before attaching it.
 
-I can open a GitHub draft or submit from the form using my own signed-in GitHub CLI. The repository is private and my GitHub account needs access. When my version of GitHub CLI supports screenshot attachments, the form can upload the screenshot with the issue. The browser draft path saves the PNG so I can attach it in GitHub. The form only sends the evidence I select.
+I can open a GitHub draft or submit from the form using my own signed-in GitHub CLI. The repository is private and my GitHub account needs access. With GitHub CLI 2.99 or later and repository push access, the form can upload the screenshot with the issue. The browser draft path saves the PNG so I can attach it in GitHub. The form only sends the evidence I select.
 
 ## Ace Updates
 
 I can open **Updates** from Start, Settings or Notifications. It checks the configured signed Debian archive, shows available package updates and lets me install them. I can opt into a daily check and automatic installation while the full desktop is running. I can also open the optional app manager from here to uninstall supported packages.
 
-Ace Updates checks GitHub development activity separately and notices a new revision on main when my GitHub CLI account can read the repository. A development commit doesn't replace my installed image. The prototype archive is still pinned to the build snapshot, and bundled Ace modules still need their own update and removal path.
+Ace Updates checks GitHub development activity separately and notices a new revision on main when my GitHub CLI account can read the repository. A development commit doesn't replace my installed image. The live image uses the build snapshot. Fresh installs use Debian's signed stable, updates and security archives. Newly installed IGA, GE-Proton setup and Nexus Launcher modules can be removed from Ace Updates. Their per-user runtimes and data stay in the home folder. A dedicated Ace module release channel is still to come.

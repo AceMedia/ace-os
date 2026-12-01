@@ -8,7 +8,7 @@ import struct
 import subprocess
 import sys
 from pathlib import Path
-from .catalogue import APPS
+from .catalogue import APPS, MODULES
 
 
 def reply(ok, message):
@@ -17,8 +17,7 @@ def reply(ok, message):
 
 def update_packages(action):
     environment = {**os.environ, "DEBIAN_FRONTEND": "noninteractive", "LC_ALL": "C"}
-    updated = subprocess.run(["apt-get", "-o", "Acquire::Check-Valid-Until=false", "-o",
-                              "APT::Update::Error-Mode=any", "update"],
+    updated = subprocess.run(["apt-get", "-o", "APT::Update::Error-Mode=any", "update"],
                              capture_output=True, text=True, timeout=200, env=environment)
     if updated.returncode:
         return reply(False, (updated.stderr or updated.stdout).strip()[-500:])
@@ -50,7 +49,8 @@ def main():
             action, key = json.loads(stream.readline(512))
     update_action = action in ("refresh", "upgrade") and key == ""
     app_action = action in ("install", "remove") and isinstance(key, str) and key in APPS
-    if not (update_action or app_action):
+    module_action = action == "remove-module" and isinstance(key, str) and key in MODULES
+    if not (update_action or app_action or module_action):
         return reply(False, "Unknown Ace package request.")
     installed = Path("/etc/ace-os/installed-vm").is_file()
     persistent = ("persistence-label=ACE_DESKTOP_RW" in Path("/proc/cmdline").read_text().split()
@@ -59,13 +59,15 @@ def main():
         return reply(False, "Start the persistent desktop or installed VM to manage apps.")
     if update_action:
         return update_packages(action)
-    if action == "remove":
+    if action in ("remove", "remove-module"):
         # dpkg refuses to break reverse dependencies and only removes this package.
-        result = subprocess.run(["dpkg", "--remove", key + ":amd64"], capture_output=True,
+        package = key if module_action else key + ":amd64"
+        result = subprocess.run(["dpkg", "--remove", package], capture_output=True,
                                 text=True, timeout=200)
         if result.returncode:
             return reply(False, (result.stderr or result.stdout).strip()[-450:])
-        return reply(True, f"{APPS[key][0]} removed.")
+        name = MODULES[key] if module_action else APPS[key][0]
+        return reply(True, f"{name} removed.")
     commands = [
         ["apt-get", "-o", "Acquire::Check-Valid-Until=false", "update"],
         ["apt-get", "-y", "--no-remove", "--no-install-recommends", "install", key + ":amd64"],

@@ -99,14 +99,6 @@ if (( $# )); then
         umount "$target/proc"
     fi
     rm -r -- "$target$app_root"
-    for app in "$@"; do
-        if [[ $app == iga ]]; then
-            iga="$medium/install/apps/iga"
-            install -d "$target/opt/ace-os/iga"
-            install -m644 "$iga/"{iga.py,browser.py,LICENSE} "$target/opt/ace-os/iga/"
-            install -Dm644 "$iga/iga.desktop" "$target/usr/share/applications/iga.desktop"
-        fi
-    done
 fi
 gaming_entry() {
     local name=$1 label=$2 command=$3
@@ -121,11 +113,11 @@ for app in "$@"; do
             install -d "$target/etc/ace-os"
             touch "$target/etc/ace-os/steam-proton-setup"
             ;;
-        ge-proton)
-            gaming_entry ace-ge-proton 'GE-Proton setup' 'xterm -hold -e /usr/bin/python3 /opt/ace-os/ace-gaming.py ge-proton'
-            ;;
-        nexus)
-            gaming_entry ace-nexus 'Nexus Launcher' 'xterm -hold -e /usr/bin/python3 /opt/ace-os/ace-gaming.py nexus'
+        iga|ge-proton|nexus)
+            bundle="/tmp/ace-$app-module.deb"
+            bash /opt/ace-os/package-installed-module.sh "$app" "$medium/install/apps/$app" "$target$bundle"
+            chroot "$target" dpkg --install "$bundle"
+            rm -- "$target$bundle"
             ;;
     esac
 done
