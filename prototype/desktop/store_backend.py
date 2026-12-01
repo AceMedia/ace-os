@@ -17,7 +17,8 @@ def reply(ok, message):
 
 def update_packages(action):
     environment = {**os.environ, "DEBIAN_FRONTEND": "noninteractive", "LC_ALL": "C"}
-    updated = subprocess.run(["apt-get", "-o", "Acquire::Check-Valid-Until=false", "update"],
+    updated = subprocess.run(["apt-get", "-o", "Acquire::Check-Valid-Until=false", "-o",
+                              "APT::Update::Error-Mode=any", "update"],
                              capture_output=True, text=True, timeout=200, env=environment)
     if updated.returncode:
         return reply(False, (updated.stderr or updated.stdout).strip()[-500:])

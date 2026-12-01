@@ -129,12 +129,12 @@ class Updates:
         window = self.window = t.app_window(self.root)
         window.title("Ace Updates")
         width = min(640, self.root.winfo_screenwidth() - 20)
-        window.geometry(f"{width}x{min(460, self.root.winfo_screenheight() - 45)}")
+        window.geometry(f"{width}x{min(560, self.root.winfo_screenheight() - 45)}")
         frame = tk.Frame(window, padx=14, pady=10)
         frame.pack(fill="both", expand=True)
         tk.Label(frame, text="ACE UPDATES", font=(t.PIXEL, 12), fg=t.ORANGE).pack(anchor="w")
         tk.Label(frame, text="System packages and apps", font=(t.BODY, 19)).pack(anchor="w", pady=(12, 4))
-        status = tk.Text(frame, height=5, relief="flat", borderwidth=0, wrap="word", padx=6, pady=4)
+        status = tk.Text(frame, height=3, relief="flat", borderwidth=0, wrap="word", padx=6, pady=4)
         status.pack(fill="both", expand=True)
 
         def show(*_):
@@ -152,19 +152,25 @@ class Updates:
         package_state = "normal" if self.package_service else "disabled"
         tk.Button(row, text="Check for updates", state=package_state,
                   command=lambda: self.run("check")).pack(side="left")
-        tk.Button(row, text="Install available updates", state=package_state,
+        tk.Button(row, text="Install updates", state=package_state,
                   command=lambda: self.run("upgrade") if dialog.confirm(
                       window, "Install package updates", "Update installed packages from the configured Debian archive?",
                       "Install updates") else None).pack(side="left", padx=6)
-        tk.Button(row, text="Manage optional apps",
-                  command=lambda: store.open_store(self.root)).pack(side="right")
-        for key, title in (("daily_updates", "Check the package archive once a day"),
-                           ("auto_install_updates", "Install available package updates on scheduled checks")):
-            flag = tk.BooleanVar(value=self.preferences.values[key])
-            toggle = tk.Checkbutton(frame, text=title, state=package_state, variable=flag,
-                                    command=lambda k=key, v=flag: self.remember(k, v.get()))
-            toggle.flag = flag
-            toggle.pack(anchor="w")
+        tk.Button(frame, text="Manage optional apps",
+                  command=lambda: store.open_store(self.root)).pack(anchor="w", pady=(3, 6))
+        daily = tk.BooleanVar(value=self.preferences.values["daily_updates"])
+        auto = tk.BooleanVar(value=self.preferences.values["auto_install_updates"])
+
+        def schedule_changed():
+            self.remember("daily_updates", daily.get())
+            install_on_schedule.configure(state=package_state if daily.get() else "disabled")
+
+        tk.Checkbutton(frame, text="Check the package archive once a day", state=package_state,
+                       variable=daily, command=schedule_changed).pack(anchor="w")
+        install_on_schedule = tk.Checkbutton(frame, text="Install updates on scheduled checks",
+                                             variable=auto, state=package_state if daily.get() else "disabled",
+                                             command=lambda: self.remember("auto_install_updates", auto.get()))
+        install_on_schedule.pack(anchor="w")
         if not self.package_service:
             tk.Label(frame, text="Use the persistent desktop or an installed system to manage packages.",
                      fg=t.MUTED, wraplength=width - 25).pack(anchor="w")

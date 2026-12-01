@@ -286,13 +286,24 @@ class Appearance:
                 window.after_cancel(pending_radius)
             pending_radius = window.after(220, preview_radius)
 
-        def release_radius(_):
+        def move_radius(event):
+            left, _ = slider.coords(0)
+            right, _ = slider.coords(window_style.LIMITS["radius"])
+            if right > left:
+                slider.set(round(window_style.LIMITS["radius"] * (event.x - left) / (right - left)))
+            return "break"
+
+        def release_radius(event):
+            move_radius(event)
             if pending_radius is not None:
                 window.after_cancel(pending_radius)
                 preview_radius()
+            return "break"
 
         slider.configure(command=queue_radius)
-        slider.bind("<ButtonRelease-1>", release_radius, add="+")
+        slider.bind("<Button-1>", move_radius)
+        slider.bind("<B1-Motion>", move_radius)
+        slider.bind("<ButtonRelease-1>", release_radius)
 
         def apply():
             nonlocal pending_radius
