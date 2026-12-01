@@ -11,7 +11,7 @@ import tkinter as tk
 from tkinter import ttk
 
 from desktop import capabilities, dialog, theme as t
-from install_profiles import APPS, PROFILES, RECOMMENDED, app_fit, compatible
+from install_profiles import APPS, PROFILES, RECOMMENDED, app_fit, bundle_sizes, compatible, selected_bundle_sizes
 
 
 def main():
@@ -224,6 +224,21 @@ def main():
     steam_available = Path("/run/live/medium/install/steam-component").is_file() and shutil.which("steam") is not None
     cpu = platform.machine()
     render_device = any(Path("/dev/dri").glob("renderD*"))
+    bundle_root = Path("/run/live/medium/install/apps")
+    bundles = {key: bundle_sizes(bundle_root / key) for key in APPS}
+    app_cost = tk.StringVar()
+    tk.Label(app_group, textvariable=app_cost, bg=t.PANEL, fg=t.CYAN, anchor="w").pack(fill="x")
+
+    def size_summary(keys):
+        if not keys:
+            return "No optional apps selected"
+        packed, installed, unmeasured = selected_bundle_sizes(keys, bundles)
+        parts = []
+        if packed:
+            parts.append(f"{packed / 1024**2:.1f} MiB on media · ~{installed / 1024**2:.1f} MiB installed")
+        if unmeasured:
+            parts.append("Extra sizes vary for " + ", ".join(APPS[key][0] for key in unmeasured))
+        return " · ".join(parts)
 
     def update_profile(*_):
         mode = profile.get()
@@ -239,18 +254,17 @@ def main():
                 selections[key].set(False)
                 continue
             name, _, detail = APPS[key]
+            unavailable = key == "steam" and not steam_available
+            unavailable |= key == "ge-proton" and not selections["steam"].get()
+            missing_bundle = key not in {"steam", "ge-proton"} and not (bundle_root / key / "Packages").is_file()
+            unavailable |= missing_bundle
+            if unavailable:
+                selections[key].set(False)
             if query.get().casefold().strip() not in f"{name} {detail}".casefold():
                 continue
             control.configure(text=f"{name}  ·  {detail}")
             if key in RECOMMENDED[mode]:
                 recommended_icons[key].grid(row=row, column=1, sticky="w", padx=(0, 6))
-            unavailable = key == "steam" and not steam_available
-            unavailable |= key == "ge-proton" and not selections["steam"].get()
-            missing_bundle = (key not in {"steam", "ge-proton"}
-                              and not (Path("/run/live/medium/install/apps") / key / "Packages").is_file())
-            unavailable |= missing_bundle
-            if unavailable:
-                selections[key].set(False)
             control.configure(state="disabled" if unavailable or busy else "normal")
             control.grid(row=row, column=0, sticky="ew", padx=(0, 9), pady=(0, 2))
             fit, reason = app_fit(key, memory, cpu, render_device, steam_available)
@@ -260,6 +274,7 @@ def main():
             fits[key].grid(row=row, column=2, sticky="w", padx=(0, 12))
             reasons[key].configure(text=reason)
             reasons[key].grid(row=row, column=3, sticky="w")
+        app_cost.set(size_summary([key for key in available if selections[key].get()]))
         if available:
             app_group.pack(anchor="w", fill="x", pady=6)
         else:

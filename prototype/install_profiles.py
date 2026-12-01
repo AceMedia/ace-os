@@ -58,3 +58,36 @@ def app_fit(app, memory_mib, cpu, render_device, steam_available):
             return "Limited RAM", f"{memory_mib:,} MiB detected. Heavy pages and many tabs may be slow."
         return "Web workload varies", "Memory demand depends on the pages and tabs you open."
     return "Lightweight", APPS[app][2]
+
+
+def bundle_sizes(directory):
+    """Index the compressed and installed bytes of each package in an offline bundle."""
+    try:
+        index = (directory / "Packages").read_text()
+    except OSError:
+        return None
+    packages = {}
+    for stanza in index.split("\n\n"):
+        fields = dict(line.split(": ", 1) for line in stanza.splitlines() if ": " in line and not line.startswith(" "))
+        identity = tuple(fields.get(key) for key in ("Package", "Version", "Architecture"))
+        if not all(identity):
+            continue
+        try:
+            sizes = int(fields["Size"]), int(fields["Installed-Size"]) * 1024
+        except (KeyError, ValueError):
+            return None
+        packages[identity] = sizes
+    return packages or None
+
+
+def selected_bundle_sizes(selected, bundles):
+    packages = {}
+    unmeasured = []
+    for app in selected:
+        bundle = bundles.get(app)
+        if bundle is None:
+            unmeasured.append(app)
+        else:
+            packages.update(bundle)
+    return (sum(packed for packed, _ in packages.values()),
+            sum(installed for _, installed in packages.values()), unmeasured)
