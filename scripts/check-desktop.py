@@ -1,0 +1,67 @@
+#!/usr/bin/env python3
+"""Exercise desktop widgets and recovery hashing without booting an image."""
+from pathlib import Path
+import sys
+import tempfile
+import tkinter as tk
+from tkinter import ttk
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "prototype"))
+
+from desktop import appearance, files, theme, wallpaper
+from quick_tools import verify
+
+
+def children(widget):
+    for child in widget.winfo_children():
+        yield child
+        yield from children(child)
+
+
+def main():
+    try:
+        root = tk.Tk()
+    except tk.TclError as error:
+        raise SystemExit(f"Open an X11 display from WSLg or Linux first: {error}") from None
+    root.title("Ace desktop development check")
+    root.geometry("480x260")
+
+    try:
+        with tempfile.TemporaryDirectory(prefix="ace-desktop-check-") as temp:
+            workspace = Path(temp)
+            prefs = appearance.Appearance(workspace / "settings")
+            theme.apply(root, "dark")
+            canvas, redraw = wallpaper.build(root, prefs, allow_animation=False)
+            prefs.refresh = redraw
+            canvas.pack(fill="both", expand=True)
+            for density in wallpaper.DENSITIES:
+                prefs.update("dither_density", density)
+                done = tk.BooleanVar(master=root)
+                root.after(350, lambda: done.set(True))
+                root.wait_variable(done)
+                bounds = canvas.bbox("wallpaper")
+                if not bounds or bounds[2] < canvas.winfo_width() or bounds[3] < canvas.winfo_height():
+                    raise SystemExit(f"{density} wallpaper did not cover its canvas")
+            if appearance.Appearance(workspace / "settings").values["dither_density"] != "Coarse":
+                raise SystemExit("Wallpaper preference did not persist")
+
+            payload = workspace / "payload"
+            payload.mkdir()
+            (payload / "hello.txt").write_bytes(b"hello")
+            files.open_files(root, payload)
+            root.update()
+            listing = next(widget for widget in children(root) if isinstance(widget, ttk.Treeview))
+            names = [listing.item(item, "text") for item in listing.get_children()]
+            if names != ["hello.txt"]:
+                raise SystemExit(f"Ace Files did not show the fixture: {names}")
+            theme.apply(root, "light")
+            if ttk.Style(root).lookup("AceFiles.Treeview", "background") != theme.BG:
+                raise SystemExit("Ace Files missed the theme switch")
+            verify(payload, {"hello.txt": "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"})
+    finally:
+        root.destroy()
+    print("Ace Files, theme switching, wallpaper and recovery verification passed.")
+
+
+if __name__ == "__main__":
+    main()

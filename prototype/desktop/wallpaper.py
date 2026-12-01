@@ -10,7 +10,7 @@ BAYER = (
     (3, 11, 1, 9),
     (15, 7, 13, 5),
 )
-STEP = 3
+DENSITIES = {"Fine": 2, "Standard": 3, "Coarse": 5}
 INKS = ((36, 31, 27), (29, 36, 27), (27, 34, 41), (33, 29, 40))
 DOTS = ((66, 47, 29), (48, 63, 34), (32, 61, 69), (52, 43, 68))
 BASE = (26, 27, 30)
@@ -35,26 +35,29 @@ def build(parent, appearance, allow_animation=True):
                 return
             except tk.TclError:
                 pass
-        width = (canvas.winfo_width() + STEP - 1) // STEP
-        height = (canvas.winfo_height() + STEP - 1) // STEP
+        step = DENSITIES[appearance.values.get("dither_density", "Standard")]
+        width = (canvas.winfo_width() + step - 1) // step
+        height = (canvas.winfo_height() + step - 1) // step
         pixels = bytearray()
         light = t.mode == "light"
         base = (243, 240, 244) if light else BASE
         inks = ((229, 214, 195), (221, 229, 204), (204, 224, 229), (221, 209, 235)) if light else INKS
         dots = ((209, 165, 113), (175, 197, 119), (124, 181, 194), (171, 143, 209)) if light else DOTS
+        columns = [(0.87 - 0.3 * math.sin(x / width * 3.1), 0.25 + 0.75 * x / width,
+                    min(3, x * 4 // width)) for x in range(width)]
+        base_pixel = bytes(base)
+        ink_pixels = tuple(map(bytes, inks))
+        dot_pixels = tuple(map(bytes, dots))
         for y in range(height):
             vertical = y / height
-            for x in range(width):
-                horizontal = x / width
-                band = 0.87 - 0.3 * math.sin(horizontal * 3.1)
-                density = max(0, 1 - abs(vertical - band) / 0.55)
-                density *= (0.25 + 0.75 * horizontal)
-                color = min(3, int(horizontal * 4))
-                threshold = BAYER[y % 4][x % 4] / 16
-                pixel = dots[color] if density * 0.24 > threshold else inks[color]
-                pixels.extend(pixel if density > threshold else base)
+            thresholds = BAYER[y % 4]
+            for x, (band, weight, colour) in enumerate(columns):
+                density = max(0, 1 - abs(vertical - band) / 0.55) * weight
+                threshold = thresholds[x % 4] / 16
+                pixel = dot_pixels[colour] if density * 0.24 > threshold else ink_pixels[colour]
+                pixels.extend(pixel if density > threshold else base_pixel)
         ppm = f"P6\n{width} {height}\n255\n".encode() + pixels
-        image = tk.PhotoImage(master=canvas, data=ppm, format="ppm").zoom(STEP)
+        image = tk.PhotoImage(master=canvas, data=ppm, format="ppm").zoom(step)
         canvas.delete("wallpaper")
         canvas.create_image(0, 0, image=image, anchor="nw", tags="wallpaper")
 
@@ -75,14 +78,15 @@ def build(parent, appearance, allow_animation=True):
             py = canvas.winfo_pointery() - canvas.winfo_rooty()
             active = 0 <= px < width and 0 <= py < height
             phase += 1
+            step = DENSITIES[appearance.values.get("dither_density", "Standard")]
             colours = (t.ORANGE, t.LIME, t.CYAN, t.VIOLET)
             for index in range(48):
-                x = ((index * 149 + phase * (2 + index % 3)) % width) // 3 * 3
-                y = int(height * (.68 + .18 * math.sin(index + phase / 29))) // 3 * 3
+                x = ((index * 149 + phase * (2 + index % 3)) % width) // step * step
+                y = int(height * (.68 + .18 * math.sin(index + phase / 29))) // step * step
                 if active:
                     distance = math.hypot(x - px, y - py)
                     y += int(20 * math.sin(distance / 34 - phase / 3) * max(0, 1 - distance / 300))
-                canvas.create_rectangle(x, y, x + 3, y + 3, fill=colours[index % 4],
+                canvas.create_rectangle(x, y, x + step, y + step, fill=colours[index % 4],
                                         outline="", tags="spark")
         canvas.after(110, animate)
 

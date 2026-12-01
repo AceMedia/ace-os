@@ -5,24 +5,24 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import colorchooser, filedialog, ttk
 
-from . import effects, panel, theme as t
+from . import effects, panel, theme as t, wallpaper
 
 
 class Appearance:
-    def __init__(self):
-        self.folder = Path.home() / ".config/ace-os"
+    def __init__(self, config_dir=None):
+        self.folder = Path(config_dir) if config_dir is not None else Path.home() / ".config/ace-os"
         self.picture = self.folder / "wallpaper.png"
         self.preferences = self.folder / "appearance.json"
         self.values = {"picture": False, "autohide": False, "theme": "dark",
                        "animated": True, "system_widget": True, "storage_widget": True,
                        "show_date": True, "notifications": True, "taskbar_edge": "bottom", "taskbar_layout": "Left",
-                       "taskbar_icons_only": False, "taskbar_colour": ""}
+                       "taskbar_icons_only": False, "taskbar_colour": "", "dither_density": "Standard"}
         try:
             stored = json.loads(self.preferences.read_text())
             for key in self.values:
                 value = stored.get(key)
                 choices = {"theme": t.PALETTES, "taskbar_edge": panel.EDGES,
-                           "taskbar_layout": panel.LAYOUTS}.get(key)
+                           "taskbar_layout": panel.LAYOUTS, "dither_density": wallpaper.DENSITIES}.get(key)
                 if type(value) is type(self.values[key]) and (choices is None or value in choices):
                     if key == "taskbar_colour" and value:
                         if len(value) != 7 or not value.startswith("#") or any(c not in "0123456789abcdefABCDEF" for c in value[1:]):
@@ -96,6 +96,13 @@ class Appearance:
         tk.Button(frame, text="Preview pixel screensaver", command=lambda: effects.screensaver(root)).pack(anchor="w", pady=4)
         tk.Button(frame, text="Choose wallpaper…", command=choose).pack(anchor="w", pady=4)
         tk.Button(frame, text="Restore Ace dither", command=lambda: apply("picture", False)).pack(anchor="w", pady=4)
+        density_row = tk.Frame(frame, bg=t.PANEL, padx=8, pady=5)
+        density_row.pack(fill="x")
+        tk.Label(density_row, text="Wallpaper pixels", bg=t.PANEL, fg=t.INK).pack(side="left")
+        density = ttk.Combobox(density_row, values=tuple(wallpaper.DENSITIES), state="readonly", width=12)
+        density.set(self.values["dither_density"])
+        density.bind("<<ComboboxSelected>>", lambda _: apply("dither_density", density.get()))
+        density.pack(side="right")
         tk.Checkbutton(frame, text="Automatically hide taskbar", variable=hide,
                        command=lambda: apply("autohide", hide.get()), bg=t.BG, fg=t.INK,
                        selectcolor=t.PANEL, activebackground=t.BG, activeforeground=t.INK).pack(anchor="w", pady=8)
