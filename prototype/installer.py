@@ -379,8 +379,7 @@ def main():
             root.destroy()
 
     install = t.primary_button(actions, text="Install", command=confirm,
-                        padx=28, pady=10, font=(t.PIXEL, 11), relief="flat",
-                        activebackground="#ffb742", activeforeground="#1c1a20",
+                        padx=28, pady=10, font=(t.PIXEL, 11),
                         highlightbackground=t.PANEL, highlightthickness=2)
     install.pack(side="right")
     tooltip(install, "Review the target, profile and selected apps before installing.")
