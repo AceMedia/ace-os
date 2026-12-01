@@ -8,12 +8,13 @@ scratch=$(mktemp -d)
 trap 'rm -rf -- "$scratch"' EXIT
 install -d "$scratch/DEBIAN" "$scratch/opt/ace-os/desktop"
 install -m644 "$repo"/prototype/desktop/*.py "$scratch/opt/ace-os/desktop/"
+install -Dm644 "$repo/prototype/store-appstream.conf" "$scratch/etc/apt/apt.conf.d/90ace-store-appstream"
 cat >"$scratch/DEBIAN/control" <<EOF
 Package: ace-os-desktop
 Version: $version
 Architecture: all
 Maintainer: AceMedia
-Depends: python3-tk
+Depends: python3-tk, python3-yaml
 Description: Ace AIO OS desktop applications and settings
 EOF
 dpkg-deb --build --root-owner-group "$scratch" "$out"

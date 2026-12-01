@@ -1,4 +1,5 @@
 """Ace Store frontend."""
+from base64 import b64encode
 import json
 from pathlib import Path
 import queue
@@ -11,6 +12,7 @@ from tkinter import filedialog, ttk
 import webbrowser
 from . import capabilities, dialog, files, theme as t, xdg_apps
 from .catalogue import APPS, search_apt
+from .store_metadata import App, app_details, size_label
 
 
 def request(action, key):
@@ -37,16 +39,19 @@ def open_store(parent):
     window.geometry(f"{min(780, window.winfo_screenwidth()-24)}x{min(535, window.winfo_screenheight()-48)}")
     frame = tk.Frame(window, bg=t.BG, borderwidth=0, highlightthickness=0)
     frame.pack(fill="both", expand=True)
-    tk.Label(frame, text="ACE STORE", font=(t.PIXEL, 14), bg=t.BG, fg=t.ORANGE).pack(anchor="w")
-    tk.Label(frame, text="Discover apps and games", font=(t.BODY, 15),
-             bg=t.BG, fg=t.MUTED).pack(anchor="w", pady=(8, 14))
-    featured = tk.Frame(frame, bg=t.PANEL, padx=16, pady=12)
-    featured.pack(fill="x", pady=(0, 10))
+    header = tk.Frame(frame, bg=t.PANEL, padx=16, pady=10)
+    header.pack(fill="x")
+    tk.Label(header, text="ACE STORE", font=(t.PIXEL, 15), bg=t.PANEL, fg=t.ORANGE).pack(anchor="w")
+    tk.Label(header, text="Discover apps and games", font=(t.BODY, 12),
+             bg=t.PANEL, fg=t.MUTED).pack(anchor="w", pady=(3, 0))
+    tk.Frame(frame, bg=t.CYAN, height=1).pack(fill="x")
+    featured = tk.Frame(frame, bg=t.PANEL, padx=16, pady=10)
+    featured.pack(fill="x")
     tk.Label(featured, text="BUILT FOR ACE", bg=t.PANEL, fg=t.CYAN,
-             font=(t.PIXEL, 11)).pack(anchor="w")
-    tk.Button(featured, text="Ace Files", command=lambda: files.open_files(parent)).pack(side="left", pady=(6, 0))
+             font=(t.PIXEL, 11)).pack(side="left", padx=(0, 12))
+    tk.Button(featured, text="Ace Files", command=lambda: files.open_files(parent)).pack(side="left")
     tk.Button(featured, text="Python & device support",
-              command=lambda: capabilities.open_status(parent)).pack(side="left", padx=8, pady=(6, 0))
+              command=lambda: capabilities.open_status(parent)).pack(side="left", padx=8)
 
     filters = tk.Frame(frame, bg=t.BG, pady=7)
     filters.pack(fill="x")
@@ -136,6 +141,16 @@ def open_store(parent):
     canvas.bind("<Configure>", lambda event: canvas.itemconfigure(rows_id, width=event.width))
 
     cards = {}
+    card_metadata = {}
+    fallback = tk.PhotoImage(master=window, width=48, height=48)
+    fallback.put(t.LINE, to=(5, 5, 43, 43))
+    fallback.put(t.PANEL, to=(8, 8, 40, 40))
+    fallback.put(t.CYAN, to=(13, 14, 35, 16))
+    fallback.put(t.CYAN, to=(13, 16, 15, 33))
+    fallback.put(t.CYAN, to=(33, 16, 35, 33))
+    fallback.put(t.CYAN, to=(13, 33, 35, 35))
+    fallback.put(t.ORANGE, to=(21, 14, 27, 22))
+
     empty = tk.Label(rows, text="No apps match your search.", bg=t.BG, fg=t.MUTED, pady=16)
     games = {"supertuxkart", "wesnoth"}
 
@@ -148,6 +163,8 @@ def open_store(parent):
                                   command=lambda item=key: action(item, removing=True))
         remove_button.pack(side="right", padx=(7, 0))
         button.pack(side="right")
+        icon = tk.Label(row, image=fallback, bg=t.PANEL, borderwidth=0)
+        icon.pack(side="left", padx=(0, 10))
         details = tk.Frame(row, bg=t.PANEL)
         details.pack(side="left", fill="x", expand=True, padx=(0, 8))
         title = tk.Label(details, text=name, bg=t.PANEL, fg=t.INK, font=(t.BODY, 16),
@@ -156,13 +173,31 @@ def open_store(parent):
         summary = tk.Label(details, text=description, bg=t.PANEL, fg=t.MUTED,
                            font=(t.BODY, 12), anchor="w", justify="left")
         summary.pack(fill="x")
+        size = tk.Label(details, text="APT", bg=t.PANEL, fg=t.CYAN,
+                        font=(t.BODY, 10), anchor="w", justify="left")
+        size.pack(fill="x")
+        card_metadata[key] = (icon, title, size)
+
 
         def wrap(event):
-            for label in (title, summary):
+            for label in (title, summary, size):
                 label.configure(wraplength=max(1, event.width))
 
         details.bind("<Configure>", wrap)
         fields[key] = (button, remove_button)
+
+    def show_details(key, app):
+        icon, title, size = card_metadata[key]
+        if app.name and key not in APPS:
+            title.configure(text=app.name)
+        size.configure(text=f"APT · {size_label(app.size)}")
+        if app.icon and not getattr(icon, "store_artwork", None):
+            try:
+                picture = tk.PhotoImage(master=window, data=b64encode(app.icon))
+            except tk.TclError:
+                return
+            icon.configure(image=picture)
+            icon.store_artwork = picture
 
     for key, (name, description, _) in APPS.items():
         add_card(key, name, description)
@@ -189,7 +224,7 @@ def open_store(parent):
             row.pack_forget()
             if key not in APPS:
                 row.destroy()
-                del cards[key], fields[key]
+                del cards[key], fields[key], card_metadata[key]
                 continue
             name, description, _ = APPS[key]
             haystack = f"{key} {name} {description}".casefold()
@@ -199,10 +234,11 @@ def open_store(parent):
         if terms and category.get() == "All apps":
             empty.configure(text="Searching the APT catalogue…")
             empty.pack()
-            pending = window.after(280, lookup, generation, query.get()[:120])
         elif not curated_count:
             empty.configure(text="No apps match your search.")
             empty.pack()
+        text = query.get()[:120] if category.get() == "All apps" else ""
+        pending = window.after(280, lookup, generation, text)
         canvas.yview_moveto(0)
 
     def lookup(token, text):
@@ -214,9 +250,11 @@ def open_store(parent):
 
         def worker():
             try:
-                catalogue_results.put((token, search_apt(text), ""))
+                results = search_apt(text)
+                details = app_details(set(APPS) | {key for key, _ in results})
+                catalogue_results.put((token, results, details, ""))
             except (OSError, subprocess.SubprocessError):
-                catalogue_results.put((token, [], "Could not read the local APT catalogue."))
+                catalogue_results.put((token, [], {}, "Could not read the local APT catalogue."))
 
         catalogue_thread = threading.Thread(target=worker, daemon=True)
         catalogue_thread.start()
@@ -233,7 +271,7 @@ def open_store(parent):
             installed_packages = package_states()
             refresh()
         while not catalogue_results.empty():
-            token, results, error = catalogue_results.get()
+            token, results, details, error = catalogue_results.get()
             if token != generation:
                 continue
             empty.pack_forget()
@@ -246,6 +284,8 @@ def open_store(parent):
                     add_card(key, key, description)
                 cards[key].pack(fill="x", pady=3)
                 displayed += 1
+            for key in cards:
+                show_details(key, details.get(key, App()))
             if error or not (curated_count or displayed):
                 empty.configure(text=error or "No apps match your search.")
                 empty.pack()
