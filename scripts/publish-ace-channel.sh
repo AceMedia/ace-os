@@ -32,5 +32,9 @@ apt-ftparchive -o APT::FTPArchive::Release::Origin=AceMedia \
     -o APT::FTPArchive::Release::Architectures=amd64 \
     -o APT::FTPArchive::Release::Components=main \
     release dists/preview >>"$release"
-gpg --batch --local-user "$key" --digest-algo SHA256 --clearsign --output dists/preview/InRelease "$release"
+signing=(--batch --local-user "$key" --digest-algo SHA256)
+if [[ -n ${ACE_SIGNING_PASSPHRASE_FILE:-} ]]; then
+    signing+=(--pinentry-mode loopback --passphrase-file "$ACE_SIGNING_PASSPHRASE_FILE")
+fi
+gpg "${signing[@]}" --clearsign --output dists/preview/InRelease "$release"
 gpg --batch --export "$key" >ace-preview-keyring.gpg

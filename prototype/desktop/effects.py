@@ -109,13 +109,15 @@ def ripple(root, origin, change):
         backdrop.image = photo
     screen.update_idletasks()
     window = int(screen.wm_frame(), 0)
+    # Keep the visual layer above the dock while handing pointer input to the live desktop.
+    shape.XShapeCombineRectangles(display, window, 2, 0, 0, None, 0, 0, 0)
+    screen.lift()
     ox, oy = origin
     cell = 8 if width * height <= 3840 * 2160 else 12
-    feather = 112
+    feather = 128
     far = max(math.hypot(x - ox, y - oy) for x in (0, width) for y in (0, height)) + feather
-    thresholds = [
+    distances = [
         [math.hypot(x + cell / 2 - ox, y + cell / 2 - oy)
-         + BAYER[(y // cell) % 4][(x // cell) % 4] * feather / 16
          for x in range(0, width, cell)]
         for y in range(0, height, cell)
     ]
@@ -133,7 +135,9 @@ def ripple(root, origin, change):
     except Exception:
         screen.destroy()
         raise
+    screen.lift()
     start = time.monotonic()
+    wave_colours = ("#f39510", "#ffd165", "#a98bff") if t.mode == "dark" else ("#b3501b", "#dc8218", "#8056cb")
 
     def frame():
         progress = min(1, (time.monotonic() - start) / 1.7)
@@ -142,17 +146,28 @@ def ripple(root, origin, change):
             return
         radius = far * (2 * progress ** 2 if progress < .5 else 1 - 2 * (1 - progress) ** 2)
         stripes = []
-        for row, samples in enumerate(thresholds):
+        backdrop.delete("wave")
+        for row, samples in enumerate(distances):
             y = row * cell
             band = min(cell, height - y)
             start_x = None
             for column, distance in enumerate(samples):
-                if distance > radius:
+                order = BAYER[row % 4][column % 4]
+                edge = radius - distance
+                x = column * cell
+                if edge < order * feather / 16:
                     if start_x is None:
-                        start_x = column * cell
-                elif start_x is not None:
-                    stripes.append(Rectangle(start_x, y, column * cell - start_x, band))
+                        start_x = x
+                    continue
+                if start_x is not None:
+                    stripes.append(Rectangle(start_x, y, x - start_x, band))
                     start_x = None
+                # Let coloured sparks trail the reveal across the already updated desktop.
+                if edge < feather and order < (1 - edge / feather) * 5:
+                    dot = min(4, width - x, band)
+                    stripes.append(Rectangle(x, y, dot, dot))
+                    backdrop.create_rectangle(x, y, x + dot, y + dot,
+                                              fill=wave_colours[(row + column) % 3], outline="", tags="wave")
             if start_x is not None:
                 stripes.append(Rectangle(start_x, y, width - start_x, band))
         regions = (Rectangle * len(stripes))(*stripes)

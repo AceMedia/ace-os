@@ -40,22 +40,28 @@ def popup_position(window, edge, width, height):
 
 
 def start_icon(widget):
-    image = tk.PhotoImage(master=widget, width=24, height=24)
+    # Skully's yellow brain plume, bone skull and red eyes from AceMedia's original art.
+    image = tk.PhotoImage(master=widget, width=28, height=28)
     sprite = (
-        "..o......o..",
-        "...o....o...",
-        "..oooooooo..",
-        ".oo......oo.",
-        "oo........oo",
-        "o.cc....cc.o",
-        "o.cc....cc.o",
-        "o..........o",
-        ".o...pp...o.",
-        "..oo....oo..",
-        "...oooooo...",
-        "....o..o....",
+        "....yyyyyy....",
+        "..yyYyyyyYyy..",
+        ".yYyyYyyYyyYy.",
+        ".yyyyyOOyyyyy.",
+        "..yyy.OO.yyy..",
+        "......OO......",
+        "..ssSSOOSSss..",
+        ".sSSSSOOSSSSs.",
+        ".SSSSSSSSSSSS.",
+        ".SSKkKSSKkKSS.",
+        ".SSkRkSSkRkSS.",
+        "..SSSSKKSSSS..",
+        "...SSSKKSSS...",
+        "....S.SS.S....",
     )
-    colours = {"o": t.ORANGE, "c": "#3fd0e8", "p": "#a98bff"}
+    colours = {
+        "y": "#ffd74b", "Y": "#ae5c19", "O": "#d89126", "s": "#919298",
+        "S": "#ece8df", "K": "#302531", "k": "#19151d", "R": "#f75148",
+    }
     for y, row in enumerate(sprite):
         for x, pixel in enumerate(row):
             if pixel in colours:
@@ -116,11 +122,11 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
 
         def shortcut(label, pixels, action=None):
             control = button(label, action)
-            image = tk.PhotoImage(master=bar, width=18, height=18)
+            image = tk.PhotoImage(master=bar, width=28, height=28)
             for y, row in enumerate(pixels):
                 for x, pixel in enumerate(row):
                     if pixel == "#":
-                        image.put(t.INK, to=(2 * x + 1, 2 * y + 1, 2 * x + 3, 2 * y + 3))
+                        image.put(t.INK, to=(3 * x + 2, 3 * y + 2, 3 * x + 5, 3 * y + 5))
             control.configure(image=image, width=36)
             control.bind("<Button-3>", context)
             control.image = image

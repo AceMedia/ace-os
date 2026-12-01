@@ -48,9 +48,9 @@ def window_icon(frame, window_id, ink):
             offset = end
         if not icons:
             return None
-        width, height, offset = min(icons, key=lambda item: abs(max(item[:2]) - 16))
-        icon = tk.PhotoImage(master=frame, width=16, height=16)
-        scale = 16 / max(width, height)
+        width, height, offset = min(icons, key=lambda item: abs(max(item[:2]) - 24))
+        icon = tk.PhotoImage(master=frame, width=24, height=24)
+        scale = 24 / max(width, height)
         scaled_width, scaled_height = max(1, round(width * scale)), max(1, round(height * scale))
         for y in range(scaled_height):
             for x in range(scaled_width):
@@ -59,7 +59,7 @@ def window_icon(frame, window_id, ink):
                 luminance = ((colour >> 16 & 255) * 3 + (colour >> 8 & 255) * 6 + (colour & 255)) // 10
                 threshold = (0, 128, 192, 64)[(y % 2) * 2 + x % 2]
                 if alpha >= 128 and luminance + 64 > threshold:
-                    icon.put(ink, ((16 - scaled_width) // 2 + x, (16 - scaled_height) // 2 + y))
+                    icon.put(ink, ((24 - scaled_width) // 2 + x, (24 - scaled_height) // 2 + y))
         return icon
     except (OSError, ValueError, subprocess.SubprocessError):
         return None
