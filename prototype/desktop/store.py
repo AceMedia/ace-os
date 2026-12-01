@@ -35,7 +35,7 @@ def open_store(parent):
     parent._ace_store = window
     window.title("Ace Store")
     window.geometry(f"{min(780, window.winfo_screenwidth()-24)}x{min(535, window.winfo_screenheight()-48)}")
-    frame = tk.Frame(window, bg=t.BG)
+    frame = tk.Frame(window, bg=t.BG, borderwidth=0, highlightthickness=0)
     frame.pack(fill="both", expand=True)
     tk.Label(frame, text="ACE STORE", font=(t.PIXEL, 14), bg=t.BG, fg=t.ORANGE).pack(anchor="w")
     tk.Label(frame, text="Discover apps and games", font=(t.BODY, 15),
@@ -138,23 +138,36 @@ def open_store(parent):
     cards = {}
     empty = tk.Label(rows, text="No apps match your search.", bg=t.BG, fg=t.MUTED, pady=16)
     games = {"supertuxkart", "wesnoth"}
+
     def add_card(key, name, description):
         row = tk.Frame(rows, bg=t.PANEL, padx=12, pady=8)
         cards[key] = row
-        tk.Label(row, text=name, bg=t.PANEL, fg=t.INK, font=(t.BODY, 16)).pack(side="left")
-        tk.Label(row, text=description, bg=t.PANEL, fg=t.MUTED, wraplength=340, justify="left",
-                 font=(t.BODY, 12)).pack(side="left", padx=12)
         button = tk.Button(row, bg=t.ORANGE, fg=t.BG, width=8,
                            command=lambda item=key: action(item))
         remove_button = tk.Button(row, text="Remove", bg=t.BG, fg=t.INK,
                                   command=lambda item=key: action(item, removing=True))
         remove_button.pack(side="right", padx=(7, 0))
         button.pack(side="right")
+        details = tk.Frame(row, bg=t.PANEL)
+        details.pack(side="left", fill="x", expand=True, padx=(0, 8))
+        title = tk.Label(details, text=name, bg=t.PANEL, fg=t.INK, font=(t.BODY, 16),
+                         anchor="w", justify="left")
+        title.pack(fill="x")
+        summary = tk.Label(details, text=description, bg=t.PANEL, fg=t.MUTED,
+                           font=(t.BODY, 12), anchor="w", justify="left")
+        summary.pack(fill="x")
+
+        def wrap(event):
+            for label in (title, summary):
+                label.configure(wraplength=max(1, event.width))
+
+        details.bind("<Configure>", wrap)
         fields[key] = (button, remove_button)
+
     for key, (name, description, _) in APPS.items():
         add_card(key, name, description)
     tk.Label(frame, textvariable=status, wraplength=590, justify="left", bg=t.BG,
-             fg=t.CYAN, font=(t.BODY, 12)).pack(anchor="w", pady=10)
+             fg=t.CYAN, font=(t.BODY, 12)).pack(side="bottom", fill="x", before=viewport)
 
     catalogue_results = queue.Queue()
     catalogue_thread = None
