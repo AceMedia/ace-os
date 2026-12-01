@@ -10,7 +10,7 @@ install -d "$scratch/DEBIAN" "$scratch/usr/share/applications"
 case "$module" in
     iga)
         package=ace-iga
-        version=0.2
+        version=0.3
         depends=python3-pyqt6.qtwebengine
         description="IGA web browser for Ace"
         install -d "$scratch/opt/ace-os/iga"

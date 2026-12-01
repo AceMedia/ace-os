@@ -3,7 +3,7 @@
 set -euo pipefail
 out=$(realpath -e "$1")
 repo=$(cd "$(dirname "$0")/.." && pwd)
-pin=a5ba8a54267871048fc0922a6b64e09cb15cba4e
+pin=a349f1366f0fee9934e4cdf571218805648ed62f
 scratch=$(mktemp -d)
 trap 'rm -rf -- "$scratch"' EXIT
 git -C "$scratch" init -q
