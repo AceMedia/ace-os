@@ -1,5 +1,7 @@
 """Shared installer profiles and the offline desktop application allowlist."""
 
+from desktop.catalogue import APPS as STORE_APPS
+
 PROFILES = {
     "console": ("Command line", "Recommended for headless machines and terminal use."),
     "light": ("Desktop / Lightweight", "Recommended for low-memory computers."),
@@ -15,9 +17,13 @@ APPS = {
     "ge-proton": ("GE-Proton", ("full",), "Optional Steam compatibility tool. Downloads on first use."),
     "nexus": ("Nexus Launcher", ("full",), "Optional Xbox PC launcher. Downloads on first use."),
     "firefox-esr": ("Firefox ESR", ("full",), "A browser for the full desktop."),
+    **{key: (STORE_APPS[key][0], ("full",), STORE_APPS[key][1])
+       for key in ("blender", "freecad", "kdenlive", "audacity")},
+    **{key: (STORE_APPS[key][0], ("light", "full"), STORE_APPS[key][1])
+       for key in ("vlc", "mpv")},
 }
 
-RECOMMENDED = {"console": (), "light": ("mousepad",), "full": ("mousepad", "firefox-esr")}
+RECOMMENDED = {"console": (), "light": ("mousepad", "mpv"), "full": ("mousepad", "firefox-esr", "vlc")}
 
 
 def compatible(profile):
@@ -41,6 +47,12 @@ def app_fit(app, memory_mib, cpu, render_device, steam_available):
         return "Game dependent", "Render device detected. Verify Vulkan and each title in Steam."
     if app == "nexus":
         return "Game dependent", "Requires a Microsoft sign-in, Nexus runtime and an eligible Xbox PC title."
+    if app in {"blender", "freecad", "kdenlive"}:
+        if memory_mib and memory_mib < 8192:
+            return "Limited RAM", f"{memory_mib:,} MiB detected. Large scenes or projects may be slow."
+        if not render_device:
+            return "Graphics limited", "No render device detected. Expect slower previews and rendering."
+        return "Project dependent", "Best suited to a full desktop with capable graphics and enough memory."
     if app in {"iga", "firefox-esr"}:
         if memory_mib and memory_mib < 3072:
             return "Limited RAM", f"{memory_mib:,} MiB detected. Heavy pages and many tabs may be slow."

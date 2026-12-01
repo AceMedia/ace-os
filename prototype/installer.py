@@ -186,8 +186,22 @@ def main():
     search.pack(anchor="w", pady=(0, 5))
     tk.Label(app_group, text="Filter bundled apps above · estimates only", bg=t.PANEL,
              fg=t.MUTED).pack(anchor="w")
-    table = tk.Frame(app_group, bg=t.PANEL)
-    table.pack(fill="x")
+    viewport = tk.Frame(app_group, bg=t.PANEL)
+    viewport.pack(fill="x")
+    canvas = tk.Canvas(viewport, bg=t.PANEL, height=135 if compact else 235, highlightthickness=0)
+    scrollbar = ttk.Scrollbar(viewport, orient="vertical", command=canvas.yview)
+    scrollbar.pack(side="right", fill="y")
+    canvas.pack(side="left", fill="x", expand=True)
+    canvas.configure(yscrollcommand=scrollbar.set)
+    table = tk.Frame(canvas, bg=t.PANEL)
+    table_id = canvas.create_window(0, 0, window=table, anchor="nw")
+    canvas.bind("<Configure>", lambda event: canvas.itemconfigure(table_id, width=event.width))
+
+    def size_table(event):
+        canvas.configure(scrollregion=canvas.bbox("all"))
+        canvas.configure(height=min(event.height, 135 if compact else 235))
+
+    table.bind("<Configure>", size_table)
     table.columnconfigure(0, weight=1)
     table.columnconfigure(3, weight=2)
     tk.Label(table, text="Application", bg=t.PANEL, fg=t.CYAN).grid(row=0, column=0, sticky="w")
@@ -202,7 +216,7 @@ def main():
     fits = {key: tk.Label(table, bg=t.PANEL, fg=t.MUTED, anchor="w") for key in APPS}
     reasons = {key: tk.Label(table, bg=t.PANEL, fg=t.MUTED, anchor="w", justify="left") for key in APPS}
     table.bind("<Configure>", lambda event: [label.configure(wraplength=max(165, event.width // 2))
-                                              for label in reasons.values()])
+                                              for label in reasons.values()], add="+")
     recommended_icons = {key: tk.Label(table, image=star, bg=t.PANEL, padx=6) for key in APPS}
     for key, control in app_controls.items():
         tooltip(control, APPS[key][2])
@@ -231,6 +245,8 @@ def main():
                 recommended_icons[key].grid(row=row, column=1, sticky="w", padx=(0, 6))
             unavailable = key == "steam" and not steam_available
             unavailable |= key == "ge-proton" and not selections["steam"].get()
+            if key not in {"steam", "ge-proton"}:
+                unavailable |= not (Path("/run/live/medium/install/apps") / key / "Packages").is_file()
             if unavailable:
                 selections[key].set(False)
             control.configure(state="disabled" if unavailable or busy else "normal")

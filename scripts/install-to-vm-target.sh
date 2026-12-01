@@ -26,7 +26,8 @@ for app in "$@"; do
         continue
     fi
     case "$profile:$app" in
-        light:galculator|light:mousepad|full:galculator|full:mousepad|full:ristretto|full:firefox-esr|full:iga|full:nexus) ;;
+        light:galculator|light:mousepad|full:galculator|full:mousepad|full:ristretto|full:firefox-esr|full:iga|full:nexus|\
+        full:blender|full:freecad|full:kdenlive|full:audacity|light:vlc|full:vlc|light:mpv|full:mpv) ;;
         *) exit 2 ;;
     esac
     packages=("$medium/install/apps/$app/"*.deb)

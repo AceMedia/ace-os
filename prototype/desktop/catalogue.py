@@ -5,6 +5,12 @@ APPS = {
     "ristretto": ("Ristretto", "Image viewer", "ristretto"),
     "file-roller": ("Archive Manager", "Browse and extract archives", "file-roller"),
     "firefox-esr": ("Firefox ESR", "Web browser", "firefox-esr"),
+    "blender": ("Blender", "3D modelling and animation", "blender"),
+    "freecad": ("FreeCAD", "Parametric 3D CAD", "freecad"),
+    "kdenlive": ("Kdenlive", "Multitrack video editor", "kdenlive"),
+    "audacity": ("Audacity", "Audio recording and editing", "audacity"),
+    "vlc": ("VLC", "Video, audio and network streams", "vlc"),
+    "mpv": ("mpv", "Lightweight media player", "mpv"),
 }
 
 MODULES = {

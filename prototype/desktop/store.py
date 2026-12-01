@@ -7,6 +7,8 @@ import socket
 import subprocess
 import threading
 import tkinter as tk
+from tkinter import ttk
+import webbrowser
 from . import dialog, theme as t
 from .catalogue import APPS
 
@@ -75,8 +77,25 @@ def open_store(parent):
 
         threading.Thread(target=worker, daemon=True).start()
 
+    def open_vivaldi():
+        if not webbrowser.open("https://vivaldi.com/download/"):
+            status.set("Open vivaldi.com/download in a browser to get the official Linux installer.")
+
+    tk.Button(frame, text="Vivaldi Browser · Official download", command=open_vivaldi).pack(anchor="w", pady=(0, 6))
+    viewport = tk.Frame(frame, bg=t.BG)
+    viewport.pack(fill="both", expand=True)
+    canvas = tk.Canvas(viewport, bg=t.BG, highlightthickness=0)
+    scrollbar = ttk.Scrollbar(viewport, orient="vertical", command=canvas.yview)
+    scrollbar.pack(side="right", fill="y")
+    canvas.pack(side="left", fill="both", expand=True)
+    canvas.configure(yscrollcommand=scrollbar.set)
+    rows = tk.Frame(canvas, bg=t.BG)
+    rows_id = canvas.create_window(0, 0, window=rows, anchor="nw")
+    rows.bind("<Configure>", lambda _: canvas.configure(scrollregion=canvas.bbox("all")))
+    canvas.bind("<Configure>", lambda event: canvas.itemconfigure(rows_id, width=event.width))
+
     for key, (name, description, _) in APPS.items():
-        row = tk.Frame(frame, bg=t.PANEL, padx=12, pady=8)
+        row = tk.Frame(rows, bg=t.PANEL, padx=12, pady=8)
         row.pack(fill="x", pady=3)
         tk.Label(row, text=name, bg=t.PANEL, fg=t.INK, font=(t.BODY, 16)).pack(side="left")
         tk.Label(row, text=description, bg=t.PANEL, fg=t.MUTED,
@@ -100,5 +119,4 @@ def open_store(parent):
         window.after(150, poll)
 
     refresh()
-    next(iter(fields.values()))[0].focus_set()
     poll()
