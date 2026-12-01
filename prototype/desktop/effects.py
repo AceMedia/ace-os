@@ -24,8 +24,17 @@ def capture(root, core, display, width, height):
     core.XGetImage.argtypes = [c.c_void_p, c.c_ulong, c.c_int, c.c_int, c.c_uint, c.c_uint, c.c_ulong, c.c_int]
     core.XGetImage.restype = c.POINTER(XImage)
     core.XDestroyImage.argtypes = [c.POINTER(XImage)]
-    image = core.XGetImage(display, core.XDefaultRootWindow(display), 0, 0, width, height,
-                           c.c_ulong(-1), 2)
+    # Some rootless X servers do not expose the framebuffer to XGetImage.
+    # Restore the process-wide handler before interacting with Tk again.
+    core.XSetErrorHandler.argtypes = [c.c_void_p]
+    core.XSetErrorHandler.restype = c.c_void_p
+    ignore = c.CFUNCTYPE(c.c_int, c.c_void_p, c.c_void_p)(lambda *_: 0)
+    previous = core.XSetErrorHandler(c.cast(ignore, c.c_void_p))
+    try:
+        image = core.XGetImage(display, core.XDefaultRootWindow(display), 0, 0, width, height,
+                               c.c_ulong(-1), 2)
+    finally:
+        core.XSetErrorHandler(previous)
     if not image:
         return None
     try:
