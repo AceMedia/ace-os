@@ -16,3 +16,18 @@ Vulkan, compatible 32-bit drivers, or game performance. On a real candidate,
 check Vulkan and the graphics drivers first, then run Steam and a representative
 Proton game with a persistent game library. See
 https://github.com/ValveSoftware/Proton/wiki/Requirements.
+
+## What I've checked in the VM
+
+I've got Steam's data and GE-Proton 11-16 on the separate 96 GiB Steam disk. My 64 GiB desktop disk showed roughly 62 GiB free, and the Steam disk showed roughly 89 GiB free on the checked boot.
+
+I started a small Win32 app through GE-Proton and umu in the bottom-taskbar preview. It opened a native Windows message box in Ace and exited with code 0. A signed-in Steam game is the next check. The VM currently uses software rendering.
+
+To repeat the Windows app check, I build the fixture with MinGW and run it from a graphical session with umu installed and the chosen Proton build available:
+
+```sh
+x86_64-w64-mingw32-gcc -municode -mwindows prototype/tests/proton-smoke.c -o /tmp/ace-proton-smoke.exe
+scripts/proton-smoke.sh /path/to/proton /tmp/ace-proton-smoke.exe
+```
+
+The script uses a temporary Wine prefix. I can point it at a different umu-run executable with the `ACE_UMU_RUNNER` environment variable.
