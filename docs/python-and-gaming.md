@@ -31,3 +31,7 @@ scripts/proton-smoke.sh /path/to/proton /tmp/ace-proton-smoke.exe
 ```
 
 The script uses a temporary Wine prefix. I can point it at a different umu-run executable with the `ACE_UMU_RUNNER` environment variable.
+
+## The Steam client in QEMU
+
+I tested the KVM preview with the host CPU model. I can select the CPU model with `ACE_VM_CPU` if I need to compare virtual CPU models. The stable Steam client hit repeated web helper graphics crashes in this software-rendered VM. Valve's public beta reached its loading screen with `steam -cef-disable-gpu` and then logged the same graphics crash. Its IPv4 connectivity check passed. I'm keeping the local Windows app smoke test and the Steam account and game checks separate.

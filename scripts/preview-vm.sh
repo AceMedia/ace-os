@@ -73,7 +73,7 @@ if [[ -n ${ACE_VM_WEB_PORT:-} ]]; then
     display_args=(-display none -vnc "unix:$vm_dir/preview.vnc"
         -device qemu-xhci,id=acepointer -device usb-tablet,bus=acepointer.0)
 fi
-qemu_args=("${audio_args[@]}" "${disk_args[@]}" -name "$name" -machine q35,accel=kvm -m "${ACE_VM_RAM_MIB:-2048}" -smp 2 -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd -drive if=pflash,format=raw,file="$vm_dir/OVMF_VARS.fd" "${boot_args[@]}" -device "${ACE_VM_GPU:-VGA}" "${display_args[@]}" -monitor unix:"$vm_dir/monitor.sock",server=on,wait=off -parallel none -serial file:"$vm_dir/serial.log" -nic user,model=virtio-net-pci)
+qemu_args=("${audio_args[@]}" "${disk_args[@]}" -name "$name" -machine q35,accel=kvm -cpu "${ACE_VM_CPU:-qemu64}" -m "${ACE_VM_RAM_MIB:-2048}" -smp 2 -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd -drive if=pflash,format=raw,file="$vm_dir/OVMF_VARS.fd" "${boot_args[@]}" -device "${ACE_VM_GPU:-VGA}" "${display_args[@]}" -monitor unix:"$vm_dir/monitor.sock",server=on,wait=off -parallel none -serial file:"$vm_dir/serial.log" -nic user,model=virtio-net-pci)
 if [[ -n ${ACE_VM_WEB_PORT:-} ]]; then
     origin="http://127.0.0.1:$ACE_VM_WEB_PORT"
     websockify --web=/usr/share/novnc --unix-target="$vm_dir/preview.vnc" \
