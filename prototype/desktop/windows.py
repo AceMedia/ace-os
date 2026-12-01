@@ -86,7 +86,7 @@ def taskbar(frame, context):
         capacity = frame.winfo_height() // 30 if vertical else frame.winfo_width() // (36 if icon_only else 128)
         visible = items[:min(12, capacity)]
         focused = active_id[0] if active_id else None
-        surface, ink, hover = getattr(frame, "ace_colours", (t.PANEL, t.INK, t.LINE))
+        surface, ink, hover, divider = getattr(frame, "ace_colours", (t.PANEL, t.INK, t.LINE, t.LINE))
         state = (visible, focused, vertical, layout, icon_only, surface, ink, hover)
         if state != shown:
             for child in frame.winfo_children():
@@ -98,8 +98,10 @@ def taskbar(frame, context):
             group.bind("<Button-3>", context)
             group.pack(expand=True, fill="x" if vertical else "y",
                        anchor="center" if layout != "Left" else ("n" if vertical else "w"))
-            gap = {"pady" if vertical else "padx": (0, 1)}
-            for window_id, title in visible:
+            for index, (window_id, title) in enumerate(visible):
+                if index:
+                    tk.Frame(group, bg=divider, width=1, height=1).pack(
+                        side="top" if vertical else "left", fill="x" if vertical else "y")
                 selected = window_id == focused
                 foreground = "#211d25" if selected else ink
                 key = (window_id, foreground)
@@ -114,8 +116,10 @@ def taskbar(frame, context):
                                    borderwidth=0, highlightthickness=0, relief="flat",
                                    bg=t.ORANGE if selected else surface, fg=foreground,
                                    command=lambda key=window_id: activate(key))
+                if icon_only and icon:
+                    button.configure(width=36)
                 button.bind("<Button-3>", lambda event, key=window_id: context(event, key))
-                button.pack(side="top" if vertical else "left", fill="x" if vertical else "y", **gap)
+                button.pack(side="top" if vertical else "left", fill="x" if vertical else "y")
             shown = state
         frame.after(1500, refresh)
 

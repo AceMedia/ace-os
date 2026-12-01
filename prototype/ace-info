@@ -59,7 +59,7 @@ printf '\n'
     function reveal() { if (animate) { fflush(); system("sleep 0.03") } }
     BEGIN {
         height=split(logo, lines, "\n")
-        side=columns >= 68
+        side=columns >= 70
         label_width=columns < 90 && side ? 8 : 13
         margin=side ? int((columns-105)/4) : 0
         if (margin < 0) margin=0

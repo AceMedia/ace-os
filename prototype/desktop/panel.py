@@ -66,7 +66,7 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
     bar = tk.Frame(root, bg=t.PANEL)
     bar.pack(fill="both", expand=True)
     icon = start_icon(bar)
-    start = tk.Button(bar, text="Start", image=icon, command=toggle,
+    start = tk.Button(bar, text="Start", image=icon, width=42, command=toggle,
                       bg=t.LINE, activebackground=t.BG, padx=6, pady=0, borderwidth=0, highlightthickness=0, relief="flat", takefocus=True)
     start.image = icon
 
@@ -94,14 +94,14 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
         start.bind("<Button-3>", context)
     clock_group = tk.Frame(bar, bg=t.PANEL)
     clock = tk.Label(clock_group, font=(t.BODY, 16), bg=t.PANEL, fg=t.INK, pady=0)
-    date = tk.Label(clock_group, font=(t.PIXEL, 8), bg=t.PANEL, fg=t.MUTED, pady=0)
+    date = tk.Label(clock_group, font=(t.PIXEL, 7), bg=t.PANEL, fg=t.MUTED, pady=0)
     clock.pack(anchor="e")
     notes = deque(maxlen=30)
     actions = [start]
     tasks = None
     notice = grip = None
     if preferences is not None:
-        grip = tk.Label(bar, text="⠿", font=(t.BODY, 12), bg=t.PANEL, fg=t.MUTED,
+        grip = tk.Label(bar, text="⣿", font=(t.BODY, 12), bg=t.PANEL, fg=t.MUTED,
                         cursor="fleur", padx=9, pady=0)
         grip.bind("<Button-3>", context)
         clock_group.bind("<Button-3>", context)
@@ -120,7 +120,7 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
                 for x, pixel in enumerate(row):
                     if pixel == "#":
                         image.put(t.INK, to=(2 * x + 1, 2 * y + 1, 2 * x + 3, 2 * y + 3))
-            control.configure(image=image)
+            control.configure(image=image, width=36)
             control.bind("<Button-3>", context)
             control.image = image
             return control
@@ -166,6 +166,11 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
         notice.configure(compound="left")
         desktop.ace_status.trace_add("write", lambda *_: notes.appendleft(desktop.ace_status.get()))
 
+    dividers = [tk.Frame(bar, bd=0, highlightthickness=0) for _ in actions]
+    grip_divider = tk.Frame(bar, bd=0, highlightthickness=0)
+    if preferences is not None:
+        for divider in (*dividers, grip_divider):
+            divider.bind("<Button-3>", context)
     previous = None
 
     def arrange(edge):
@@ -192,7 +197,15 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
             date.pack_forget()
         leading, trailing = ("top", "bottom") if vertical else ("left", "right")
         cross = "x" if vertical else "y"
-        gap = {}
+        def blend(weight):
+            foreground = bar.winfo_rgb(ink)
+            channels = (round((base * (1 - weight) + colour * weight) / 257)
+                        for base, colour in zip((red, green, blue), foreground))
+            return "#" + "".join(f"{channel:02x}" for channel in channels)
+
+        divider_colour = blend(0.12)
+        for divider in (*dividers, grip_divider):
+            divider.configure(bg=divider_colour, width=1, height=1)
         bar.configure(bg=surface)
         clock_group.configure(bg=surface)
         for label in (clock, date):
@@ -218,18 +231,20 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
                     for x in range(source.width()):
                         if not source.transparency_get(x, y):
                             source.put(ink, to=(x, y))
-        for action in actions:
-            action.pack(side=leading, fill=cross, **gap)
+        for action, divider in zip(actions, dividers):
+            action.pack(side=leading, fill=cross)
+            divider.pack(side=leading, fill=cross)
         if grip is not None:
-            grip.configure(bg=surface, fg=ink)
-            grip.pack(side=trailing, fill=cross, **gap)
+            grip.configure(bg=surface, fg=blend(0.43))
+            grip.pack(side=trailing, fill=cross)
+            grip_divider.pack(side=trailing, fill=cross)
         clock_group.pack(side=trailing, padx=5)
         if show_notice:
-            notice.pack(side=trailing, fill=cross, **gap)
+            notice.pack(side=trailing, fill=cross)
         if tasks is not None:
             tasks.ace_vertical = vertical
             tasks.ace_layout = layout
-            tasks.ace_colours = (surface, ink, hover)
+            tasks.ace_colours = (surface, ink, hover, divider_colour)
             tasks.configure(bg=surface)
             tasks.ace_icon_only = icon_only or layout == "Dashboard"
             tasks.pack(side=leading, fill="both", expand=True)
