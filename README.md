@@ -1,10 +1,18 @@
-# Ace OS (AIO v3)
+# Ace AIO OS
 
-This is my planning repo for Ace OS, the AIO v3 operating system. There is no OS code here yet. This is where I set out what I am building, why, and the order I am going to build it in. The code comes later.
+I'm building Ace AIO OS as a modular Linux system for my PCs and smaller devices. My first image is an x86-64 UEFI preview based on Debian 13. I can boot into the full desktop or the lightweight launcher, back up files in graphical Recovery, run diagnostics, or install to an empty QEMU test disk.
+
+## Try the x64 preview
+
+- Use the full desktop for the panel, search, widgets, App Store and working windows. The persistent live mode keeps desktop settings and installed apps on a separate virtual disk.
+- Use the lightweight launcher for a low-memory test, Recovery to copy and verify files from a read-only source, or Utilities for a read-only device and service report.
+- Run `scripts/build-preview-release.sh` as root with a new output directory. See [VM validation and build details](docs/vm-build-results.md), [Recovery](docs/quick-tools.md) and [Surface preparation](docs/surface-preparation.md).
+
+[PLAN.md](PLAN.md) tracks the longer-term desktop, hardware and modular service work.
 
 ## What Ace OS is
 
-Ace OS is a ground-up, lightweight Linux operating system that I fully control, build and configure myself, based on everything I have already built. It is the local and device OS for my world: desktops, handhelds and the Pis I run at home. Where the GUI face matters, the OS itself **is** the uConsole GUI app. Today, on the AIO v2 setup, I boot into Linux and then run `ops_gui` on top of it as an application. With Ace OS that flips around. The GUI app becomes the shell I can boot straight into, and the machine behaves like my machine from first boot.
+Ace OS is a ground-up, lightweight Linux operating system that I fully control, build and configure myself, based on everything I have already built. It is the local and device OS for my world: desktops, handhelds and the Pis I run at home. The full desktop has its own Ace workspace. On the uConsole, the longer-term goal is to bring the existing `ops_gui` controls into a device profile that boots straight into the rails interface.
 
 I still get a real terminal. Exactly like the current uConsole, I can switch from the GUI into a TTY and back by switching screens, so nothing is hidden from me and I never lose the Linux underneath.
 
@@ -70,7 +78,7 @@ It should support as much of the Python ecosystem as possible, PyWheels especial
 
 ## Visual identity
 
-Ace OS wears the Ace Media brand: the Ace Media logo, the styling from acemedia.ninja and acemedia.host, and the uConsole GUI styling. The brand assets live on my box (the sites are under `/var/www/html`, the logos at `acemedia.host/ace-logo.svg` and `acemedia.host/ace-logo-pixel.svg`, brand marks under `acemedia.host/assets/icons/`). The core palette is deep navy `#10233a`, mid blue `#336699` and the orange accent `#f39510` on white.
+The preview takes its dark surfaces, Ace pixel branding and dither patterns from Ace Kit. The uConsole interface informs the lightweight device profile. The brand assets live on my box (the sites are under `/var/www/html`, the logos at `acemedia.host/ace-logo.svg` and `acemedia.host/ace-logo-pixel.svg`, brand marks under `acemedia.host/assets/icons/`). The core palette is deep navy `#10233a`, mid blue `#336699` and the orange accent `#f39510` on white.
 
 ## The browser
 

@@ -1,0 +1,159 @@
+import os
+import platform
+import random
+import subprocess
+import tkinter as tk
+from pathlib import Path
+
+ASSETS = Path(__file__).resolve().parent / "brand"
+BG, INK, MUTED, ORANGE = "#1a1b1e", "#eeeef0", "#a9aab2", "#f39510"
+FONT, PIXEL = "Bricolage Grotesque 96pt ExtraBold 96pt", "Press Start 2P"
+
+
+def read(path):
+    try:
+        return Path(path).read_text(errors="replace").strip("\x00 \t\r\n")
+    except OSError:
+        return ""
+
+
+def hardware():
+    dmi = Path("/sys/class/dmi/id")
+    model = " ".join(filter(None, (read(dmi / "sys_vendor"), read(dmi / "product_name"))))
+    model = model or read("/sys/firmware/devicetree/base/model")
+    try:
+        detected = subprocess.run(["systemd-detect-virt", "--vm"], capture_output=True,
+                                  text=True, timeout=3).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        detected = ""
+    name = model.casefold()
+    if detected not in ("", "none"):
+        profile = "Virtual machine"
+    elif "surface" in name:
+        profile = "Microsoft Surface"
+    elif "raspberry pi" in name:
+        profile = "Raspberry Pi"
+    else:
+        profile = "PC / other hardware"
+    firmware = "UEFI" if Path("/sys/firmware/efi").is_dir() else "Firmware undetected"
+    mem_total = next((line for line in read("/proc/meminfo").splitlines()
+                      if line.startswith("MemTotal:")), "")
+    memory = int(mem_total.split()[1]) / 1048576 if mem_total else None
+    mem_label = f"{memory:.1f} GiB RAM" if memory is not None else "RAM undetected"
+    details = f"{platform.machine()}  /  {firmware}  /  {mem_label}"
+    return profile, model or "Model unavailable", details, memory
+
+root = tk.Tk()
+root.title("Ace AIO OS Setup")
+root.configure(bg=BG)
+if os.environ.get("ACE_WINDOWED"):
+    root.geometry("1000x690")
+else:
+    root.attributes("-fullscreen", True)
+logo = tk.PhotoImage(file=ASSETS / "logo.png")
+profile, model, details, memory = hardware()
+boot_args = read("/proc/cmdline").split()
+installed = Path("/etc/ace-os/installed-vm").is_file()
+persistent = "persistence-label=ACE_DESKTOP_RW" in boot_args
+use_light = "ace.session=light" in boot_args or (
+    "ace.session=full" not in boot_args and memory is not None and memory < 2)
+mode = tk.StringVar(value="Lightweight" if use_light else "Desktop")
+canvas = tk.Canvas(root, bg=BG, highlightthickness=0)
+canvas.pack(fill="both", expand=True)
+frame = 0
+timer = None
+
+
+def setup(event=None):
+    if timer is None:
+        return
+    root.after_cancel(timer)
+    canvas.destroy()
+    panel = tk.Frame(root, bg=BG, padx=48, pady=30)
+    panel.place(x=0, y=0, relwidth=1, relheight=1)
+    labels = []
+    radios = []
+
+    def label(value, face, size, color=INK, gap=4):
+        widget = tk.Label(panel, text=value, bg=BG, fg=color, font=(face, size),
+                          anchor="w", justify="left", wraplength=620)
+        widget.pack(anchor="w", pady=gap)
+        labels.append((widget, face, size, gap))
+
+    def finish():
+        preference = Path.home() / ".config/ace-os/layout"
+        preference.parent.mkdir(parents=True, exist_ok=True)
+        preference.write_text(mode.get() + "\n")
+        root.destroy()
+        os.execv("/usr/bin/python3", ["python3", str(Path(__file__).with_name("shell.py"))])
+
+    compact_logo = logo.subsample(2)
+    mark = tk.Label(panel, image=logo, bg=BG)
+    mark.image = compact_logo
+    mark.pack(anchor="w")
+    label("ACE AIO OS / SETUP", PIXEL, 12, ORANGE, 12)
+    label("Set up this computer", FONT, 32)
+    label(f"Detected: {profile}\n{model}\n{details}", FONT, 15, MUTED)
+    label("Choose your desktop layout", FONT, 19, INK, 10)
+    for name in ("Desktop", "Lightweight"):
+        radio = tk.Radiobutton(panel, text=name, value=name, variable=mode, bg=BG, fg=INK,
+                               selectcolor="#37383f", activebackground=BG, activeforeground=INK,
+                               highlightthickness=0, font=(FONT, 15))
+        radio.pack(anchor="w")
+        radios.append(radio)
+    scope = "Preferences are saved." if installed or persistent else "Preferences apply to this live session."
+    label(scope, FONT, 13, MUTED, 12)
+    button = tk.Button(panel, text="Continue to Ace AIO OS", command=finish, bg=ORANGE, fg=BG,
+              font=(FONT, 16, "bold"), padx=18, pady=8)
+    button.pack(anchor="w")
+    button.focus_set()
+    button.bind("<Return>", lambda event: finish())
+
+    def adapt(event=None):
+        if event is not None and event.widget is not root:
+            return
+        width, height = root.winfo_width(), root.winfo_height()
+        compact = height < 660 or width < 740
+        if compact:
+            panel.place_configure(x=0, y=0, relx=0, rely=0, relwidth=1, relheight=1, anchor="nw")
+        else:
+            panel.place_forget()
+            panel.place(relx=0.5, rely=0.48, anchor="center")
+        panel.configure(padx=22 if compact else 48, pady=14 if compact else 30)
+        mark.configure(image=compact_logo if compact else logo)
+        for widget, face, size, gap in labels:
+            widget.configure(font=(face, max(8, round(size * 0.82)) if compact else size),
+                             wraplength=min(620, max(120, width - 56)))
+            widget.pack_configure(pady=gap // 2 if compact else gap)
+        for radio in radios:
+            radio.configure(font=(FONT, 12 if compact else 15))
+        button.configure(font=(FONT, 13 if compact else 16, "bold"), pady=5 if compact else 8)
+
+    root.bind("<Configure>", adapt)
+    adapt()
+
+
+def animate():
+    global frame, timer
+    frame += 1
+    canvas.delete("all")
+    width, height = canvas.winfo_width(), canvas.winfo_height()
+    palette = ("#25262b", "#383328", "#41502b", "#25434b", "#3f354d")
+    rng = random.Random(41)
+    for x in range(8, width, 16):
+        speed, offset = rng.randint(2, 8), rng.randrange(1200)
+        cursor = (offset + frame * speed) % (height + 200)
+        for y in range(8, height, 16):
+            distance = cursor - y
+            if 0 < distance < 160 and rng.randrange(5) != 0:
+                canvas.create_rectangle(x, y, x + 4, y + 4, fill=palette[(x // 16) % len(palette)], width=0)
+    canvas.create_image(width/2, height/2-28, image=logo)
+    canvas.create_text(width/2, height/2+50, text="ACE AIO OS", fill=INK, font=(PIXEL, 24))
+    canvas.create_text(width/2, height/2+102, text="The all-in-one OS  /  Esc to skip",
+                       fill=MUTED, font=(FONT, 15))
+    timer = root.after(75, setup if frame >= 36 else animate)
+
+
+root.bind("<Escape>", setup)
+root.after(50, animate)
+root.mainloop()

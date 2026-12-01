@@ -1,0 +1,100 @@
+"""Read-only checks for the current Ace boot and connected drives."""
+import queue
+import subprocess
+import threading
+import tkinter as tk
+from pathlib import Path
+
+from . import theme as t
+
+CHECKS = (
+    ("Failed services", ("systemctl", "--failed", "--plain", "--no-pager")),
+    ("Boot timing", ("systemd-analyze", "time")),
+    ("Mounted root", ("findmnt", "-n", "-o", "SOURCE,FSTYPE,TARGET", "/")),
+    ("Detected drives", ("lsblk", "-o", "NAME,SIZE,RO,TYPE,FSTYPE,LABEL,MOUNTPOINTS")),
+)
+
+
+def report():
+    lines = []
+    for title, command in CHECKS:
+        lines.append(title)
+        try:
+            result = subprocess.run(command, capture_output=True, text=True, timeout=6, check=False)
+            output = (result.stdout or result.stderr).strip()
+            lines.append(output or ("No output." if result.returncode == 0
+                                    else f"Check exited with code {result.returncode}."))
+        except (OSError, subprocess.TimeoutExpired) as error:
+            lines.append(f"Unavailable: {error}")
+        lines.append("")
+    return "\n".join(lines)
+
+
+def open_diagnostics(parent, boot=False):
+    window = parent if boot else tk.Toplevel(parent)
+    window.title("Ace AIO OS Diagnostics")
+    window.configure(bg=t.BG)
+    if boot:
+        window.attributes("-zoomed", True)
+    else:
+        window.geometry(f"{min(790, window.winfo_screenwidth() - 30)}x"
+                        f"{min(550, window.winfo_screenheight() - 95)}")
+    layout = tk.Frame(window, bg=t.BG, padx=24, pady=18)
+    layout.pack(fill="both", expand=True)
+    tk.Label(layout, text="QUICK TOOLS / DIAGNOSTICS", bg=t.BG, fg=t.ORANGE,
+             font=(t.PIXEL, 11)).pack(anchor="w")
+    tk.Label(layout, text="Boot, services and storage", bg=t.BG, fg=t.INK,
+             font=(t.BODY, 23)).pack(anchor="w", pady=(6, 12))
+    actions = tk.Frame(layout, bg=t.BG)
+    actions.pack(fill="x", pady=(0, 10))
+    state = tk.StringVar(value="Checking this session…")
+    area = tk.Frame(layout, bg=t.PANEL)
+    area.pack(fill="both", expand=True)
+    result = tk.Text(area, bg=t.PANEL, fg=t.INK, width=1, height=6, state="disabled",
+                     font=("DejaVu Sans Mono", 10), wrap="none", padx=10, pady=8)
+    ybar = tk.Scrollbar(area, command=result.yview)
+    ybar.pack(side="right", fill="y")
+    xbar = tk.Scrollbar(area, command=result.xview, orient="horizontal")
+    xbar.pack(side="bottom", fill="x")
+    result.configure(yscrollcommand=ybar.set, xscrollcommand=xbar.set)
+    result.pack(fill="both", expand=True)
+    tk.Label(layout, textvariable=state, bg=t.BG, fg=t.MUTED,
+             font=(t.BODY, 12)).pack(anchor="w", pady=(8, 0))
+    response = queue.SimpleQueue()
+
+    def receive():
+        try:
+            output = response.get_nowait()
+        except queue.Empty:
+            window.after(120, receive)
+            return
+        result.configure(state="normal")
+        result.delete("1.0", "end")
+        result.insert("1.0", output)
+        result.configure(state="disabled")
+        state.set("Read-only checks finished.")
+        run.configure(state="normal")
+
+    def refresh():
+        run.configure(state="disabled")
+        state.set("Checking this session…")
+        threading.Thread(target=lambda: response.put(report()), daemon=True).start()
+        window.after(120, receive)
+
+    run = tk.Button(actions, text="Run checks", command=refresh, bg=t.ORANGE, fg=t.BG,
+                    padx=12, pady=4, font=(t.BODY, 13))
+    run.pack(side="left")
+    if boot:
+        def desktop():
+            subprocess.Popen(["/usr/bin/python3", str(Path(__file__).parents[1] / "setup.py")])
+            window.destroy()
+
+        tk.Button(actions, text="Open desktop setup", command=desktop, bg=t.PANEL, fg=t.INK,
+                  padx=12, pady=4, font=(t.BODY, 13)).pack(side="left", padx=8)
+    refresh()
+
+
+if __name__ == "__main__":
+    root = tk.Tk()
+    open_diagnostics(root, boot=True)
+    root.mainloop()

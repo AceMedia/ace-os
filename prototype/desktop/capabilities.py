@@ -1,0 +1,66 @@
+"""Local platform checks and an opt-in Pi package installer."""
+import argparse
+import os
+import platform
+import shutil
+import subprocess
+import sys
+import tkinter as tk
+from pathlib import Path
+from . import theme as t
+
+
+def piwheels_eligible():
+    try:
+        release = platform.freedesktop_os_release()
+        arch = subprocess.check_output(["dpkg", "--print-architecture"], text=True).strip()
+    except (OSError, subprocess.SubprocessError):
+        return False
+    abi = {"bookworm": (3, 11), "trixie": (3, 13)}
+    return (arch == "armhf" and Path("/etc/rpi-issue").is_file()
+            and abi.get(release.get("VERSION_CODENAME")) == sys.version_info[:2])
+
+
+def install(packages, use_piwheels):
+    if sys.prefix == sys.base_prefix:
+        raise SystemExit("Run this command inside a Python virtual environment.")
+    if use_piwheels and not piwheels_eligible():
+        raise SystemExit("piwheels requires a supported 32-bit Raspberry Pi OS and Python ABI.")
+    command = [sys.executable, "-m", "pip", "--isolated", "install"]
+    if use_piwheels:
+        command += ["--extra-index-url", "https://www.piwheels.org/simple", "--only-binary=:all:"]
+    os.execv(sys.executable, command + ["--"] + packages)
+
+
+def open_status(parent):
+    window = tk.Toplevel(parent, bg=t.BG)
+    window.title("Device capabilities")
+    window.geometry(f"{min(690, window.winfo_screenwidth()-24)}x{min(485, window.winfo_screenheight()-48)}")
+    frame = tk.Frame(window, bg=t.BG, padx=26, pady=22)
+    frame.pack(fill="both", expand=True)
+    tk.Label(frame, text="DEVICE CAPABILITIES", bg=t.BG, fg=t.ORANGE,
+             font=(t.PIXEL, 12)).pack(anchor="w", pady=(0, 14))
+    arch = platform.machine()
+    render = list(Path("/dev/dri").glob("renderD*"))
+    rows = [
+        ("Platform", f"{arch}  /  Python {platform.python_version()}"),
+        ("piwheels", "Eligible for opt-in installs in a virtual environment" if piwheels_eligible()
+         else "Unavailable for this OS, architecture or Python version"),
+        ("Steam", "Client found" if shutil.which("steam") else "Client absent from this live image"),
+        ("Proton graphics", "Render device found. Vulkan compatibility still needs testing." if render
+         else "No DRM render device detected. Proton is unverified on this machine."),
+    ]
+    for title, detail in rows:
+        card = tk.Frame(frame, bg=t.PANEL, padx=14, pady=10)
+        card.pack(fill="x", pady=4)
+        tk.Label(card, text=title, bg=t.PANEL, fg=t.CYAN, font=(t.BODY, 15)).pack(anchor="w")
+        tk.Label(card, text=detail, bg=t.PANEL, fg=t.INK, font=(t.BODY, 12),
+                 wraplength=605, justify="left").pack(anchor="w")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--piwheels", action="store_true")
+    parser.add_argument("packages", nargs="+")
+    args = parser.parse_args()
+    install(args.packages, args.piwheels)

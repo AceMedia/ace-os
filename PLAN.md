@@ -4,7 +4,11 @@ This is the order I am going to attack Ace OS in, and what unblocks what. It is 
 
 ## Where I am
 
-Planning. Repo created, vision written, workstreams scoped as issues. No OS code yet. Two things come before the first OS layer: assessing what I already run on AceHost and the Ace Pi, and standing up the WSL path so I can iterate without an SD card. Then the base image, because almost everything else sits on top of it.
+The AMD64 preview rebuilds in WSL from the pinned Debian 13 base and boots under QEMU UEFI over both virtual DVD and USB. The boot menu offers full live desktop, lightweight launcher, persistent mode, VM-only installation, Recovery and read-only Utilities. Ace owns the workspace, panel, launcher, settings, file browser, Store and widgets. Openbox provides X11 window management during development. The persistent Store installs from the Debian snapshot and has passed install, reboot, remove and reinstall checks.
+
+The graphical installer partitioned a designated empty GPT/ext4 VM disk. The disk booted under UEFI with its ISO detached. First-run setup selected the full layout and the installed VM returned directly to that layout after reboot. Recovery verified the copied files and preserved the fake NTFS source byte-for-byte. The Surface live boot, physical target selection, Secure Boot and normal user account setup are open. The ongoing desktop VM has a 48 GiB persistence disk and a separate 96 GiB Steam library. Steam reaches sign-in, and a small independent Win32 app has run under GE-Proton. Steam game launch and hardware-accelerated rendering still need testing.
+
+Pi and CM4/uConsole images, the AIO application integration, Mac hardware, and update and rollback also remain open.
 
 ## The relationship to remember
 
@@ -19,7 +23,7 @@ Bottom up, because each layer is the ground the next one stands on. Two tracks r
 2. **WSL dev and test path.** Stand this up early so I can iterate on the GUI and plumbing before each change goes near hardware.
 
 ### Phase 1: foundations (unblocks everything)
-3. **Base image and kernel.** Pick a lean base, lock the kernel family to the uConsole's, get the device tree and overlays right. Keep it small.
+3. **Base image and kernel.** Use the PC kernel and UEFI for the AMD64 Surface and PC profile. Keep the known uConsole kernel family, device tree and overlays in its separate ARM profile. Keep both bases small.
 4. **Boot, SD and USB imaging.** A reproducible image build small enough to live on a USB stick, and a flash-to-SD workflow, so I can test-boot without touching my daily setup.
 5. **Python ecosystem support.** Make as much of the Python ecosystem work as possible, PyWheels especially, because so much of what I build needs it.
 

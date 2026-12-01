@@ -1,0 +1,45 @@
+# Ace AIO OS VM validation
+
+## Boot and setup
+
+The x64 Debian 13 preview boots under QEMU with UEFI and KVM on the Windows machine. The image has an El Torito boot entry and a GPT EFI System Partition. Both virtual optical and virtual USB boot paths reached Ace's graphical session. GRUB offers the full live desktop, the lightweight launcher, persistent live mode, an installer for a designated empty VM target, Recovery and Utilities. The default selects the full desktop unless the persistent disk label is present.
+
+The Ace logo and pixel font appear in GRUB, the Plymouth dither animation and first-run setup. The UEFI firmware screen precedes these. Setup detects the VM, x86-64, UEFI and available memory. Continue opens the selected layout. Testing covered fresh and persistent desktops, the separate lightweight mode, and a 640×480 setup.
+
+## Desktop and scale
+
+Ace owns the X11 workspace, panel, file browser, searchable apps, settings, sound, widgets and Store. Openbox provides window management. The panel stayed available above a maximized Store. File checks covered copy into a separate folder, rename, and moving a test file to Trash. System Monitor displayed processes and sampled CPU and memory. The workspace supervisor restarted the Ace shell after its process was terminated in the VM.
+
+The SDL preview preserves proportions. Measured 4:3, 16:10 and 16:9 frames in the Windows preview. The maximized window had a 2548×1407 drawing surface and displayed a 1920×1080 guest at about 2501×1407 with narrow side bars. A separate upright 896×1440 lightweight guest layout rendered correctly. These tests cover the recorded guest and preview sizes.
+
+## Installed disk and Store
+
+The graphical installer created GPT, EFI and ext4 partitions on a designated disposable 12 GiB QEMU disk. The system booted from that disk with the ISO detached. First-run preferences and a Store-installed Calculator Plus survived reboot. In the persistent live VM the Store also passed removal and reinstallation, and Firefox ESR opened the Ace Kit website.
+
+The installed VM uses a development account and UEFI fallback loader. Hardware target selection, the permanent account setup, Secure Boot and an OS update and rollback workflow need their own validation.
+
+## Recovery and diagnostics
+
+Recovery listed plain NTFS files read-only, copied them into a separate ext4 target and verified SHA-256. The source image checksum matched before and after. On the exact release, Recovery copied three test files, including a 16 MiB file, and the independent host check matched all three files against the backup manifest. A retry against an existing backup was refused. A separate test with an undersized destination failed without publishing a verified backup. The final image rejected that fixture before copying, gave a readable error, and left the ext4 destination empty. Diagnostics reported no failed services on the checked boot and identified the read-only source separately from the destination. On the final image the Utilities entry reported zero failed services and identified the USB medium. The separate in-boot integrity entry rebooted after the check, and the definitive release verification was the independent 280-entry manifest check.
+
+The current Recovery scope is plain NTFS file preservation. BitLocker and Windows boot repair need separate work before using them on a real drive.
+
+## Gaming and sound
+
+The persistent VM has 48 GiB of desktop storage and a separate 96 GiB Steam disk. Steam reached sign-in. The test environment ran a compiled Win32 fixture under GE-Proton 11-16 via umu and returned exit code 0. The VM exposes software Vulkan, so a Steam game and hardware performance are still unverified. The Radeon and Intel launch paths must be tested on actual capable hardware.
+
+The installed guest recognised the emulated HDA output. Ace Settings played a test tone through PipeWire and QEMU wrote non-silent 44.1 kHz stereo samples. The sound check covers emulated output.
+
+## Rebuilding
+
+Use `scripts/build-preview-release.sh` as root with a fresh output directory. Set `ACE_BASE_ISO` to reuse a known base during development. Without it the recipe starts with Debian live-build. The source is held in the local Windows WSL checkout at `/home/shane/src/ace-os`. The build pin is Debian 13 trixie, snapshot `20261130T000000Z`, on this AMD64 preview. Build and behaviour repeatability are separate from byte-for-byte reproducibility.
+
+Raspberry Pi, the CM4/uConsole and Mac deployment require separate platform work. The Surface live test and installation depend on the exact model and architecture.
+
+## Release artifact
+
+The clean build completed from Debian live-build. The delivered file is `Ace-AIO-OS-x64-UEFI-Preview.iso` (1,202,847,744 bytes). SHA-256 is `fa1b169ba6d394b6866590e0f4c1b74ac69af390a8648c5a38cb1b20ff79d602`. All 280 internal manifest entries matched. The copy in Windows matched the WSL build. The exact release booted from an emulated USB and reached the full desktop after Continue. The same release installed onto a second disposable disk, passed GPT verification and booted with the virtual USB removed.
+
+Python 3.13 created a venv and ran its own pip 25.1.1. The Pi package index profile remains hardware-dependent.
+
+The Windows desktop launcher opens the local noVNC preview on port 6088. The viewer can reconnect to the running VM. In the Windows browser, the 1920×1080 desktop occupied about 1314×739 within a 1348×739 viewport. The same viewer opened Ace Store and launched the installed Calculator Plus. The preview advertises 1920×1080 to the guest to avoid an extra startup mode switch. An earlier VirtIO startup went black until a guest console switch refreshed the display. The final preview boot reached the desktop without that step. Only loopback is exposed and QEMU's display socket stays inside WSL. Ace's guest shutdown remains the way to close the VM. The original native SDL viewer remains available for the live and installed test launchers. See [noVNC embedding settings](https://github.com/novnc/noVNC/blob/master/docs/EMBEDDING.md).

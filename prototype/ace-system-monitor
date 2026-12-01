@@ -1,0 +1,4 @@
+#!/bin/sh
+set -eu
+cd /opt/ace-os
+exec /usr/bin/python3 -m desktop.monitor
