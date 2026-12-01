@@ -99,7 +99,7 @@ def main():
                 raise SystemExit("The Ace Kit moon did not morph to the sun")
             if ttk.Style(root).lookup("AceFiles.Treeview", "background") != theme.BG:
                 raise SystemExit("Ace Files missed the theme switch")
-            log = payload / "steam-123.log"
+            log = workspace / "steam-123.log"
             log.write_text("x" * 2000 + "\n" + "fixture crash\x1b\n")
             if feedback.log_tail(log) != "fixture crash\n":
                 raise SystemExit("Game log excerpt was not bounded and sanitised")
