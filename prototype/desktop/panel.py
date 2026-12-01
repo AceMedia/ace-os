@@ -7,6 +7,7 @@ import subprocess
 import tkinter as tk
 
 from . import theme as t
+from .theme_icon import ThemeIcon
 from .windows import activate, switcher, taskbar
 
 EDGES = ("bottom", "top", "left", "right")
@@ -99,7 +100,7 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
     notes = deque(maxlen=30)
     actions = [start]
     tasks = None
-    notice = grip = None
+    notice = grip = theme_button = None
     if preferences is not None:
         grip = tk.Label(bar, text="⣿", font=(t.BODY, 12), bg=t.PANEL, fg=t.MUTED,
                         cursor="fleur", padx=9, pady=0)
@@ -145,7 +146,7 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
             if old is not None and old.winfo_exists():
                 old.destroy()
                 return
-            sidebar = tk.Toplevel(desktop, bg=t.BG)
+            sidebar = t.app_window(desktop)
             root.ace_notifications = sidebar
             sidebar.title("Notifications")
             width = min(335, root.winfo_screenwidth())
@@ -164,6 +165,11 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
             "...##...", "..#..#..", "..#..#..", "..#..#..",
             ".#....#.", "########", "...##...", "........"), open_notifications)
         notice.configure(compound="left")
+        theme_button = button("Switch theme")
+        theme_icon = ThemeIcon(theme_button, t.mode)
+        theme_button.configure(image=theme_icon.image, width=36,
+                               command=lambda: preferences.switch_theme(theme_button))
+        theme_button.bind("<Button-3>", context)
         desktop.ace_status.trace_add("write", lambda *_: notes.appendleft(desktop.ace_status.get()))
 
     dividers = [tk.Frame(bar, bd=0, highlightthickness=0) for _ in actions]
@@ -239,6 +245,10 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
             grip.pack(side=trailing, fill=cross)
             grip_divider.pack(side=trailing, fill=cross)
         clock_group.pack(side=trailing, padx=5)
+        if theme_button is not None:
+            theme_button.configure(bg=surface, fg=ink, activebackground=hover, activeforeground=ink)
+            theme_icon.show(t.mode, ink)
+            theme_button.pack(side=trailing, fill=cross)
         if show_notice:
             notice.pack(side=trailing, fill=cross)
         if tasks is not None:
@@ -258,6 +268,8 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
             notice.configure(text=str(len(notes)) if notes else "")
         clock.after(1000, tick)
 
+    if preferences is not None:
+        desktop.bind("<<AceThemeChanged>>", lambda _: arrange(preferences.values["taskbar_edge"]), add="+")
     tick()
     bar.ace_arrange = arrange
     return bar

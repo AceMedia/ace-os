@@ -5,82 +5,135 @@ import time
 import tkinter as tk
 
 from . import theme as t
+from .chrome import Rectangle, x11
 
 
-class Rectangle(c.Structure):
-    _fields_ = [("x", c.c_short), ("y", c.c_short),
-                ("width", c.c_ushort), ("height", c.c_ushort)]
+class XImage(c.Structure):
+    _fields_ = [
+        ("width", c.c_int), ("height", c.c_int), ("xoffset", c.c_int), ("format", c.c_int),
+        ("data", c.c_void_p), ("byte_order", c.c_int), ("bitmap_unit", c.c_int),
+        ("bitmap_bit_order", c.c_int), ("bitmap_pad", c.c_int), ("depth", c.c_int),
+        ("bytes_per_line", c.c_int), ("bits_per_pixel", c.c_int),
+        ("red_mask", c.c_ulong), ("green_mask", c.c_ulong), ("blue_mask", c.c_ulong),
+    ]
+
+
+def capture(root, core, display, width, height):
+    core.XDefaultRootWindow.argtypes = [c.c_void_p]
+    core.XDefaultRootWindow.restype = c.c_ulong
+    core.XGetImage.argtypes = [c.c_void_p, c.c_ulong, c.c_int, c.c_int, c.c_uint, c.c_uint, c.c_ulong, c.c_int]
+    core.XGetImage.restype = c.POINTER(XImage)
+    core.XDestroyImage.argtypes = [c.POINTER(XImage)]
+    image = core.XGetImage(display, core.XDefaultRootWindow(display), 0, 0, width, height,
+                           c.c_ulong(-1), 2)
+    if not image:
+        return None
+    try:
+        pixels = image.contents
+        if (pixels.bits_per_pixel, pixels.byte_order, pixels.red_mask, pixels.green_mask, pixels.blue_mask) != (
+            32, 0, 0xff0000, 0xff00, 0xff
+        ):
+            return None
+        rgb = bytearray(width * height * 3)
+        for y in range(height):
+            row = c.string_at(pixels.data + y * pixels.bytes_per_line, width * 4)
+            start, end = y * width * 3, (y + 1) * width * 3
+            rgb[start:end:3], rgb[start+1:end:3], rgb[start+2:end:3] = row[2::4], row[1::4], row[0::4]
+        return tk.PhotoImage(master=root, data=f"P6\n{width} {height}\n255\n".encode() + rgb, format="PPM")
+    finally:
+        core.XDestroyImage(image)
+
+
+BAYER = (
+    (0, 8, 2, 10), (12, 4, 14, 6), (3, 11, 1, 9), (15, 7, 13, 5),
+)
 
 
 def ripple(root, origin, change):
-    try:
-        x11 = c.CDLL("libX11.so.6")
-        shape = c.CDLL("libXext.so.6")
-    except OSError:
+    if getattr(root, "ace_theme_transition", None) is not None:
+        return
+    libraries = x11()
+    if libraries is None or root.tk.call("tk", "windowingsystem") != "x11":
         change()
         return
-    x11.XOpenDisplay.restype = c.c_void_p
-    x11.XOpenDisplay.argtypes = [c.c_char_p]
-    x11.XFlush.argtypes = [c.c_void_p]
-    x11.XCloseDisplay.argtypes = [c.c_void_p]
-    shape.XShapeQueryExtension.argtypes = [c.c_void_p, c.POINTER(c.c_int), c.POINTER(c.c_int)]
-    shape.XShapeCombineRectangles.argtypes = [
-        c.c_void_p, c.c_ulong, c.c_int, c.c_int, c.c_int, c.POINTER(Rectangle),
-        c.c_int, c.c_int, c.c_int,
-    ]
-    display = x11.XOpenDisplay(None)
+    core, shape = libraries
+    display = core.XOpenDisplay(None)
     if not display:
         change()
         return
     if not shape.XShapeQueryExtension(display, c.byref(c.c_int()), c.byref(c.c_int())):
-        x11.XCloseDisplay(display)
+        core.XCloseDisplay(display)
         change()
         return
-    old_colour = t.BG
-    screen = tk.Toplevel(root, bg=old_colour)
+    core.XFlush.argtypes = [c.c_void_p]
     width, height = root.winfo_screenwidth(), root.winfo_screenheight()
+    old_colour = t.BG
+    try:
+        photo = capture(root, core, display, width, height)
+    except tk.TclError:
+        photo = None
+    screen = tk.Toplevel(root, bg=old_colour)
+    root.ace_theme_transition = screen
     screen.overrideredirect(True)
     screen.attributes("-topmost", True)
     screen.geometry(f"{width}x{height}+0+0")
+    backdrop = tk.Canvas(screen, bg=old_colour, highlightthickness=0)
+    backdrop.pack(fill="both", expand=True)
+    if photo is not None:
+        backdrop.create_image(0, 0, image=photo, anchor="nw")
+        backdrop.image = photo
     screen.update_idletasks()
-    window = int(str(screen.tk.call("wm", "frame", screen._w)), 0)
+    window = int(screen.wm_frame(), 0)
     ox, oy = origin
-    far = max(math.hypot(x - ox, y - oy) for x in (0, width) for y in (0, height)) + 24
+    cell = 8 if width * height <= 3840 * 2160 else 12
+    feather = 112
+    far = max(math.hypot(x - ox, y - oy) for x in (0, width) for y in (0, height)) + feather
+    thresholds = [
+        [math.hypot(x + cell / 2 - ox, y + cell / 2 - oy)
+         + BAYER[(y // cell) % 4][(x // cell) % 4] * feather / 16
+         for x in range(0, width, cell)]
+        for y in range(0, height, cell)
+    ]
+
+    def close(event):
+        if event.widget is screen:
+            root.ace_theme_transition = None
+            core.XCloseDisplay(display)
+
+    screen.bind("<Destroy>", close)
     try:
         change()
-        screen.configure(bg=old_colour)
+        # Keep a colour fallback stable on displays without a readable root image.
+        backdrop.configure(bg=old_colour)
     except Exception:
         screen.destroy()
-        x11.XCloseDisplay(display)
         raise
     start = time.monotonic()
 
     def frame():
-        progress = min(1, (time.monotonic() - start) / .48)
+        progress = min(1, (time.monotonic() - start) / 1.7)
         if progress >= 1:
             screen.destroy()
-            x11.XCloseDisplay(display)
             return
         radius = far * (2 * progress ** 2 if progress < .5 else 1 - 2 * (1 - progress) ** 2)
         stripes = []
-        for y in range(0, height, 7):
-            dy = y + 3 - oy
-            depth = radius ** 2 - dy ** 2
-            band = min(7, height - y)
-            if depth <= 0:
-                stripes.append(Rectangle(0, y, width, band))
-                continue
-            reach = max(0, math.sqrt(depth) + ((y * 17) % 23) - 11)
-            left = max(0, min(width, int(ox - reach)))
-            right = max(0, min(width, int(ox + reach)))
-            if left:
-                stripes.append(Rectangle(0, y, left, band))
-            if right < width:
-                stripes.append(Rectangle(right, y, width - right, band))
+        for row, samples in enumerate(thresholds):
+            y = row * cell
+            band = min(cell, height - y)
+            start_x = None
+            for column, distance in enumerate(samples):
+                if distance > radius:
+                    if start_x is None:
+                        start_x = column * cell
+                elif start_x is not None:
+                    stripes.append(Rectangle(start_x, y, column * cell - start_x, band))
+                    start_x = None
+            if start_x is not None:
+                stripes.append(Rectangle(start_x, y, width - start_x, band))
         regions = (Rectangle * len(stripes))(*stripes)
         shape.XShapeCombineRectangles(display, window, 0, 0, 0, regions, len(regions), 0, 0)
-        x11.XFlush(display)
-        screen.after(24, frame)
+        core.XFlush(display)
+        screen.after(25, frame)
 
     frame()
 

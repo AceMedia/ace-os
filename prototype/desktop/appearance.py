@@ -47,6 +47,37 @@ class Appearance:
         self.values = values
         self.refresh()
 
+    def switch_theme(self, control):
+        root = control._root()
+        mode = "light" if t.mode == "dark" else "dark"
+        x, y = control.winfo_pointerxy()
+        left, top = control.winfo_rootx(), control.winfo_rooty()
+        width, height = control.winfo_width(), control.winfo_height()
+        if not (left <= x < left + width and top <= y < top + height):
+            x, y = left + width // 2, top + height // 2
+
+        def notify(widget):
+            if isinstance(widget, (tk.Tk, tk.Toplevel)) and widget.winfo_ismapped():
+                widget.event_generate("<<AceThemeChanged>>")
+            for child in widget.winfo_children():
+                notify(child)
+
+        def change():
+            try:
+                self.update("theme", mode)
+            except OSError as error:
+                root.ace_status.set(f"Could not save the desktop theme. {error}")
+                return
+            t.apply(root, mode)
+            try:
+                self.chrome.apply(self.values["window_style"], mode)
+            except (OSError, subprocess.SubprocessError) as error:
+                root.ace_status.set(f"Could not update the window frames. {error}")
+            self.refresh()
+            notify(root)
+
+        effects.ripple(root, (x, y), change)
+
     def open(self, parent):
         window = t.app_window(parent)
         window.title("Desktop appearance")
@@ -87,23 +118,13 @@ class Appearance:
         while root.master is not None:
             root = root.master
 
-        def switch(event=None):
+        def sync_toggle(_=None):
             next_mode = "light" if t.mode == "dark" else "dark"
+            toggle.configure(text=f"Switch to {next_mode} mode")
 
-            def change():
-                apply("theme", next_mode)
-                t.apply(root, self.values["theme"])
-                try:
-                    self.chrome.apply(self.values["window_style"], self.values["theme"])
-                except (OSError, subprocess.SubprocessError) as error:
-                    status.set(f"Could not update the window frame. {error}")
-                self.refresh()
-                toggle.configure(text="Switch to " + ("light" if t.mode == "dark" else "dark") + " mode")
-
-            origin = (toggle.winfo_pointerx(), toggle.winfo_pointery()) if event is None else (event.x_root, event.y_root)
-            effects.ripple(root, origin, change)
-
-        toggle = tk.Button(frame, text="Switch to " + ("light" if t.mode == "dark" else "dark") + " mode", command=switch)
+        toggle = tk.Button(frame, command=lambda: self.switch_theme(toggle))
+        sync_toggle()
+        window.bind("<<AceThemeChanged>>", sync_toggle)
         toggle.pack(anchor="w", pady=4)
         tk.Button(frame, text="Preview pixel screensaver", command=lambda: effects.screensaver(root)).pack(anchor="w", pady=4)
         tk.Button(frame, text="Choose wallpaper…", command=choose).pack(anchor="w", pady=4)
