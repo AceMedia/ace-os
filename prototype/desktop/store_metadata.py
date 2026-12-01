@@ -3,7 +3,9 @@ from dataclasses import dataclass
 from functools import lru_cache
 import gzip
 from pathlib import Path
+import shlex
 import subprocess
+from .catalogue import PACKAGE_NAME
 import tarfile
 
 
@@ -41,7 +43,8 @@ def components(path, modified):
             icon = next((entry["name"] for entry in (component.get("Icon") or {}).get("cached", [])
                          if entry.get("width") == 48 and entry.get("name")), "")
             if key:
-                apps.setdefault(key, (names.get("C", ""), icon))
+                apps.setdefault(key, (names.get("C", ""), icon, tuple(component.get("Categories") or ()),
+                                      (component.get("Summary") or {}).get("C", "")))
     return apps
 
 
@@ -70,7 +73,7 @@ def app_details(keys, lists=Path("/var/lib/apt/lists")):
         except (ImportError, OSError, tarfile.TarError):
             continue
         for key in matching:
-            name, icon = indexed[key]
+            name, icon, _, _ = indexed[key]
             result[key] = App(name, icons.get(icon, b""), sizes.get(key))
     return {key: result.get(key, App(size=sizes.get(key))) for key in keys}
 
@@ -83,3 +86,41 @@ def size_label(size):
     if size < 1024 ** 2:
         return f"{size / 1024:.0f} KiB package"
     return f"{size / 1024 ** 2:.1f} MiB package"
+
+
+BROWSE = {
+    "Accessories": ("Utility",), "Creativity": ("Graphics", "AudioVideo"),
+    "Development": ("Development",), "Education": ("Education", "Science"),
+    "Games": ("Game",), "Internet": ("Network",), "Office": ("Office",),
+    "System": ("System", "Settings"),
+}
+
+
+def browse_apps(category, text="", lists=Path("/var/lib/apt/lists")):
+    matches = {}
+    terms = text.casefold().split()
+    for path in sorted(lists.glob("*_dep11_Components-*.yml.gz")):
+        try:
+            indexed = components(path, path.stat().st_mtime_ns)
+        except (ImportError, OSError):
+            continue
+        for key, (name, _, categories, summary) in indexed.items():
+            haystack = f"{key} {name} {summary}".casefold()
+            if set(BROWSE[category]).intersection(categories) and all(term in haystack for term in terms):
+                matches.setdefault(key, summary)
+    return sorted(matches.items())[:80]
+
+
+def download_plan(key):
+    if not PACKAGE_NAME.fullmatch(key):
+        raise ValueError("Invalid package name.")
+    arch = subprocess.check_output(["dpkg", "--print-architecture"], text=True, timeout=5).strip()
+    result = subprocess.run(
+        ["apt-get", "-o", "Debug::NoLocking=true", "--print-uris", "--download-only",
+         "-y", "--no-remove", "--no-install-recommends", "install", "--", f"{key}:{arch}"],
+        capture_output=True, text=True, timeout=25,
+    )
+    if result.returncode:
+        raise ValueError((result.stderr or result.stdout).strip().splitlines()[-1])
+    downloads = [shlex.split(line) for line in result.stdout.splitlines() if line.startswith("'")]
+    return sum(int(fields[2]) for fields in downloads), len(downloads)

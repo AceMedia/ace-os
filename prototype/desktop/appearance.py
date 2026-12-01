@@ -92,8 +92,11 @@ class Appearance:
         window.resizable(False, False)
         frame = tk.Frame(window, bg=t.BG)
         frame.pack(fill="both", expand=True)
-        tk.Label(frame, text="DESKTOP APPEARANCE", fg=t.ORANGE, bg=t.BG,
-                 font=(t.PIXEL, 11)).pack(anchor="w", pady=(0, 18))
+        header = tk.Frame(frame, bg=t.PANEL, padx=14, pady=12)
+        header.pack(fill="x")
+        tk.Label(header, text="DESKTOP APPEARANCE", fg=t.ORANGE, bg=t.PANEL,
+                 font=(t.PIXEL, 11)).pack(anchor="w")
+        tk.Frame(frame, height=1, bg=t.CYAN).pack(fill="x", pady=(0, 10))
         tk.Button(frame, text="Window borders, corners and shadows…",
                   command=lambda: self.open_window_style(window)).pack(fill="x", pady=(0, 6))
         status = tk.StringVar()

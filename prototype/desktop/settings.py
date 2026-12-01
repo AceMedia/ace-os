@@ -52,10 +52,14 @@ def open_settings(parent, persistent=False):
     window = t.app_window(parent)
     parent._ace_settings = window
     window.title("Ace Settings")
-    window.geometry("540x400")
-    content = tk.Frame(window, bg=t.BG)
+    window.geometry("620x420")
+    header = tk.Frame(window, bg=t.PANEL, padx=16, pady=12)
+    header.pack(fill="x")
+    tk.Label(header, text="ACE SETTINGS", fg=t.ORANGE, bg=t.PANEL,
+             font=(t.PIXEL, 12)).pack(anchor="w")
+    tk.Frame(window, height=1, bg=t.CYAN).pack(fill="x")
+    content = tk.Frame(window, bg=t.BG, padx=16, pady=8)
     content.pack(fill="both", expand=True)
-    tk.Label(content, text="SETTINGS", fg=t.ORANGE, bg=t.BG, font=(t.PIXEL, 12)).pack(anchor="w")
     tk.Label(content, text="Display resolution", fg=t.INK, bg=t.BG,
              font=(t.BODY, 22)).pack(anchor="w", pady=(14, 6))
     selected = tk.StringVar()
@@ -149,7 +153,7 @@ def open_settings(parent, persistent=False):
 
     row = tk.Frame(content, bg=t.BG)
     row.pack(anchor="w", pady=10)
-    apply = tk.Button(row, text="Apply", command=change, state="disabled")
+    apply = tk.Button(row, text="Apply", command=change, state="disabled", bg=t.ORANGE, fg=t.BG, padx=12)
     keep_button = tk.Button(row, text="Keep", command=lambda: finish(True), state="disabled")
     revert_button = tk.Button(row, text="Revert", command=lambda: finish(False), state="disabled")
     for button in (apply, keep_button, revert_button):

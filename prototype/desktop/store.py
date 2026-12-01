@@ -12,7 +12,7 @@ from tkinter import filedialog, ttk
 import webbrowser
 from . import capabilities, dialog, files, theme as t, xdg_apps
 from .catalogue import APPS, search_apt
-from .store_metadata import App, app_details, size_label
+from .store_metadata import App, BROWSE, app_details, browse_apps, download_plan, size_label
 
 
 def request(action, key):
@@ -60,7 +60,7 @@ def open_store(parent):
     tk.Label(filters, text="Search apps", bg=t.BG, fg=t.INK).pack(side="left", padx=(8, 6))
     search = tk.Entry(filters, textvariable=query, bg=t.PANEL, fg=t.INK, insertbackground=t.INK)
     search.pack(side="left", fill="x", expand=True, ipady=4)
-    ttk.Combobox(filters, textvariable=category, values=("All apps", "Featured games"),
+    ttk.Combobox(filters, textvariable=category, values=("All apps", *BROWSE),
                  state="readonly", width=15).pack(side="left", padx=8)
     package_service = Path("/run/ace-store.sock").is_socket()
     status = tk.StringVar(value="" if package_service else
@@ -87,7 +87,7 @@ def open_store(parent):
         for key, (button, remove_button) in fields.items():
             installed = key in installed_packages
             managed = package_service and not key.startswith("ace-")
-            button.configure(text="Open" if installed else "Install",
+            button.configure(text="Open" if installed else "Preview",
                              state="normal" if active is None and (installed or managed) else "disabled")
             remove_button.configure(state="normal" if installed and managed and active is None else "disabled")
 
@@ -114,12 +114,28 @@ def open_store(parent):
         if removing and not dialog.confirm(window, "Remove app", f"Remove {name} from this desktop?", "Remove"):
             return
         active = key
-        status.set(f"{'Removing' if removing else 'Installing'} {name}…")
         refresh()
+        if removing:
+            transact(key, name, "remove")
+            return
+        status.set(f"Checking the full download for {name}…")
 
         def worker():
-            _, message = request("remove" if removing else "install", key)
-            responses.put(message)
+            try:
+                size, count = download_plan(key)
+            except (OSError, ValueError, subprocess.SubprocessError) as error:
+                responses.put(("done", str(error)))
+                return
+            responses.put(("plan", (key, name, size, count)))
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def transact(key, name, verb):
+        status.set(f"{'Removing' if verb == 'remove' else 'Installing'} {name}…")
+
+        def worker():
+            _, message = request(verb, key)
+            responses.put(("done", message))
 
         threading.Thread(target=worker, daemon=True).start()
 
@@ -152,7 +168,7 @@ def open_store(parent):
     fallback.put(t.ORANGE, to=(21, 14, 27, 22))
 
     empty = tk.Label(rows, text="No apps match your search.", bg=t.BG, fg=t.MUTED, pady=16)
-    games = {"supertuxkart", "wesnoth"}
+
 
     def add_card(key, name, description):
         row = tk.Frame(rows, bg=t.PANEL, padx=12, pady=8)
@@ -228,29 +244,28 @@ def open_store(parent):
                 continue
             name, description, _ = APPS[key]
             haystack = f"{key} {name} {description}".casefold()
-            if (category.get() != "Featured games" or key in games) and all(term in haystack for term in terms):
+            if category.get() == "All apps" and all(term in haystack for term in terms):
                 row.pack(fill="x", pady=3)
                 curated_count += 1
-        if terms and category.get() == "All apps":
+        if terms or category.get() in BROWSE:
             empty.configure(text="Searching the APT catalogue…")
             empty.pack()
         elif not curated_count:
             empty.configure(text="No apps match your search.")
             empty.pack()
-        text = query.get()[:120] if category.get() == "All apps" else ""
-        pending = window.after(280, lookup, generation, text)
+        pending = window.after(280, lookup, generation, query.get()[:120], category.get())
         canvas.yview_moveto(0)
 
-    def lookup(token, text):
+    def lookup(token, text, section):
         nonlocal pending, catalogue_thread
         pending = None
         if catalogue_thread is not None and catalogue_thread.is_alive():
-            pending = window.after(150, lookup, token, text)
+            pending = window.after(150, lookup, token, text, section)
             return
 
         def worker():
             try:
-                results = search_apt(text)
+                results = browse_apps(section, text) if section in BROWSE else search_apt(text)
                 details = app_details(set(APPS) | {key for key, _ in results})
                 catalogue_results.put((token, results, details, ""))
             except (OSError, subprocess.SubprocessError):
@@ -266,10 +281,23 @@ def open_store(parent):
     def poll():
         nonlocal active, installed_packages
         if not responses.empty():
-            status.set(responses.get())
-            active = None
-            installed_packages = package_states()
-            refresh()
+            kind, payload = responses.get()
+            if kind == "plan":
+                key, name, size, count = payload
+                total = size_label(size).removesuffix(" package")
+                message = (f"{total} total download across {count} packages, including dependencies. "
+                           "APT checks the download again when installation starts.")
+                status.set(message)
+                if dialog.confirm(window, f"Install {name}?", message, "Install"):
+                    transact(key, name, "install")
+                else:
+                    active = None
+                    refresh()
+            else:
+                status.set(payload)
+                active = None
+                installed_packages = package_states()
+                refresh()
         while not catalogue_results.empty():
             token, results, details, error = catalogue_results.get()
             if token != generation:

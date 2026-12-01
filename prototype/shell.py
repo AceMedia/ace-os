@@ -165,6 +165,24 @@ else:
                 tile.grid_remove()
         redraw_wallpaper()
 
+    desktop_menu = tk.Menu(root, tearoff=False)
+
+    def edit_desktop(event):
+        desktop_menu.delete(0, "end")
+        desktop_menu.configure(bg=t.PANEL, fg=t.INK, activebackground=t.ORANGE,
+                               activeforeground=t.BG, font=(t.BODY, 13))
+        desktop_menu.add_command(label="Edit desktop…", command=lambda: preferences.open(root))
+        desktop_menu.add_command(label="Window appearance…", command=lambda: preferences.open_window_style(root))
+        desktop_menu.add_separator()
+        for key, label in (("system_widget", "Memory widget"), ("storage_widget", "Storage widget")):
+            verb = "Hide" if preferences.values[key] else "Show"
+            desktop_menu.add_command(label=f"{verb} {label.lower()}",
+                                     command=lambda setting=key: preferences.update(setting, not preferences.values[setting]))
+        desktop_menu.add_separator()
+        desktop_menu.add_command(label="Display settings…", command=lambda: settings.open_settings(root, persistent))
+        desktop_menu.tk_popup(event.x_root, event.y_root)
+
+    backdrop.bind("<Button-3>", edit_desktop)
     preferences.refresh = refresh
     refresh()
     top_panel = panel.build(panel_window, show_apps, show_desktop, root, open_task_manager)
