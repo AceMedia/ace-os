@@ -24,3 +24,7 @@ sudo env ACE_CHANNEL_URL=https://updates.example.org/ace \
 ```
 
 For the QEMU test I use a preview-only key, a persistent guest disc and the host-loopback feed at `http://10.0.2.2:8097`. The test configuration is local to the VM image. I use HTTPS and an owner-managed signing key before distributing a channel to other machines.
+
+## VM result
+
+I booted the persistent VM on 0.1.0, saw the 0.1.1 notice appear automatically, and installed it through Ace Updates. The package service read 0.1.1 back from dpkg after installation. I also fed APT a modified copy of the signed metadata and confirmed it rejected the bad signature.
