@@ -3,13 +3,31 @@ from datetime import datetime
 import os
 from pathlib import Path
 import queue
-import shutil
 import subprocess
 import threading
 import tkinter as tk
 from tkinter import simpledialog, ttk
 
 from . import dialog, theme as t
+
+
+def copy_file(source, destination, cancelled, report):
+    """Copy one ordinary file without overwriting an existing destination."""
+    writing = False
+    try:
+        with source.open("rb") as reader, destination.open("xb") as writer:
+            writing = True
+            while not cancelled.is_set():
+                chunk = reader.read(1024 * 1024)
+                if not chunk:
+                    return
+                writer.write(chunk)
+                report(len(chunk))
+            raise InterruptedError("Copy cancelled.")
+    except OSError:
+        if writing:
+            destination.unlink(missing_ok=True)
+        raise
 
 
 def open_files(parent, directory=None):
@@ -31,6 +49,8 @@ def open_files(parent, directory=None):
     history_index = -1
     copied = queue.SimpleQueue()
     copying = False
+    cancel_copy = threading.Event()
+    copy_progress = None
     place_controls = {}
     order = "#0"
     descending = False
@@ -211,7 +231,7 @@ def open_files(parent, directory=None):
         status.set(f"Ready to paste {len(clipboard)} files.")
 
     def paste(event=None):
-        nonlocal copying
+        nonlocal copying, copy_progress
         if copying:
             return
         if not clipboard:
@@ -223,26 +243,36 @@ def open_files(parent, directory=None):
             status.set("A file with that name already exists here.")
             return
         copying = True
+        cancel_copy.clear()
+        copy_progress = None
         paste_button.configure(state="disabled")
-        status.set(f"Copying {len(sources)} files…")
+        cancel_button.configure(state="normal")
+        status.set(f"Starting copy of {len(sources)} files…")
 
         def worker():
-            finished = 0
-            for source in sources:
-                destination = directory / source.name
-                try:
-                    with source.open("rb") as reader, destination.open("xb") as writer:
-                        try:
-                            shutil.copyfileobj(reader, writer)
-                            writer.flush()
-                        except OSError:
-                            destination.unlink()
-                            raise
+            nonlocal copy_progress
+            finished = transferred = 0
+            destination = directory / sources[0].name
+            try:
+                total = sum(source.stat().st_size for source in sources)
+
+                def progress(amount):
+                    nonlocal transferred
+                    transferred += amount
+                    copy_progress = finished, transferred, total
+
+                for source in sources:
+                    if cancel_copy.is_set():
+                        raise InterruptedError("Copy cancelled.")
+                    target = directory / source.name
+                    copy_file(source, target, cancel_copy, progress)
+                    destination = target
                     finished += 1
-                except OSError as error:
-                    copied.put((finished, error.strerror or str(error), destination))
-                    return
-            copied.put((finished, None, directory / sources[-1].name))
+                    copy_progress = finished, transferred, total
+            except OSError as error:
+                copied.put((finished, error.strerror or str(error), destination))
+            else:
+                copied.put((finished, None, destination))
 
         threading.Thread(target=worker, daemon=True).start()
         window.after(100, check_copy)
@@ -252,13 +282,29 @@ def open_files(parent, directory=None):
         try:
             count, error, destination = copied.get_nowait()
         except queue.Empty:
+            if copy_progress is not None:
+                count, transferred, total = copy_progress
+                if not cancel_copy.is_set():
+                    status.set(f"Copying · {count} complete · {size_label(transferred)} / {size_label(total)}")
             window.after(100, check_copy)
             return
         copying = False
         paste_button.configure(state="normal")
+        cancel_button.configure(state="disabled")
         if destination.parent == current:
             show(current, destination)
         status.set(f"Copied {count} {'file' if count == 1 else 'files'}." + (f" {error}" if error else ""))
+
+    def stop_copy():
+        cancel_copy.set()
+        cancel_button.configure(state="disabled")
+        status.set("Cancelling copy…")
+
+    def close():
+        cancel_copy.set()
+        window.destroy()
+
+    window.protocol("WM_DELETE_WINDOW", close)
 
     def copy_path():
         values = selected()
@@ -347,6 +393,8 @@ def open_files(parent, directory=None):
     button(tools, "Copy", copy)
     paste_button = button(tools, "Paste", paste)
     trash_button = button(tools, "Trash", trash)
+    cancel_button = button(tools, "Cancel copy", stop_copy)
+    cancel_button.configure(state="disabled")
     tk.Frame(window, bg=t.LINE, height=1).pack(fill="x")
     options = tk.Frame(window, bg=t.BG, padx=6, pady=4)
     options.pack(fill="x")
