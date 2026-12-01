@@ -14,6 +14,39 @@ before=$(sha256sum "$source")
 "$tool" browse --source "$source" | tee /run/ace-browse.txt
 grep -Fx '"Family photos.txt"' /run/ace-browse.txt
 grep -Fx '"Notes.txt"' /run/ace-browse.txt
+# Interrupt the real copy after writing one file, while the staging directory is live.
+set +e
+python3 - "$tool" "$source" "$destination" <<'PYTEST'
+import os
+import runpy
+import shutil
+import signal
+import sys
+
+tool, source, destination = sys.argv[1:]
+copy2 = shutil.copy2
+
+def copy_then_interrupt(*args, **kwargs):
+    copy2(*args, **kwargs)
+    os.kill(os.getpid(), signal.SIGTERM)
+
+shutil.copy2 = copy_then_interrupt
+sys.argv = [tool, "backup", "--source", source, "--destination", destination]
+runpy.run_path(tool, run_name="__main__")
+PYTEST
+interrupted=$?
+set -e
+[[ "$interrupted" == 130 ]]
+if findmnt -rn -S "$(readlink -f "$source")"; then exit 1; fi
+if findmnt -rn -S "$(readlink -f "$destination")"; then exit 1; fi
+mountpoint=$(mktemp -d)
+mount -o ro "$destination" "$mountpoint"
+test ! -e "$mountpoint/Ace-Backup"
+test -z "$(find "$mountpoint" -maxdepth 1 -name '.ace-backup-*' -print -quit)"
+umount "$mountpoint"
+rmdir "$mountpoint"
+[[ $(sha256sum "$source") == "$before" ]]
+echo 'PASS: interrupted backup left no staged copy, published backup or mounted disks'
 "$tool" backup --source "$source" --destination "$destination"
 "$tool" verify --destination "$destination"
 mountpoint=$(mktemp -d)

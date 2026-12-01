@@ -7,8 +7,10 @@ import json
 import os
 from pathlib import Path
 import shutil
+import signal
 import stat
 import subprocess
+import sys
 import tempfile
 
 
@@ -55,6 +57,10 @@ def verify(root, expected):
     actual = {name: digest(path) for name, path in files(root).items()}
     if actual != expected:
         raise ValueError("Verification failed: files are missing, unexpected or changed")
+
+
+def interrupt(_signal, _frame):
+    raise KeyboardInterrupt
 
 
 def main():
@@ -122,6 +128,7 @@ def main():
                 stage.chmod(0o755)
                 run("sync", "-f", str(stage))
                 stage.rename(backup)
+                run("sync", "-f", str(target))
             print(f"Copied and verified {len(expected)} files in Ace-Backup")
         finally:
             for target in reversed(mounted):
@@ -129,8 +136,12 @@ def main():
 
 
 if __name__ == "__main__":
+    signal.signal(signal.SIGTERM, interrupt)
     try:
         main()
+    except KeyboardInterrupt:
+        print("Recovery interrupted. An unfinished copy was discarded.", file=sys.stderr)
+        raise SystemExit(130) from None
     except OSError as error:
         if error.errno == errno.ENOSPC:
             raise SystemExit("The backup drive ran out of space. Choose a larger destination.") from None
