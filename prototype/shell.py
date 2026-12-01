@@ -35,6 +35,11 @@ workspace = None
 panel_window = root if light else panel.dock(root)
 root.ace_appearance = preferences
 root.ace_status = status
+if preferences:
+    try:
+        preferences.chrome.apply(preferences.values["window_style"], preferences.values["theme"])
+    except (OSError, subprocess.SubprocessError) as error:
+        print(f"Ace window appearance: {error}", flush=True)
 
 
 def show_apps(event=None):

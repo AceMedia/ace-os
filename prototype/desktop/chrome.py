@@ -37,7 +37,7 @@ def rounded_rectangles(width, height, radius):
     yield Rectangle(0, radius, width, height - 2 * radius)
 
 
-def rounded_frame(window, radius=8):
+def rounded_frame(window, radius):
     """Clip the window manager's outer frame and keep maximised windows square."""
     libraries = x11()
     if libraries is None or window.tk.call("tk", "windowingsystem") != "x11":
@@ -69,10 +69,10 @@ def rounded_frame(window, radius=8):
                 return
             maximised = (width.value >= window.winfo_screenwidth() - 2 or
                          height.value >= window.winfo_screenheight() - 2)
-            state = frame, width.value, height.value, maximised
+            limit = min(radius(), width.value // 2, height.value // 2)
+            state = frame, width.value, height.value, maximised, limit
             if state == applied:
                 return
-            limit = min(radius, width.value // 2, height.value // 2)
             if maximised or not limit:
                 shape.XShapeCombineMask(display, frame, 0, 0, 0, 0, 0)
             else:
@@ -94,6 +94,7 @@ def rounded_frame(window, radius=8):
         if event.widget is window and pending is not None:
             window.after_cancel(pending)
 
+    window.bind("<<AceWindowStyle>>", schedule, add="+")
     window.bind("<Map>", schedule, add="+")
     window.bind("<Configure>", schedule, add="+")
     window.bind("<Destroy>", cleanup, add="+")

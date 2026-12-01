@@ -1,11 +1,12 @@
 """Wallpaper and taskbar preferences for the full desktop."""
 import json
 import shutil
+import subprocess
 import tkinter as tk
 from pathlib import Path
-from tkinter import colorchooser, filedialog, ttk
+from tkinter import colorchooser, filedialog, messagebox, simpledialog, ttk
 
-from . import effects, panel, theme as t, wallpaper
+from . import effects, panel, theme as t, wallpaper, window_style
 
 
 class Appearance:
@@ -16,11 +17,18 @@ class Appearance:
         self.values = {"picture": False, "autohide": False, "theme": "dark",
                        "animated": True, "system_widget": True, "storage_widget": True,
                        "show_date": True, "notifications": True, "taskbar_edge": "bottom", "taskbar_layout": "Left",
-                       "taskbar_icons_only": False, "taskbar_colour": "", "dither_density": "Standard"}
+                       "taskbar_icons_only": False, "taskbar_colour": "", "dither_density": "Standard",
+                       "window_style": window_style.PRESETS["Ace Kit"].copy(), "window_presets": {}}
         try:
             stored = json.loads(self.preferences.read_text())
             for key in self.values:
                 value = stored.get(key)
+                if key == "window_style":
+                    self.values[key] = window_style.validate(value) or self.values[key]
+                    continue
+                if key == "window_presets":
+                    self.values[key] = window_style.saved_presets(value)
+                    continue
                 choices = {"theme": t.PALETTES, "taskbar_edge": panel.EDGES,
                            "taskbar_layout": panel.LAYOUTS, "dither_density": wallpaper.DENSITIES}.get(key)
                 if type(value) is type(self.values[key]) and (choices is None or value in choices):
@@ -31,13 +39,11 @@ class Appearance:
         except (OSError, ValueError, AttributeError):
             pass
         self.refresh = lambda: None
+        self.chrome = window_style.WindowStyle(self.folder)
 
     def update(self, key, value):
         values = {**self.values, key: value}
-        self.folder.mkdir(parents=True, exist_ok=True)
-        temporary = self.preferences.with_suffix(".new")
-        temporary.write_text(json.dumps(values))
-        temporary.replace(self.preferences)
+        window_style.replace_file(self.preferences, json.dumps(values))
         self.values = values
         self.refresh()
 
@@ -49,6 +55,8 @@ class Appearance:
         frame.pack(fill="both", expand=True)
         tk.Label(frame, text="DESKTOP APPEARANCE", fg=t.ORANGE, bg=t.BG,
                  font=(t.PIXEL, 11)).pack(anchor="w", pady=(0, 18))
+        tk.Button(frame, text="Window borders, corners and shadows…",
+                  command=lambda: self.open_window_style(window)).pack(fill="x", pady=(0, 6))
         status = tk.StringVar()
         hide = tk.BooleanVar(value=self.values["autohide"])
 
@@ -85,6 +93,10 @@ class Appearance:
             def change():
                 apply("theme", next_mode)
                 t.apply(root, self.values["theme"])
+                try:
+                    self.chrome.apply(self.values["window_style"], self.values["theme"])
+                except (OSError, subprocess.SubprocessError) as error:
+                    status.set(f"Could not update the window frame. {error}")
                 self.refresh()
                 toggle.configure(text="Switch to " + ("light" if t.mode == "dark" else "dark") + " mode")
 
@@ -138,3 +150,111 @@ class Appearance:
         tk.Button(colours, text="Taskbar colour", command=choose_panel_colour).pack(side="left")
         tk.Button(colours, text="Use theme colour", command=lambda: apply("taskbar_colour", "")).pack(side="left", padx=5)
         tk.Label(frame, textvariable=status, bg=t.BG, fg=t.CYAN, wraplength=320).pack(anchor="w")
+
+
+    def open_window_style(self, parent):
+        window = t.app_window(parent)
+        window.title("Window appearance")
+        window.resizable(False, False)
+        frame = tk.Frame(window, bg=t.BG)
+        frame.pack(fill="both", expand=True)
+        frame.columnconfigure(1, weight=1)
+        tk.Label(frame, text="WINDOW APPEARANCE", fg=t.ORANGE, font=(t.PIXEL, 11)).grid(
+            row=0, columnspan=2, sticky="w", pady=(8, 12))
+        values = self.values["window_style"]
+        preset = ttk.Combobox(frame, state="readonly", values=(*window_style.PRESETS, *self.values["window_presets"]))
+        tk.Label(frame, text="Preset").grid(row=1, column=0, sticky="w", padx=(8, 16))
+        preset.grid(row=1, column=1, sticky="ew", padx=(0, 8))
+        variables = {}
+        for row, (key, label) in enumerate((
+            ("radius", "Corner radius (px)"), ("width", "Border thickness (px)"), ("shadow", "Shadow strength (%)"),
+        ), start=2):
+            tk.Label(frame, text=label).grid(row=row, column=0, sticky="w", padx=(8, 16))
+            variable = variables[key] = tk.StringVar(value=values[key])
+            ttk.Spinbox(frame, from_=0, to=window_style.LIMITS[key], textvariable=variable, width=9).grid(
+                row=row, column=1, sticky="ew", padx=(0, 8), pady=4)
+        colour = tk.StringVar(value=values["colour"])
+        status = tk.StringVar()
+
+        def choose_colour():
+            initial = colour.get()
+            if not window_style.validate({**window_style.PRESETS["Ace Kit"], "colour": initial}):
+                initial = window_style.PRESETS["Ace Kit"]["colour"]
+            _, chosen = colorchooser.askcolor(initial, parent=window)
+            if chosen:
+                colour.set(chosen)
+
+        tk.Button(frame, text="Choose border colour", command=choose_colour).grid(
+            row=5, column=0, sticky="w", padx=(8, 16))
+        ttk.Entry(frame, textvariable=colour, width=9).grid(row=5, column=1, sticky="ew", padx=(0, 8))
+
+        def read_controls():
+            try:
+                candidate = {key: int(variable.get()) for key, variable in variables.items()}
+            except ValueError:
+                return None
+            return window_style.validate({**candidate, "colour": colour.get().strip()})
+
+        def match(settings):
+            for name, item in {**window_style.PRESETS, **self.values["window_presets"]}.items():
+                if item == settings:
+                    return name
+            return "Custom"
+
+        def load(_):
+            settings = window_style.PRESETS.get(preset.get()) or self.values["window_presets"][preset.get()]
+            for key, variable in variables.items():
+                variable.set(settings[key])
+            colour.set(settings["colour"])
+            status.set("Press Apply to use this preset.")
+
+        def apply():
+            settings = read_controls()
+            if settings is None:
+                status.set("Enter values within the spinner limits and a colour like #60505e.")
+                return
+            try:
+                self.chrome.apply(settings, self.values["theme"])
+                self.update("window_style", settings)
+                for child in window._root().winfo_children():
+                    if isinstance(child, tk.Toplevel):
+                        child.event_generate("<<AceWindowStyle>>")
+                window.event_generate("<<AceWindowStyle>>")
+                preset.set(match(settings))
+                status.set("Applied and saved.")
+            except (OSError, subprocess.SubprocessError) as error:
+                status.set(f"Could not apply window settings. {error}")
+
+        def save():
+            settings = read_controls()
+            if settings is None:
+                status.set("Enter valid window settings before saving a preset.")
+                return
+            name = simpledialog.askstring("Save window preset", "Preset name", parent=window)
+            if name is None:
+                return
+            name = name.strip()
+            if not 0 < len(name) <= 32 or name in (*window_style.PRESETS, "Custom"):
+                status.set("Use a new name between 1 and 32 characters.")
+                return
+            if name in self.values["window_presets"] and not messagebox.askyesno(
+                "Replace window preset", f"Replace {name}?", parent=window
+            ):
+                return
+            try:
+                self.update("window_presets", {**self.values["window_presets"], name: settings})
+                preset.configure(values=(*window_style.PRESETS, *self.values["window_presets"]))
+                preset.set(name)
+                status.set("Preset saved.")
+            except OSError as error:
+                status.set(f"Could not save the preset. {error}")
+
+        preset.set(match(values))
+        preset.bind("<<ComboboxSelected>>", load)
+        buttons = tk.Frame(frame)
+        buttons.grid(row=6, columnspan=2, sticky="ew", pady=(12, 4))
+        tk.Button(buttons, text="Save preset…", command=save).pack(side="left", padx=8)
+        tk.Button(buttons, text="Apply", command=apply, bg=t.ORANGE, fg="#211d25",
+                  padx=18).pack(side="right", padx=8)
+        tk.Label(frame, textvariable=status, fg=t.CYAN, wraplength=320, justify="left",
+                 anchor="w").grid(row=7, columnspan=2, sticky="ew", padx=8, pady=(0, 8))

@@ -9,5 +9,6 @@ else
     if [ -f /var/lib/ace-steam/.ace-steam-storage ] && [ ! -e "$HOME/.steam" ] && [ ! -L "$HOME/.steam" ]; then
         ln -s /var/lib/ace-steam "$HOME/.steam"
     fi
+    export ACE_WINDOW_CHROME=1
     /bin/sh /opt/ace-os/ace-session.sh &
 fi

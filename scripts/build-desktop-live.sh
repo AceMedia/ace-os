@@ -34,6 +34,13 @@ fi
 install -Dm644 "$repo/prototype/brand/openbox-themerc" root/usr/share/themes/Ace/openbox-3/themerc
 sed -i '/<theme>/,/<\/theme>/s@<name>[^<]*</name>@<name>Ace</name>@' root/etc/xdg/openbox/rc.xml
 sed -i '\|/var/lib/openbox/debian-menu.xml|d' root/etc/xdg/openbox/rc.xml
+if [[ ! -x root/usr/bin/picom ]]; then
+    cp -L /etc/resolv.conf root/etc/resolv.conf
+    chroot root apt-get -o Acquire::Check-Valid-Until=false update
+    chroot root env DEBIAN_FRONTEND=noninteractive apt-get -y --no-install-recommends install picom
+    chroot root apt-get clean
+    : >root/etc/resolv.conf
+fi
 if [[ ${ACE_AUDIO:-0} == 1 ]]; then
     cp -L /etc/resolv.conf root/etc/resolv.conf
     printf '#!/bin/sh\nexit 101\n' >root/usr/sbin/policy-rc.d

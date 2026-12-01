@@ -24,6 +24,7 @@ systemd-sysv
 lightdm
 xorg
 openbox
+picom
 python3-tk
 xterm
 network-manager
@@ -45,6 +46,7 @@ install -m644 "$repo"/prototype/desktop/*.py "$root/opt/ace-os/desktop/"
 install -m644 "$repo/prototype/brand/logo.png" "$root/opt/ace-os/brand/"
 install -m644 "$repo"/prototype/brand/*.ttf "$root/usr/local/share/fonts/ace-os/"
 install -Dm755 "$repo/prototype/ace-system-monitor" "$root/usr/bin/ace-system-monitor"
+install -Dm644 "$repo/prototype/brand/openbox-themerc" "$root/usr/share/themes/Ace/openbox-3/themerc"
 mkdir -p config/hooks/live
 cp "$repo/scripts/0900-ace-manifest.chroot" config/hooks/live/0900-ace-manifest.hook.chroot
 chmod +x config/hooks/live/0900-ace-manifest.hook.chroot
