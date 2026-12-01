@@ -74,3 +74,7 @@ When I tick **Steam** under **Desktop / Full**, my first Steam launch from Ace S
 I installed the full desktop with all three gaming choices selected and booted from the virtual disk. On my signed-in preview, Steam downloaded Valve Proton Experimental and listed it alongside GE-Proton. I tried The Binding of Isaac with GE-Proton. Steam marked it as running, but I did not get a playable window.
 
 I also installed Nexus on its own and reached the first-run setup screen from Ace Start. I bundled Debian's NSS and NSPR libraries to fix the clean-install launch. Nexus detected that the desktop had no Secret Service keyring, so Microsoft sign-in and Xbox gameplay still need testing.
+
+### Valve Proton retest
+
+I brought the Windows preview back up with the same persistent desktop and Steam disks. Steam kept my sign-in and library. I selected Valve Proton Experimental for The Binding of Isaac and checked the game log for the Experimental 11.0 runner and the Windows executable. The opening sequence rendered in its own window. I cleared the temporary game launch flags after the check. This run confirms the Valve launch and rendering in my VGA VM. Gameplay and sound on Valve's runner are still separate checks.
