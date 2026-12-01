@@ -229,6 +229,7 @@ def main():
         mode = profile.get()
         available = compatible(mode)
         recommendation.set(PROFILES[mode][1])
+        canvas.yview_moveto(0)
         for row, (key, control) in enumerate(app_controls.items(), 1):
             control.grid_remove()
             fits[key].grid_remove()
@@ -245,13 +246,16 @@ def main():
                 recommended_icons[key].grid(row=row, column=1, sticky="w", padx=(0, 6))
             unavailable = key == "steam" and not steam_available
             unavailable |= key == "ge-proton" and not selections["steam"].get()
-            if key not in {"steam", "ge-proton"}:
-                unavailable |= not (Path("/run/live/medium/install/apps") / key / "Packages").is_file()
+            missing_bundle = (key not in {"steam", "ge-proton"}
+                              and not (Path("/run/live/medium/install/apps") / key / "Packages").is_file())
+            unavailable |= missing_bundle
             if unavailable:
                 selections[key].set(False)
             control.configure(state="disabled" if unavailable or busy else "normal")
             control.grid(row=row, column=0, sticky="ew", padx=(0, 9), pady=(0, 2))
             fit, reason = app_fit(key, memory, cpu, render_device, steam_available)
+            if missing_bundle:
+                fit, reason = "Not on this image", "Use Ace Store on the installed desktop."
             fits[key].configure(text=fit)
             fits[key].grid(row=row, column=2, sticky="w", padx=(0, 12))
             reasons[key].configure(text=reason)

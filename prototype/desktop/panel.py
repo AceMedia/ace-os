@@ -43,20 +43,20 @@ def start_icon(widget):
     # Skully's yellow brain plume, bone skull and red eyes from AceMedia's original art.
     image = tk.PhotoImage(master=widget, width=28, height=28)
     sprite = (
-        "....yyyyyy....",
-        "..yyYyyyyYyy..",
-        ".yYyyYyyYyyYy.",
-        ".yyyyyOOyyyyy.",
-        "..yyy.OO.yyy..",
+        ".....yyyy.....",
+        "...yyYyyYyy...",
+        "..yYyyYyyYyy..",
+        "..yyyyOOyyyy..",
+        "...yy.OO.yy...",
         "......OO......",
-        "..ssSSOOSSss..",
-        ".sSSSSOOSSSSs.",
-        ".SSSSSSSSSSSS.",
-        ".SSKkKSSKkKSS.",
-        ".SSkRkSSkRkSS.",
-        "..SSSSKKSSSS..",
+        "...sSSOOSSs...",
+        "..sSSSOOSSSs..",
+        "..SSSSSSSSSS..",
+        "..SKkKSSKkKS..",
+        "..SkRkSSkRkS..",
         "...SSSKKSSS...",
-        "....S.SS.S....",
+        "....SSKKSS....",
+        ".....S..S.....",
     )
     colours = {
         "y": "#ffd74b", "Y": "#ae5c19", "O": "#d89126", "s": "#919298",
@@ -73,8 +73,8 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
     bar = tk.Frame(root, bg=t.PANEL)
     bar.pack(fill="both", expand=True)
     icon = start_icon(bar)
-    start = tk.Button(bar, text="Start", image=icon, width=42, command=toggle,
-                      bg=t.LINE, activebackground=t.BG, padx=6, pady=0, borderwidth=0, highlightthickness=0, relief="flat", takefocus=True)
+    start = tk.Button(bar, text="Start", image=icon, width=40, height=40, command=toggle,
+                      bg=t.LINE, activebackground=t.BG, padx=0, pady=0, borderwidth=0, highlightthickness=0, relief="flat", takefocus=True)
     start.image = icon
 
     preferences = getattr(desktop, "ace_appearance", None)
@@ -230,7 +230,7 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
                         if not source.transparency_get(x, y):
                             source.put(ink, to=(x, y))
         for action, divider in zip(actions, dividers):
-            action.pack(side=leading, fill=cross)
+            action.pack(side=leading, fill="none" if action is start else cross)
             divider.pack(side=leading, fill=cross)
         if grip is not None:
             grip.configure(bg=surface, fg=blend(0.43))
