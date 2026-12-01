@@ -39,3 +39,11 @@ I tested the KVM preview with the host CPU model. I can select the CPU model wit
 ## A working sign-in screen
 
 I got the actual Steam sign-in screen to load in my persistent QEMU VM on Valve's public beta. I switched the virtual display to standard VGA and started Steam with its usual command. The previous VirtIO display tests had stalled or crashed. For this preview I launch with `ACE_VM_GPU=VGA`. I still need to sign in and run a game through Proton.
+
+## My first Steam game test
+
+I chose The Binding of Isaac from my Steam library because it was a small download. Steam pulled down 297.4 MB for the game and 239.4 MB for Steam Linux Runtime 4.0 onto the separate Steam disk.
+
+I forced GE-Proton 11-16 for this game. The tool's registered name is `GE-Proton11-16-x86_64`. Once I used that exact name, Steam accepted the Windows install. I launched it from Steam, checked that Proton was running `Isaac.exe`, and used the keyboard to get through to the main menu. I left the game open there without starting a new run.
+
+This is a first launch and input check in the software-rendered VM. I still need to test gameplay performance on hardware.
