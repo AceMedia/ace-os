@@ -41,26 +41,29 @@ def popup_position(window, edge, width, height):
 
 def start_icon(widget):
     # Skully's yellow brain plume, bone skull and red eyes from AceMedia's original art.
-    image = tk.PhotoImage(master=widget, width=28, height=28)
+    image = tk.PhotoImage(master=widget, width=32, height=32)
     sprite = (
-        ".....yyyy.....",
-        "...yyYyyYyy...",
-        "..yYyyYyyYyy..",
-        "..yyyyOOyyyy..",
-        "...yy.OO.yy...",
-        "......OO......",
-        "...sSSOOSSs...",
-        "..sSSSOOSSSs..",
-        "..SSSSSSSSSS..",
-        "..SKkKSSKkKS..",
-        "..SkRkSSkRkS..",
-        "...SSSKKSSS...",
-        "....SSKKSS....",
-        ".....S..S.....",
+        ".....oooooo.....",
+        "...ooyYYYYyoo...",
+        "..oyYYyYYyYYyo..",
+        "..oYYyYYYYyYYo..",
+        "..oyYYoppoYYyo..",
+        "...ooYoppoYoo...",
+        ".....oppppo.....",
+        "...oobppppboo...",
+        "..ossbbbbbbsso..",
+        "..osSSSSSSSSso..",
+        "..oSKKKSSKKKSo..",
+        "..oSKRKSSKRKSo..",
+        "...oSSSKKSSSo...",
+        "...oSSkSSkSSo...",
+        "....oSoSSoSo....",
+        ".....oo..oo.....",
     )
     colours = {
-        "y": "#ffd74b", "Y": "#ae5c19", "O": "#d89126", "s": "#919298",
-        "S": "#ece8df", "K": "#302531", "k": "#19151d", "R": "#f75148",
+        "o": "#171018", "y": "#a86414", "Y": "#ffe255", "p": "#d89428",
+        "b": "#f5ba34", "s": "#a5a5a6", "S": "#f4eade", "K": "#201822",
+        "k": "#66545c", "R": "#ff574a",
     }
     for y, row in enumerate(sprite):
         for x, pixel in enumerate(row):
