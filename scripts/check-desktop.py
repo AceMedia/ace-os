@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Exercise desktop widgets and recovery hashing without booting an image."""
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import tkinter as tk
@@ -10,7 +11,7 @@ from tkinter import ttk
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "prototype"))
 
-from desktop import appearance, feedback, files, notifications, panel, theme, theme_icon, updates, wallpaper, window_style
+from desktop import appearance, feedback, files, notifications, panel, release_channel, theme, theme_icon, updates, wallpaper, window_style
 from quick_tools import verify
 
 
@@ -46,6 +47,30 @@ def main():
                     raise SystemExit(f"{density} wallpaper did not cover its canvas")
             if appearance.Appearance(workspace / "settings").values["dither_density"] != "Coarse":
                 raise SystemExit("Wallpaper preference did not persist")
+
+            baseline = workspace / "ace-update-baseline"
+            baseline.write_text("0.1.0\n")
+            missing = subprocess.CalledProcessError(1, "dpkg-query")
+            with patch.object(release_channel, "BASELINE", baseline), patch.object(
+                release_channel, "command", side_effect=missing
+            ):
+                if release_channel.installed(allow_baseline=True) != "0.1.0":
+                    raise SystemExit("The packaged baseline could not be recovered")
+                try:
+                    release_channel.installed()
+                except subprocess.CalledProcessError:
+                    pass
+                else:
+                    raise SystemExit("Post-install verification accepted a missing package")
+            with patch.object(release_channel, "BASELINE", baseline), patch.object(
+                release_channel, "command", return_value="unpacked 0.1.1"
+            ):
+                try:
+                    release_channel.installed(allow_baseline=True)
+                except ValueError:
+                    pass
+                else:
+                    raise SystemExit("A partial package installation was treated as healthy")
 
             base = (Path(__file__).resolve().parents[1] / "prototype/brand/openbox-themerc").read_text()
             for name, profile in window_style.PRESETS.items():
