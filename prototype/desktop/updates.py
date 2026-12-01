@@ -1,0 +1,175 @@
+"""Package updates and GitHub development notices for the full desktop."""
+from datetime import date
+from pathlib import Path
+import queue
+import re
+import shutil
+import subprocess
+import threading
+import tkinter as tk
+
+from . import dialog, feedback, store, theme as t
+
+BUILD_REVISION = Path("/etc/ace-os/build-revision")
+SHA = re.compile(r"[0-9a-f]{40}")
+
+
+def revision():
+    try:
+        value = BUILD_REVISION.read_text().strip()
+    except OSError:
+        return ""
+    return value if SHA.fullmatch(value) else ""
+
+
+def repository_head():
+    gh = shutil.which("gh")
+    if gh is None:
+        return "", "Install GitHub CLI to check the private development repository."
+    try:
+        result = subprocess.run(
+            [gh, "api", f"repos/{feedback.REPOSITORY}/commits/main", "--jq", ".sha"],
+            capture_output=True, text=True, timeout=12,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return "", "GitHub is unavailable."
+    head = result.stdout.strip()
+    if result.returncode or not SHA.fullmatch(head):
+        return "", "Sign in with GitHub CLI using an account with access to Ace OS."
+    return head, ""
+
+
+class Updates:
+    def __init__(self, root, preferences):
+        self.root = root
+        self.preferences = preferences
+        self.window = None
+        self.active = False
+        self.responses = queue.SimpleQueue()
+        self.package_text = tk.StringVar(master=root, value="No package check has run.")
+        self.source_text = tk.StringVar(master=root, value="No GitHub check has run.")
+        self.root.after(60_000, self.schedule)
+
+    @property
+    def package_service(self):
+        return Path("/run/ace-store.sock").is_socket()
+
+    def schedule(self):
+        prefs = self.preferences.values
+        due = prefs["last_update_check"] != date.today().isoformat()
+        if not self.active:
+            self.run("scheduled" if due and prefs["daily_updates"] and self.package_service else "source")
+        self.root.after(3_600_000, self.schedule)
+
+    def run(self, action):
+        if self.active:
+            return
+        if action != "source":
+            self.package_text.set("Working with the configured Debian archive…")
+        self.active = True
+
+        def worker():
+            package = None
+            remote = None
+            if action != "source":
+                task = "upgrade" if action == "upgrade" or (
+                    action == "scheduled" and self.preferences.values["auto_install_updates"]
+                ) else "refresh"
+                package = store.request(task, "")
+            if action in {"check", "scheduled", "source"}:
+                remote = repository_head()
+            self.responses.put((package, remote))
+
+        threading.Thread(target=worker, daemon=True).start()
+        self.root.after(120, self.poll)
+
+    def remember(self, key, value):
+        if self.preferences.values[key] == value:
+            return
+        try:
+            self.preferences.update(key, value)
+        except OSError:
+            self.root.ace_status.set("Could not save the Ace update settings.")
+
+    def poll(self):
+        try:
+            package, remote = self.responses.get_nowait()
+        except queue.Empty:
+            self.root.after(120, self.poll)
+            return
+        self.active = False
+        if package is not None:
+            ok, message = package
+            self.package_text.set(message)
+            if ok:
+                self.remember("last_update_check", date.today().isoformat())
+                if message.startswith("Installed") or message.startswith("Available"):
+                    self.root.ace_status.set(message)
+        if remote is not None:
+            head, hint = remote
+            built = revision()
+            if not head:
+                self.source_text.set(hint)
+            elif head == built:
+                self.source_text.set(f"This image matches main at {head[:8]}.")
+            elif not built:
+                self.source_text.set(f"Latest commit is {head[:8]}. This image has no build revision.")
+            else:
+                self.source_text.set(f"Main is at {head[:8]}. This image was built from {built[:8]}.")
+            if head and head != self.preferences.values["last_repository_head"]:
+                self.remember("last_repository_head", head)
+                if head != built:
+                    self.root.ace_status.set(f"Ace development activity · main {head[:8]}")
+
+    def open(self):
+        if self.window is not None and self.window.winfo_exists():
+            self.window.lift()
+            self.window.focus_force()
+            return
+        window = self.window = t.app_window(self.root)
+        window.title("Ace Updates")
+        width = min(640, self.root.winfo_screenwidth() - 20)
+        window.geometry(f"{width}x{min(460, self.root.winfo_screenheight() - 45)}")
+        frame = tk.Frame(window, padx=14, pady=10)
+        frame.pack(fill="both", expand=True)
+        tk.Label(frame, text="ACE UPDATES", font=(t.PIXEL, 12), fg=t.ORANGE).pack(anchor="w")
+        tk.Label(frame, text="System packages and apps", font=(t.BODY, 19)).pack(anchor="w", pady=(12, 4))
+        status = tk.Text(frame, height=5, relief="flat", borderwidth=0, wrap="word", padx=6, pady=4)
+        status.pack(fill="both", expand=True)
+
+        def show(*_):
+            status.configure(state="normal")
+            status.delete("1.0", "end")
+            status.insert("1.0", self.package_text.get())
+            status.configure(state="disabled")
+
+        trace = self.package_text.trace_add("write", show)
+        window.bind("<Destroy>", lambda event: self.package_text.trace_remove("write", trace)
+                    if event.widget is window else None)
+        show()
+        row = tk.Frame(frame)
+        row.pack(fill="x", pady=4)
+        package_state = "normal" if self.package_service else "disabled"
+        tk.Button(row, text="Check for updates", state=package_state,
+                  command=lambda: self.run("check")).pack(side="left")
+        tk.Button(row, text="Install available updates", state=package_state,
+                  command=lambda: self.run("upgrade") if dialog.confirm(
+                      window, "Install package updates", "Update installed packages from the configured Debian archive?",
+                      "Install updates") else None).pack(side="left", padx=6)
+        tk.Button(row, text="Manage optional apps",
+                  command=lambda: store.open_store(self.root)).pack(side="right")
+        for key, title in (("daily_updates", "Check the package archive once a day"),
+                           ("auto_install_updates", "Install available package updates on scheduled checks")):
+            flag = tk.BooleanVar(value=self.preferences.values[key])
+            toggle = tk.Checkbutton(frame, text=title, state=package_state, variable=flag,
+                                    command=lambda k=key, v=flag: self.remember(k, v.get()))
+            toggle.flag = flag
+            toggle.pack(anchor="w")
+        if not self.package_service:
+            tk.Label(frame, text="Use the persistent desktop or an installed system to manage packages.",
+                     fg=t.MUTED, wraplength=width - 25).pack(anchor="w")
+
+        tk.Label(frame, text="Ace development on GitHub", font=(t.BODY, 17)).pack(anchor="w", pady=(10, 2))
+        tk.Label(frame, textvariable=self.source_text, justify="left", wraplength=width - 25).pack(anchor="w")
+        tk.Button(frame, text="Check GitHub activity", command=lambda: self.run("source")).pack(anchor="w", pady=3)
+        window.bind("<Escape>", lambda _: window.destroy())

@@ -70,5 +70,5 @@ def app_window(parent):
     preferences = getattr(parent._root(), "ace_appearance", None)
     rounded_frame(window, lambda: (
         0 if preferences.chrome.alive() else preferences.values["window_style"]["radius"]
-    ) if preferences else 8)
+    ) if preferences else 5)
     return window

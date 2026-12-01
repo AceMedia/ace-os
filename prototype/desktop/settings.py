@@ -165,6 +165,8 @@ def open_settings(parent, persistent=False):
     appearance = getattr(parent, "ace_appearance", None)
     if appearance is not None:
         tk.Button(session, text="Desktop appearance", command=lambda: appearance.open(window)).pack(side="left")
+    if hasattr(parent, "ace_open_updates"):
+        tk.Button(session, text="Updates", command=parent.ace_open_updates).pack(side="left", padx=8)
     window.protocol("WM_DELETE_WINDOW", close)
     window.bind("<Escape>", lambda _: close())
     window.bind("<Return>", lambda _: finish(True) if pending is not None else change())

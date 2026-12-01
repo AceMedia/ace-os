@@ -6,7 +6,7 @@ import shutil
 import subprocess
 import tkinter as tk
 
-from . import theme as t
+from . import feedback, notifications, theme as t
 from .theme_icon import ThemeIcon
 from .windows import activate, switcher, taskbar
 
@@ -100,7 +100,7 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
     notes = deque(maxlen=30)
     actions = [start]
     tasks = None
-    notice = grip = theme_button = None
+    notice = grip = theme_button = feedback_button = None
     if preferences is not None:
         grip = tk.Label(bar, text="⣿", font=(t.BODY, 12), bg=t.PANEL, fg=t.MUTED,
                         cursor="fleur", padx=9, pady=0)
@@ -141,30 +141,13 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
         taskbar(tasks, context)
         tasks.bind("<Button-3>", context)
 
-        def open_notifications():
-            old = getattr(root, "ace_notifications", None)
-            if old is not None and old.winfo_exists():
-                old.destroy()
-                return
-            sidebar = t.app_window(desktop)
-            root.ace_notifications = sidebar
-            sidebar.title("Notifications")
-            width = min(335, root.winfo_screenwidth())
-            height = min(390, root.winfo_screenheight())
-            x, y = popup_position(root, preferences.values["taskbar_edge"], width, height)
-            if preferences.values["taskbar_edge"] in {"top", "bottom"}:
-                x = max(0, root.winfo_screenwidth() - width - 8)
-            sidebar.geometry(f"{width}x{height}+{x}+{y}")
-            tk.Label(sidebar, text="NOTIFICATIONS", font=(t.PIXEL, 10), fg=t.ORANGE).pack(anchor="w", padx=14, pady=14)
-            listing = tk.Listbox(sidebar)
-            listing.pack(fill="both", expand=True, padx=14, pady=(0, 14))
-            for item in notes or ("No desktop notifications yet.",):
-                listing.insert("end", item)
-
         notice = shortcut("Notices", (
             "...##...", "..#..#..", "..#..#..", "..#..#..",
-            ".#....#.", "########", "...##...", "........"), open_notifications)
+            ".#....#.", "########", "...##...", "........"), lambda: notifications.open_sidebar(root, desktop, preferences, notes, popup_position))
         notice.configure(compound="left")
+        feedback_button = shortcut("Report Ace feedback", (
+            "########", "#......#", "#..##..#", "#..##..#",
+            "#......#", "########", "..##....", "..#....."), lambda: feedback.open_feedback(desktop, preferences))
         theme_button = button("Switch theme")
         theme_icon = ThemeIcon(theme_button, t.mode)
         theme_button.configure(image=theme_icon.image, width=36,
@@ -182,6 +165,7 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
     def arrange(edge):
         nonlocal previous
         show_notice = preferences is not None and preferences.values["notifications"]
+        show_feedback = preferences is not None and preferences.values["tester_mode"]
         show_date = preferences is not None and preferences.values["show_date"]
         layout = preferences.values["taskbar_layout"] if preferences is not None else "Left"
         icon_only = preferences is not None and preferences.values["taskbar_icons_only"]
@@ -190,7 +174,7 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
         red, green, blue = bar.winfo_rgb(surface)
         ink = "#211d25" if (299 * red + 587 * green + 114 * blue) > 39000000 else "#f2edf4"
         hover = "#ddd3e1" if ink == "#211d25" else "#433948"
-        state = (edge, show_notice, show_date, layout, icon_only, surface, t.mode)
+        state = (edge, show_notice, show_feedback, show_date, layout, icon_only, surface, t.mode)
         if state == previous:
             return
         previous = state
@@ -229,7 +213,9 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
 
         pixels.bind("<Configure>", dither)
         dither()
-        for control in actions + ([notice] if notice is not None else []):
+        for control in [*actions, notice, feedback_button]:
+            if control is None:
+                continue
             control.configure(bg=surface, fg=ink, activebackground=hover, activeforeground=ink)
             if control is not start:
                 source = control.image
@@ -249,6 +235,8 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
             theme_button.configure(bg=surface, fg=ink, activebackground=hover, activeforeground=ink)
             theme_icon.show(t.mode, ink)
             theme_button.pack(side=trailing, fill=cross)
+        if show_feedback:
+            feedback_button.pack(side=trailing, fill=cross)
         if show_notice:
             notice.pack(side=trailing, fill=cross)
         if tasks is not None:

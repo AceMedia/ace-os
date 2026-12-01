@@ -11,6 +11,18 @@ from . import dialog, theme as t
 from .catalogue import APPS
 
 
+def request(action, key):
+    try:
+        with socket.socket(socket.AF_UNIX) as connection:
+            connection.settimeout(660)
+            connection.connect("/run/ace-store.sock")
+            connection.sendall((json.dumps([action, key]) + "\n").encode())
+            with connection.makefile() as stream:
+                return json.load(stream)
+    except (OSError, ValueError) as error:
+        return False, str(error)
+
+
 def open_store(parent):
     existing = getattr(parent, "_ace_store", None)
     if existing is not None and existing.winfo_exists():
@@ -58,15 +70,7 @@ def open_store(parent):
         refresh()
 
         def worker():
-            try:
-                with socket.socket(socket.AF_UNIX) as connection:
-                    connection.settimeout(430)
-                    connection.connect("/run/ace-store.sock")
-                    connection.sendall((json.dumps(["remove" if removing else "install", key]) + "\n").encode())
-                    with connection.makefile() as stream:
-                        _, message = json.load(stream)
-            except (OSError, ValueError) as error:
-                message = str(error)
+            _, message = request("remove" if removing else "install", key)
             responses.put(message)
 
         threading.Thread(target=worker, daemon=True).start()

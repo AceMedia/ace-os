@@ -8,7 +8,7 @@ import subprocess
 
 BASE_THEME = Path("/usr/share/themes/Ace/openbox-3/themerc")
 PRESETS = {
-    "Ace Kit": {"radius": 8, "width": 1, "colour": "#60505e", "shadow": 35},
+    "Ace Kit": {"radius": 5, "width": 1, "colour": "#60505e", "shadow": 35},
     "Soft": {"radius": 14, "width": 1, "colour": "#786e83", "shadow": 55},
     "Classic": {"radius": 0, "width": 2, "colour": "#426dc0", "shadow": 20},
     "Minimal": {"radius": 3, "width": 0, "colour": "#60505e", "shadow": 0},

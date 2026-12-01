@@ -53,6 +53,22 @@ def capture(root, core, display, width, height):
         core.XDestroyImage(image)
 
 
+def screenshot(root):
+    libraries = x11()
+    if libraries is None or root.tk.call("tk", "windowingsystem") != "x11":
+        return None
+    core, _ = libraries
+    display = core.XOpenDisplay(None)
+    if not display:
+        return None
+    try:
+        return capture(root, core, display, root.winfo_screenwidth(), root.winfo_screenheight())
+    except tk.TclError:
+        return None
+    finally:
+        core.XCloseDisplay(display)
+
+
 BAYER = (
     (0, 8, 2, 10), (12, 4, 14, 6), (3, 11, 1, 9), (15, 7, 13, 5),
 )

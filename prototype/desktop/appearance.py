@@ -18,13 +18,18 @@ class Appearance:
                        "animated": True, "system_widget": True, "storage_widget": True,
                        "show_date": True, "notifications": True, "taskbar_edge": "bottom", "taskbar_layout": "Left",
                        "taskbar_icons_only": False, "taskbar_colour": "", "dither_density": "Standard",
-                       "window_style": window_style.PRESETS["Ace Kit"].copy(), "window_presets": {}}
+                       "window_style": window_style.PRESETS["Ace Kit"].copy(), "window_presets": {}, "tester_mode": False,
+                       "daily_updates": False, "auto_install_updates": False,
+                       "last_update_check": "", "last_repository_head": ""}
         try:
             stored = json.loads(self.preferences.read_text())
             for key in self.values:
                 value = stored.get(key)
                 if key == "window_style":
-                    self.values[key] = window_style.validate(value) or self.values[key]
+                    current = window_style.validate(value)
+                    if current == {**window_style.PRESETS["Ace Kit"], "radius": 8}:
+                        current = window_style.PRESETS["Ace Kit"].copy()
+                    self.values[key] = current or self.values[key]
                     continue
                 if key == "window_presets":
                     self.values[key] = window_style.saved_presets(value)
@@ -144,6 +149,7 @@ class Appearance:
                              ("storage_widget", "Show storage widget"),
                              ("show_date", "Show date beside clock"),
                              ("notifications", "Show notifications button"),
+                             ("tester_mode", "Show tester feedback button"),
                              ("taskbar_icons_only", "Show only app icons on taskbar")):
             variable = tk.BooleanVar(value=self.values[key])
             control = tk.Checkbutton(frame, text=caption, variable=variable,
@@ -194,13 +200,19 @@ class Appearance:
 
         variables = {}
         for row, (key, label) in enumerate((
-            ("radius", "Corner radius (px)"), ("width", "Border thickness (px)"), ("shadow", "Shadow strength (%)"),
-        ), start=2):
+            ("width", "Border thickness (px)"), ("shadow", "Shadow strength (%)"),
+        ), start=3):
             tk.Label(frame, text=label).grid(row=row, column=0, sticky="w", padx=(8, 16))
             variable = variables[key] = tk.StringVar(value=values[key])
             control = ttk.Spinbox(frame, from_=0, to=window_style.LIMITS[key], textvariable=variable, width=9)
             control.grid(row=row, column=1, sticky="ew", padx=(0, 8), pady=4)
             control.bind("<Control-a>", select_all)
+        radius = variables["radius"] = tk.IntVar(value=values["radius"])
+        tk.Label(frame, text="Corner radius (px)").grid(row=2, column=0, sticky="sw", padx=(8, 16), pady=5)
+        slider = tk.Scale(frame, from_=0, to=window_style.LIMITS["radius"], variable=radius,
+                          orient="horizontal", length=165, sliderlength=16, width=10,
+                          highlightthickness=0, borderwidth=0, troughcolor=t.LINE, activebackground=t.ORANGE)
+        slider.grid(row=2, column=1, sticky="ew", padx=(0, 8))
         colour = tk.StringVar(value=values["colour"])
         status = tk.StringVar()
 
@@ -232,13 +244,61 @@ class Appearance:
             return "Custom"
 
         def load(_):
+            nonlocal pending_radius
+            if pending_radius is not None:
+                window.after_cancel(pending_radius)
+                pending_radius = None
             settings = window_style.PRESETS.get(preset.get()) or self.values["window_presets"][preset.get()]
             for key, variable in variables.items():
                 variable.set(settings[key])
             colour.set(settings["colour"])
             status.set("Press Apply to use this preset.")
 
+        def redraw_frames():
+            def notify(widget):
+                if isinstance(widget, tk.Toplevel) and widget.winfo_ismapped():
+                    widget.event_generate("<<AceWindowStyle>>")
+                for child in widget.winfo_children():
+                    notify(child)
+
+            notify(window._root())
+
+        pending_radius = None
+
+        def preview_radius():
+            nonlocal pending_radius
+            pending_radius = None
+            settings = {**self.values["window_style"], "radius": radius.get()}
+            if settings == self.values["window_style"]:
+                return
+            try:
+                self.chrome.apply(settings, self.values["theme"])
+                self.update("window_style", settings)
+                redraw_frames()
+                preset.set(match(read_controls()))
+                status.set("Corner radius saved.")
+            except (OSError, subprocess.SubprocessError) as error:
+                status.set(f"Could not update the corner radius. {error}")
+
+        def queue_radius(_):
+            nonlocal pending_radius
+            if pending_radius is not None:
+                window.after_cancel(pending_radius)
+            pending_radius = window.after(220, preview_radius)
+
+        def release_radius(_):
+            if pending_radius is not None:
+                window.after_cancel(pending_radius)
+                preview_radius()
+
+        slider.configure(command=queue_radius)
+        slider.bind("<ButtonRelease-1>", release_radius, add="+")
+
         def apply():
+            nonlocal pending_radius
+            if pending_radius is not None:
+                window.after_cancel(pending_radius)
+                pending_radius = None
             settings = read_controls()
             if settings is None:
                 status.set("Enter values within the spinner limits and a colour like #60505e.")
@@ -246,10 +306,7 @@ class Appearance:
             try:
                 self.chrome.apply(settings, self.values["theme"])
                 self.update("window_style", settings)
-                for child in window._root().winfo_children():
-                    if isinstance(child, tk.Toplevel):
-                        child.event_generate("<<AceWindowStyle>>")
-                window.event_generate("<<AceWindowStyle>>")
+                redraw_frames()
                 preset.set(match(settings))
                 status.set("Applied and saved.")
             except (OSError, subprocess.SubprocessError) as error:

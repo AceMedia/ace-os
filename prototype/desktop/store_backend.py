@@ -15,6 +15,30 @@ def reply(ok, message):
     print(json.dumps([ok, message]), flush=True)
 
 
+def update_packages(action):
+    environment = {**os.environ, "DEBIAN_FRONTEND": "noninteractive", "LC_ALL": "C"}
+    updated = subprocess.run(["apt-get", "-o", "Acquire::Check-Valid-Until=false", "update"],
+                             capture_output=True, text=True, timeout=200, env=environment)
+    if updated.returncode:
+        return reply(False, (updated.stderr or updated.stdout).strip()[-500:])
+    upgrade = ["apt-get", "--with-new-pkgs", "--no-remove", "upgrade"]
+    preview = subprocess.run([*upgrade[:1], "-s", *upgrade[1:]], capture_output=True,
+                             text=True, timeout=100, env=environment)
+    if preview.returncode:
+        return reply(False, (preview.stderr or preview.stdout).strip()[-500:])
+    names = [line.split()[1] for line in preview.stdout.splitlines() if line.startswith("Inst ")]
+    if not names:
+        return reply(True, "Your installed packages are up to date for this archive.")
+    if action == "upgrade":
+        result = subprocess.run([*upgrade[:1], "-y", *upgrade[1:]], capture_output=True,
+                                text=True, timeout=350, env=environment)
+        if result.returncode:
+            return reply(False, (result.stderr or result.stdout).strip()[-500:])
+    state = "Installed" if action == "upgrade" else "Available"
+    suffix = f" and {len(names) - 12} more" if len(names) > 12 else ""
+    reply(True, f"{state} package updates ({len(names)}) · {', '.join(names[:12])}{suffix}")
+
+
 def main():
     with socket.socket(fileno=os.dup(0)) as peer:
         peer.settimeout(8)
@@ -23,13 +47,17 @@ def main():
             return
         with peer.makefile("rb") as stream:
             action, key = json.loads(stream.readline(512))
-    if action not in ("install", "remove") or not isinstance(key, str) or key not in APPS:
-        return reply(False, "App is not in the Ace catalogue.")
+    update_action = action in ("refresh", "upgrade") and key == ""
+    app_action = action in ("install", "remove") and isinstance(key, str) and key in APPS
+    if not (update_action or app_action):
+        return reply(False, "Unknown Ace package request.")
     installed = Path("/etc/ace-os/installed-vm").is_file()
     persistent = ("persistence-label=ACE_DESKTOP_RW" in Path("/proc/cmdline").read_text().split()
                   and shutil.disk_usage("/").total >= 8 * 1024**3)
     if not (installed or persistent):
         return reply(False, "Start the persistent desktop or installed VM to manage apps.")
+    if update_action:
+        return update_packages(action)
     if action == "remove":
         # dpkg refuses to break reverse dependencies and only removes this package.
         result = subprocess.run(["dpkg", "--remove", key + ":amd64"], capture_output=True,

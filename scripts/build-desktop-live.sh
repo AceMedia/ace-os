@@ -34,10 +34,10 @@ fi
 install -Dm644 "$repo/prototype/brand/openbox-themerc" root/usr/share/themes/Ace/openbox-3/themerc
 sed -i '/<theme>/,/<\/theme>/s@<name>[^<]*</name>@<name>Ace</name>@' root/etc/xdg/openbox/rc.xml
 sed -i '\|/var/lib/openbox/debian-menu.xml|d' root/etc/xdg/openbox/rc.xml
-if [[ ! -x root/usr/bin/picom ]]; then
+if [[ ! -x root/usr/bin/picom || ! -x root/usr/bin/gh ]]; then
     cp -L /etc/resolv.conf root/etc/resolv.conf
     chroot root apt-get -o Acquire::Check-Valid-Until=false update
-    chroot root env DEBIAN_FRONTEND=noninteractive apt-get -y --no-install-recommends install picom
+    chroot root env DEBIAN_FRONTEND=noninteractive apt-get -y --no-install-recommends install picom gh
     chroot root apt-get clean
     : >root/etc/resolv.conf
 fi
@@ -119,6 +119,8 @@ store_unit=root/etc/systemd/system/ace-store.socket
 if [[ -f "$store_unit" ]] && ! grep -q '^ConditionPathExists=' "$store_unit"; then
     sed -i 's|^ConditionKernelCommandLine=persistence-label=ACE_DESKTOP_RW$|ConditionKernelCommandLine=\|persistence-label=ACE_DESKTOP_RW\nConditionPathExists=\|/etc/ace-os/installed-vm|' "$store_unit"
 fi
+install -d root/etc/ace-os
+git -C "$repo" rev-parse --verify HEAD >root/etc/ace-os/build-revision 2>/dev/null || :
 mkdir -p live boot/grub
 python3 - <<'PY'
 import os

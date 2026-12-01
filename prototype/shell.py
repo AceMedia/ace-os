@@ -4,7 +4,7 @@ import subprocess
 import tkinter as tk
 from pathlib import Path
 
-from desktop import appearance, capabilities, diagnostics, files, launcher, monitor, panel, settings, store, theme as t, wallpaper, widgets
+from desktop import appearance, capabilities, diagnostics, files, launcher, monitor, panel, settings, store, theme as t, updates, wallpaper, widgets
 
 installed = Path("/etc/ace-os/installed-vm").is_file()
 persistent = installed or ("persistence-label=ACE_DESKTOP_RW" in Path("/proc/cmdline").read_text().split()
@@ -62,6 +62,7 @@ def show_apps(event=None):
         ("Task Manager", "Processes and system resources", open_task_manager),
         ("Settings", "Desktop appearance and system preferences", lambda: settings.open_settings(root, persistent)),
         ("App Store", "Browse and install applications", lambda: store.open_store(root)),
+        ("Updates", "Check Debian packages and Ace development activity", root.ace_open_updates),
     )
     home = Path.home()
     folders = [(name, "Open folder", lambda path=path: files.open_files(root, path))
@@ -146,6 +147,7 @@ if light:
     tk.Label(root, textvariable=status, bg=t.PANEL, fg=t.MUTED, padx=22, pady=6,
              anchor="w").pack(side="bottom", fill="x")
 else:
+    root.ace_open_updates = updates.Updates(root, preferences).open
     preferences.keep_taskbar_open = lambda: popup is not None and popup.winfo_exists()
     backdrop, redraw_wallpaper = wallpaper.build(root, preferences)
     backdrop.pack(fill="both", expand=True)
