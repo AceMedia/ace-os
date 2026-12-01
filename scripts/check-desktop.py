@@ -4,11 +4,13 @@ from pathlib import Path
 import sys
 import tempfile
 import tkinter as tk
+from collections import deque
+from unittest.mock import patch
 from tkinter import ttk
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "prototype"))
 
-from desktop import appearance, files, theme, theme_icon, wallpaper, window_style
+from desktop import appearance, feedback, files, notifications, panel, theme, theme_icon, updates, wallpaper, window_style
 from quick_tools import verify
 
 
@@ -97,10 +99,57 @@ def main():
                 raise SystemExit("The Ace Kit moon did not morph to the sun")
             if ttk.Style(root).lookup("AceFiles.Treeview", "background") != theme.BG:
                 raise SystemExit("Ace Files missed the theme switch")
+            log = payload / "steam-123.log"
+            log.write_text("x" * 2000 + "\n" + "fixture crash\x1b\n")
+            if feedback.log_tail(log) != "fixture crash\n":
+                raise SystemExit("Game log excerpt was not bounded and sanitised")
+            issue = feedback.issue_body("Launch game", "Open", "Fixture error", "Theme: light", feedback.log_tail(log))
+            if "Game crash log excerpt" not in issue or "    fixture crash" not in issue:
+                raise SystemExit("Game feedback did not put the excerpt in the issue text")
+            arguments = feedback.issue_command("gh", "Fixture", log, payload / "preview.png")
+            if arguments[4] != feedback.REPOSITORY or "--attach" not in arguments:
+                raise SystemExit("Issue target or screenshot flag is missing")
+            feedback.open_feedback(root, prefs)
+            root.update()
+            if root.ace_feedback.title() != "Ace feedback":
+                raise SystemExit("Could not open the tester report")
+            root.ace_feedback.destroy()
+
+            manager = updates.Updates(root, prefs)
+            root.ace_open_updates = manager.open
+            notices = deque(["Example update"])
+            notifications.open_sidebar(root, root, prefs, notices, panel.popup_position)
+            root.update()
+            if root.ace_notifications.title() != "Notifications":
+                raise SystemExit("Could not open the notification sidebar")
+            root.ace_notifications.destroy()
+            fixture_head = "a" * 40
+            with patch.object(updates, "repository_head", return_value=(fixture_head, "")), patch.object(
+                updates.store, "request", return_value=(True, "Available package updates (1) · ace-fixture")
+            ) as request:
+                manager.run("check")
+                deadline = tk.BooleanVar(master=root)
+                root.after(450, lambda: deadline.set(True))
+                root.wait_variable(deadline)
+                request.assert_called_once_with("refresh", "")
+            if "ace-fixture" not in manager.package_text.get() or prefs.values["last_repository_head"] != fixture_head:
+                raise SystemExit("Ace Updates did not capture the package and GitHub check results")
+            prefs.open_window_style(root)
+            root.update()
+            style_window = next(child for child in root.winfo_children()
+                                if isinstance(child, tk.Toplevel) and child.title() == "Window appearance")
+            slider = next(widget for widget in children(style_window) if isinstance(widget, tk.Scale))
+            slider.set(9)
+            settled = tk.BooleanVar(master=root)
+            root.after(450, lambda: settled.set(True))
+            root.wait_variable(settled)
+            if prefs.values["window_style"]["radius"] != 9:
+                raise SystemExit("The window radius slider did not save its live value")
+            style_window.destroy()
             verify(payload, {"hello.txt": "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"})
     finally:
         root.destroy()
-    print("Ace Files, theme switching, window presets, wallpaper and recovery verification passed.")
+    print("Ace Files, themes, window controls, wallpaper, feedback, notifications, updates and recovery passed.")
 
 
 if __name__ == "__main__":

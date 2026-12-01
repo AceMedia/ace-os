@@ -30,7 +30,7 @@ I can choose Fine, Standard or Coarse under **Settings → Desktop appearance �
 
 ## Window appearance
 
-I can open **Settings → Desktop appearance → Window borders, corners and shadows** to choose a corner radius, border thickness, active border colour and shadow strength. Changes apply to open windows when I press **Apply**. The border colour marks the focused window, and the frame follows my light or dark theme.
+I can open **Settings → Desktop appearance → Window borders, corners and shadows** to adjust the corner radius live with the slider. I can also set border thickness, the active border colour and shadow strength, then press **Apply** to use those changes in open windows. The border colour marks the focused window, and the frame follows my light or dark theme.
 
 Ace Kit is my default. Soft gives me more roundness, Classic gives me square corners and a stronger outline, and Minimal drops the border and shadow. I can save my own named presets and reapply them from the same list. The installed and persistent desktops keep my choices between sessions.
 
@@ -39,3 +39,15 @@ I tested the frames on Ace Files and XTerm in QEMU, including that maximising Ac
 ## Theme switch in the taskbar
 
 I put Ace Kit's pixel moon and sun beside the clock. The pixels morph as I switch themes. A click starts a full-screen dither ripple from the button, using the previous desktop picture as the new palette is revealed. **Desktop appearance** uses the same switch, and the persistent desktop remembers the chosen mode. Ace apps, the desktop, the taskbar and Openbox frames share it. Apps with their own appearance settings can still keep their own colours.
+
+## Tester feedback and game crashes
+
+I enable **Show tester feedback button** in Desktop appearance when I want to send reports from the taskbar. I can write what I tried, expected and saw, then preview the optional screenshot and session diagnostics. For a game crash I can choose a Proton or game text log and edit the last part of it before attaching it.
+
+I can open a GitHub draft or submit from the form using my own signed-in GitHub CLI. The repository is private and my GitHub account needs access. When my version of GitHub CLI supports screenshot attachments, the form can upload the screenshot with the issue. The browser draft path saves the PNG so I can attach it in GitHub. The form only sends the evidence I select.
+
+## Ace Updates
+
+I can open **Updates** from Start, Settings or Notifications. It checks the configured signed Debian archive, shows available package updates and lets me install them. I can opt into a daily check and automatic installation while the full desktop is running. I can also open the optional app manager from here to uninstall supported packages.
+
+Ace Updates checks GitHub development activity separately and notices a new revision on main when my GitHub CLI account can read the repository. A development commit doesn't replace my installed image. The prototype archive is still pinned to the build snapshot, and bundled Ace modules still need their own update and removal path.
