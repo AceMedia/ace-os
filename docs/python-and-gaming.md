@@ -47,3 +47,11 @@ I chose The Binding of Isaac from my Steam library because it was a small downlo
 I forced GE-Proton 11-16 for this game. The tool's registered name is `GE-Proton11-16-x86_64`. Once I used that exact name, Steam accepted the Windows install. I launched it from Steam, checked that Proton was running `Isaac.exe`, and used the keyboard to get through to the main menu. I left the game open there without starting a new run.
 
 This is a first launch and input check in the software-rendered VM. I still need to test gameplay performance on hardware.
+
+## Playing a run in the VM
+
+I went back into Isaac on the same GE-Proton 11-16 setup and played several short attempts in Basement I. I used WASD to move, the arrow keys to fire, and went through doors into combat. Enemies and damage updated during play. I also checked that I could replay after dying, pause with Escape and resume the same run.
+
+I checked sound at the Windows output boundary. QEMU had an unmuted stereo playback stream, and a 24-second capture from that stream contained non-silent 44.1 kHz stereo audio during the playtest. I checked that the VM was sending audio to Windows. I did not judge speaker playback or measure frame rate.
+
+I left a fresh run paused in the starting room with full health, ready to resume.
