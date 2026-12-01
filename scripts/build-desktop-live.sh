@@ -13,6 +13,11 @@ install -m644 "$repo"/prototype/{shell,setup}.py root/opt/ace-os/
 install -d root/opt/ace-os/desktop
 install -m644 "$repo"/prototype/desktop/*.py root/opt/ace-os/desktop/
 install -Dm755 "$repo/prototype/ace-system-monitor" root/usr/bin/ace-system-monitor
+install -Dm755 "$repo/prototype/ace-info" root/usr/bin/ace-info
+install -Dm644 "$repo/prototype/ace-terminal.sh" root/etc/profile.d/ace-terminal.sh
+if ! grep -Fq '/etc/profile.d/ace-terminal.sh' root/etc/bash.bashrc; then
+    printf '\n%s\n' '. /etc/profile.d/ace-terminal.sh' >>root/etc/bash.bashrc
+fi
 if [[ -f root/opt/ace-os/recovery.py ]]; then
     install -m755 "$repo"/prototype/{quick_tools,recovery,recovery_backend}.py root/opt/ace-os/
 fi

@@ -29,24 +29,22 @@ fi
 chroot "$target" useradd --create-home --user-group --shell /bin/bash "${groups[@]}" ace
 systemctl --root="$target" mask ssh.service ssh.socket
 printf '%s\n' "$profile" >"$target/etc/ace-os/install-profile"
+terminal_source="$(dirname "$0")"
+if [[ ! -f "$terminal_source/ace-info" ]]; then
+    terminal_source="$terminal_source/../prototype"
+fi
+install -Dm755 "$terminal_source/ace-info" "$target/usr/bin/ace-info"
+install -Dm644 "$terminal_source/ace-terminal.sh" "$target/etc/profile.d/ace-terminal.sh"
+if ! grep -Fq '/etc/profile.d/ace-terminal.sh' "$target/etc/bash.bashrc"; then
+    printf '\n%s\n' '. /etc/profile.d/ace-terminal.sh' >>"$target/etc/bash.bashrc"
+fi
 if [[ "$profile" == console ]]; then
     systemctl --root="$target" set-default multi-user.target
-    info="$(dirname "$0")/ace-info"
-    if [[ ! -f "$info" ]]; then
-        info="$(dirname "$0")/../prototype/ace-info"
-    fi
-    install -Dm755 "$info" "$target/usr/bin/ace-info"
     printf 'ACE AIO OS  /  COMMAND LINE\n\n' >"$target/etc/issue"
     if [[ -f "$target/etc/update-motd.d/10-uname" ]]; then
         chmod -x "$target/etc/update-motd.d/10-uname"
     fi
-    printf 'Ace AIO OS console. Run ace-info to show system details.\n' >"$target/etc/motd"
-    install -d "$target/etc/profile.d"
-    cat >"$target/etc/profile.d/ace-console.sh" <<'EOF'
-case $- in
-    *i*) [ -t 1 ] && /usr/bin/ace-info --animate ;;
-esac
-EOF
+    : >"$target/etc/motd"
     install -d "$target/etc/systemd/system/getty@tty1.service.d"
     cat >"$target/etc/systemd/system/getty@tty1.service.d/ace-vm.conf" <<'EOF'
 [Service]
