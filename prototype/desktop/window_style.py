@@ -32,7 +32,7 @@ def saved_presets(value):
     if not isinstance(value, dict):
         return {}
     return {name: clean for name, settings in value.items()
-            if 0 < len(name.strip()) <= 32 and name not in PRESETS
+            if 0 < len(name.strip()) <= 32 and name not in (*PRESETS, "Custom")
             and (clean := validate(settings)) is not None}
 
 
@@ -53,6 +53,8 @@ def decoration(base, settings, mode):
         "border.width": settings["width"],
         "window.active.border.color": settings["colour"],
         "window.inactive.border.color": line,
+        "window.active.client.color": panel,
+        "window.inactive.client.color": line,
         "window.active.title.bg.color": panel,
         "window.inactive.title.bg.color": background,
         "window.active.label.text.color": ink,
@@ -95,7 +97,8 @@ class WindowStyle:
         self.theme_file = Path.home() / ".themes/Ace/openbox-3/themerc"
         self.process = None
         self.current = None
-        atexit.register(self.stop)
+        if self.compositor:
+            atexit.register(self.stop)
 
     def stop(self):
         if self.process is not None and self.process.poll() is None:

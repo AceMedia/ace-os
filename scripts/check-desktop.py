@@ -8,7 +8,7 @@ from tkinter import ttk
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "prototype"))
 
-from desktop import appearance, files, theme, wallpaper
+from desktop import appearance, files, theme, wallpaper, window_style
 from quick_tools import verify
 
 
@@ -45,6 +45,25 @@ def main():
             if appearance.Appearance(workspace / "settings").values["dither_density"] != "Coarse":
                 raise SystemExit("Wallpaper preference did not persist")
 
+            base = (Path(__file__).resolve().parents[1] / "prototype/brand/openbox-themerc").read_text()
+            for name, profile in window_style.PRESETS.items():
+                if window_style.validate(profile) != profile:
+                    raise SystemExit(f"Invalid built-in window preset: {name}")
+                for mode in ("dark", "light"):
+                    frame = window_style.decoration(base, profile, mode)
+                    if f"border.width: {profile['width']}" not in frame or profile["colour"] not in frame:
+                        raise SystemExit(f"Window border settings were lost: {name}, {mode}")
+                compositor = window_style.composition(profile)
+                shadow = "true" if profile["shadow"] else "false"
+                if f"corner-radius = {profile['radius']};" not in compositor or f"shadow = {shadow};" not in compositor:
+                    raise SystemExit(f"Compositor settings were lost: {name}")
+            custom = {"radius": 22, "width": 4, "colour": "#39BBFF", "shadow": 75}
+            prefs.update("window_style", custom)
+            prefs.update("window_presets", {"Blue trim": custom, "Invalid": {**custom, "width": -1}})
+            reloaded = appearance.Appearance(workspace / "settings").values
+            if reloaded["window_style"] != custom or reloaded["window_presets"] != {"Blue trim": custom}:
+                raise SystemExit("Custom window settings or preset failed to reload")
+
             payload = workspace / "payload"
             payload.mkdir()
             (payload / "hello.txt").write_bytes(b"hello")
@@ -60,7 +79,7 @@ def main():
             verify(payload, {"hello.txt": "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"})
     finally:
         root.destroy()
-    print("Ace Files, theme switching, wallpaper and recovery verification passed.")
+    print("Ace Files, theme switching, window presets, wallpaper and recovery verification passed.")
 
 
 if __name__ == "__main__":

@@ -155,6 +155,7 @@ class Appearance:
     def open_window_style(self, parent):
         window = t.app_window(parent)
         window.title("Window appearance")
+        window.bind("<Escape>", lambda _: window.destroy())
         window.resizable(False, False)
         frame = tk.Frame(window, bg=t.BG)
         frame.pack(fill="both", expand=True)
@@ -165,14 +166,20 @@ class Appearance:
         preset = ttk.Combobox(frame, state="readonly", values=(*window_style.PRESETS, *self.values["window_presets"]))
         tk.Label(frame, text="Preset").grid(row=1, column=0, sticky="w", padx=(8, 16))
         preset.grid(row=1, column=1, sticky="ew", padx=(0, 8))
+        def select_all(event):
+            event.widget.selection_range(0, "end")
+            event.widget.icursor("end")
+            return "break"
+
         variables = {}
         for row, (key, label) in enumerate((
             ("radius", "Corner radius (px)"), ("width", "Border thickness (px)"), ("shadow", "Shadow strength (%)"),
         ), start=2):
             tk.Label(frame, text=label).grid(row=row, column=0, sticky="w", padx=(8, 16))
             variable = variables[key] = tk.StringVar(value=values[key])
-            ttk.Spinbox(frame, from_=0, to=window_style.LIMITS[key], textvariable=variable, width=9).grid(
-                row=row, column=1, sticky="ew", padx=(0, 8), pady=4)
+            control = ttk.Spinbox(frame, from_=0, to=window_style.LIMITS[key], textvariable=variable, width=9)
+            control.grid(row=row, column=1, sticky="ew", padx=(0, 8), pady=4)
+            control.bind("<Control-a>", select_all)
         colour = tk.StringVar(value=values["colour"])
         status = tk.StringVar()
 
@@ -186,7 +193,9 @@ class Appearance:
 
         tk.Button(frame, text="Choose border colour", command=choose_colour).grid(
             row=5, column=0, sticky="w", padx=(8, 16))
-        ttk.Entry(frame, textvariable=colour, width=9).grid(row=5, column=1, sticky="ew", padx=(0, 8))
+        colour_entry = ttk.Entry(frame, textvariable=colour, width=9)
+        colour_entry.grid(row=5, column=1, sticky="ew", padx=(0, 8))
+        colour_entry.bind("<Control-a>", select_all)
 
         def read_controls():
             try:
