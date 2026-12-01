@@ -27,8 +27,44 @@ def activate(window_id):
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
+def window_icon(frame, window_id):
+    """Read a small EWMH icon, falling back to a title initial."""
+    try:
+        result = subprocess.check_output(
+            ["xprop", "-id", window_id, "-f", "_NET_WM_ICON", "32c", " = $0+",
+             "_NET_WM_ICON"], text=True, timeout=1)
+        raw = result.partition("=")[2].strip()
+        if not re.fullmatch(r"[0-9, ]+", raw):
+            return None
+        values = [int(number) for number in raw.split(",")]
+        icons = []
+        offset = 0
+        while offset + 2 < len(values):
+            width, height = values[offset:offset + 2]
+            end = offset + 2 + width * height
+            if not (width and height) or end > len(values):
+                break
+            icons.append((width, height, offset + 2))
+            offset = end
+        if not icons:
+            return None
+        width, height, offset = min(icons, key=lambda item: abs(max(item[:2]) - 16))
+        icon = tk.PhotoImage(master=frame, width=16, height=16)
+        scale = 16 / max(width, height)
+        scaled_width, scaled_height = max(1, round(width * scale)), max(1, round(height * scale))
+        for y in range(scaled_height):
+            for x in range(scaled_width):
+                colour = values[offset + (y * height // scaled_height) * width + x * width // scaled_width]
+                if (colour >> 24) >= 128:
+                    icon.put(f"#{colour & 0xffffff:06x}", ((16 - scaled_width) // 2 + x, (16 - scaled_height) // 2 + y))
+        return icon
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+
+
 def taskbar(frame):
     shown = None
+    icons = {}
 
     def refresh():
         nonlocal shown
@@ -41,22 +77,37 @@ def taskbar(frame):
             frame.after(1500, refresh)
             return
 
-        # Keep room for the system controls. The Windows menu lists overflow.
         vertical = getattr(frame, "ace_vertical", False)
-        capacity = frame.winfo_height() // 32 if vertical else frame.winfo_width() // 132
-        visible = items[:min(6, capacity)]
+        layout = getattr(frame, "ace_layout", "Left")
+        icon_only = getattr(frame, "ace_icon_only", False)
+        capacity = frame.winfo_height() // 30 if vertical else frame.winfo_width() // (36 if icon_only else 128)
+        visible = items[:min(12, capacity)]
         focused = active_id[0] if active_id else None
-        state = (visible, focused, vertical)
+        state = (visible, focused, vertical, layout, icon_only)
         if state != shown:
-            for button in frame.winfo_children():
-                button.destroy()
+            for child in frame.winfo_children():
+                child.destroy()
+            for window_id in icons.keys() - {key for key, _ in items}:
+                del icons[window_id]
+            group = tk.Frame(frame, bg=t.PANEL)
+            group.pack(expand=True, fill="x" if vertical else "y",
+                       anchor="center" if layout != "Left" else ("n" if vertical else "w"))
+            gap = {"pady" if vertical else "padx": (0, 1)}
             for window_id, title in visible:
+                if window_id not in icons:
+                    icons[window_id] = window_icon(frame, window_id)
+                icon = icons[window_id]
                 label = title if len(title) <= 14 else title[:13] + "…"
+                if icon_only:
+                    label = "" if icon else title[:1].upper()
                 selected = window_id == focused
-                tk.Button(frame, text=label, width=12, font=(t.BODY, 12),
-                          bg=t.ORANGE if selected else t.BG,
-                          fg=t.BG if selected else t.INK,
-                          command=lambda key=window_id: activate(key)).pack(side="top" if vertical else "left", fill="x" if vertical else "none", padx=2, pady=2)
+                background = t.PANEL if layout == "Dashboard" else t.BG
+                button = tk.Button(group, text=label, image=icon or "", compound="left",
+                                   font=(t.BODY, 11), padx=8 if icon_only else 4, pady=2,
+                                   borderwidth=0, highlightthickness=0, relief="flat",
+                                   bg=t.ORANGE if selected else background, fg=t.BG if selected else t.INK,
+                                   command=lambda key=window_id: activate(key))
+                button.pack(side="top" if vertical else "left", fill="x" if vertical else "y", **gap)
             shown = state
         frame.after(1500, refresh)
 

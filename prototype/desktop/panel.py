@@ -10,6 +10,7 @@ from . import theme as t
 from .windows import switcher, taskbar
 
 EDGES = ("bottom", "top", "left", "right")
+LAYOUTS = ("Left", "Centred", "Dashboard")
 
 
 def dock(root):
@@ -19,7 +20,7 @@ def dock(root):
     window.title("Ace Panel")
     window.attributes("-type", "dock")
     window.resizable(False, False)
-    window.geometry(f"{root.winfo_screenwidth()}x56+0-0")
+    window.geometry(f"{root.winfo_screenwidth()}x40+0-0")
     return window
 
 
@@ -61,36 +62,53 @@ def start_icon(widget):
     return image
 
 
-def build(root, toggle, show_desktop, desktop, open_workspace=None):
-    bar = tk.Frame(root, bg=t.PANEL, padx=7, pady=4)
+def build(root, toggle, show_desktop, desktop, open_task_manager=None):
+    bar = tk.Frame(root, bg=t.LINE)
     bar.pack(fill="both", expand=True)
     icon = start_icon(bar)
     start = tk.Button(bar, text="Start", image=icon, command=toggle,
-                      bg=t.LINE, activebackground=t.BG, padx=10, pady=4, relief="flat", takefocus=True)
+                      bg=t.LINE, activebackground=t.BG, padx=6, pady=0, borderwidth=0, highlightthickness=0, relief="flat", takefocus=True)
     start.image = icon
 
     preferences = getattr(desktop, "ace_appearance", None)
     clock_group = tk.Frame(bar, bg=t.PANEL)
-    clock = tk.Label(clock_group, font=(t.BODY, 18), bg=t.PANEL, fg=t.INK, pady=0)
+    clock = tk.Label(clock_group, font=(t.BODY, 16), bg=t.PANEL, fg=t.INK, pady=0)
     date = tk.Label(clock_group, font=(t.PIXEL, 8), bg=t.PANEL, fg=t.MUTED, pady=0)
     clock.pack(anchor="e")
     notes = deque(maxlen=30)
     actions = [start]
     tasks = None
-    notice = None
+    notice = grip = None
     if preferences is not None:
         grip = tk.Label(bar, text="::", font=(t.PIXEL, 8), bg=t.PANEL, fg=t.MUTED,
-                        cursor="fleur", padx=5, pady=5)
+                        cursor="fleur", padx=5, pady=0)
         bar.ace_grip = grip
 
         def button(label, action=None):
             return tk.Button(bar, text=label, command=action, bg=t.BG, fg=t.INK,
-                             padx=7, pady=3, relief="flat")
+                             padx=6, pady=0, relief="flat", borderwidth=0, highlightthickness=0)
 
-        desk = button("Desktop", show_desktop)
-        workspace = button("Workspace", open_workspace)
-        windows = button("Windows")
-        actions = [grip, start, workspace, desk, windows]
+        def shortcut(label, pixels, action=None):
+            control = button(label, action)
+            image = tk.PhotoImage(master=bar, width=18, height=18)
+            for y, row in enumerate(pixels):
+                for x, pixel in enumerate(row):
+                    if pixel == "#":
+                        image.put(t.CYAN, to=(2 * x + 1, 2 * y + 1, 2 * x + 3, 2 * y + 3))
+            control.configure(image=image)
+            control.image = image
+            return control
+
+        monitor = shortcut("Task Manager", (
+            "........", "......#.", "......#.", "...#..#.",
+            "...#..#.", "#..#..#.", "#..#..#.", "########"), open_task_manager)
+        desk = shortcut("Show desktop", (
+            "########", "#......#", "#......#", "#......#",
+            "#......#", "########", "...##...", "..####.."), show_desktop)
+        windows = shortcut("Switch windows", (
+            "..######", "..#....#", "######.#", "#....#.#",
+            "#....###", "#....#..", "######..", "........"))
+        actions = [start, monitor, desk, windows]
         switcher(root, windows, desktop)
         tasks = tk.Frame(bar, bg=t.PANEL)
         taskbar(tasks)
@@ -124,7 +142,9 @@ def build(root, toggle, show_desktop, desktop, open_workspace=None):
         nonlocal previous
         show_notice = preferences is not None and preferences.values["notifications"]
         show_date = preferences is not None and preferences.values["show_date"]
-        state = (edge, show_notice, show_date)
+        layout = preferences.values["taskbar_layout"] if preferences is not None else "Left"
+        icon_only = preferences is not None and preferences.values["taskbar_icons_only"]
+        state = (edge, show_notice, show_date, layout, icon_only)
         if state == previous:
             return
         previous = state
@@ -135,14 +155,21 @@ def build(root, toggle, show_desktop, desktop, open_workspace=None):
             date.pack(anchor="e")
         else:
             date.pack_forget()
+        leading, trailing = ("top", "bottom") if vertical else ("left", "right")
+        cross = "x" if vertical else "y"
+        gap = {"pady" if vertical else "padx": (0, 1)}
         for action in actions:
-            action.pack(side="top" if vertical else "left", fill="x" if vertical else "none", padx=2, pady=1)
-        clock_group.pack(side="bottom" if vertical else "right", padx=5)
+            action.pack(side=leading, fill=cross, **gap)
+        if grip is not None:
+            grip.pack(side=trailing, fill=cross, **gap)
+        clock_group.pack(side=trailing, padx=5)
         if show_notice:
-            notice.pack(side="bottom" if vertical else "right", padx=3, pady=2)
+            notice.pack(side=trailing, fill=cross, **gap)
         if tasks is not None:
             tasks.ace_vertical = vertical
-            tasks.pack(side="top" if vertical else "left", fill="both" if vertical else "x", expand=True, padx=2, pady=2)
+            tasks.ace_layout = layout
+            tasks.ace_icon_only = icon_only or layout == "Dashboard"
+            tasks.pack(side=leading, fill="both", expand=True)
 
     def tick():
         now = datetime.now()
@@ -205,7 +232,7 @@ def reserve(window, bar, appearance, desktop):
                 edge = appearance.values["taskbar_edge"]
                 bar.ace_arrange(edge)
                 side = edge in {"left", "right"}
-                full = 140 if side else max(52, bar.winfo_reqheight())
+                full = 140 if side else max(36, bar.winfo_reqheight())
                 auto = appearance.values["autohide"]
                 menu = getattr(window, "ace_window_menu", None)
                 notification = getattr(window, "ace_notifications", None)

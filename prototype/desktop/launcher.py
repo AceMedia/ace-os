@@ -75,14 +75,94 @@ class Launcher(tk.Frame):
         if not selection:
             self.status.set("No matching application.")
             return
-        name, _, command = self.matches[selection[0]]
-        if name == "Steam" and Path("/etc/ace-os/steam-proton-setup").is_file():
-            command = ("/usr/bin/python3", "/opt/ace-os/ace-gaming.py", "steam")
-        try:
-            subprocess.Popen(command)
-        except OSError as error:
-            self.status.set(f"Could not open {name}: {error.strerror}")
+        launch_app(self.matches[selection[0]], self.status, self.on_launch)
+
+
+def launch_app(app, status, on_launch):
+    name, _, command = app
+    if name == "Steam" and Path("/etc/ace-os/steam-proton-setup").is_file():
+        command = ("/usr/bin/python3", "/opt/ace-os/ace-gaming.py", "steam")
+    try:
+        if callable(command):
+            command()
         else:
-            self.status.set(f"Opened {name}")
-            if self.on_launch is not None:
-                self.on_launch()
+            subprocess.Popen(command)
+    except OSError as error:
+        status.set(f"Could not open {name}: {error.strerror}")
+    else:
+        status.set(f"Opened {name}")
+        if on_launch is not None:
+            on_launch()
+
+
+class TileLauncher(tk.Frame):
+    def __init__(self, parent, status, on_launch, shortcuts):
+        super().__init__(parent, bg=t.PANEL, padx=14, pady=12)
+        self.status = status
+        self.on_launch = on_launch
+        self.apps = (*shortcuts, *available_apps())
+        self.search = tk.StringVar()
+        tk.Label(self, text="ACE START", bg=t.PANEL, fg=t.ORANGE,
+                 font=(t.PIXEL, 11)).pack(anchor="w", pady=(0, 8))
+        tk.Label(self, text="Search apps and tools", bg=t.PANEL, fg=t.MUTED).pack(anchor="w")
+        self.entry = tk.Entry(self, textvariable=self.search, font=(t.BODY, 15))
+        self.entry.pack(fill="x", ipady=4, pady=(0, 10))
+        area = tk.Frame(self, bg=t.PANEL)
+        area.pack(fill="both", expand=True)
+        self.canvas = tk.Canvas(area, bg=t.PANEL, highlightthickness=0)
+        scroll = tk.Scrollbar(area, command=self.canvas.yview)
+        scroll.pack(side="right", fill="y")
+        self.canvas.configure(yscrollcommand=scroll.set)
+        self.canvas.pack(side="left", fill="both", expand=True)
+        self.tiles = tk.Frame(self.canvas, bg=t.PANEL)
+        self.content = self.canvas.create_window(0, 0, window=self.tiles, anchor="nw")
+        self.columns = 1
+        self.tiles.bind("<Configure>", lambda _: self.canvas.configure(scrollregion=self.canvas.bbox("all")))
+        self.canvas.bind("<Configure>", self.resize)
+        parent.bind("<MouseWheel>", lambda event: self.canvas.yview_scroll(-1 if event.delta > 0 else 1, "units"))
+        parent.bind("<Button-4>", lambda _: self.canvas.yview_scroll(-1, "units"))
+        parent.bind("<Button-5>", lambda _: self.canvas.yview_scroll(1, "units"))
+        self.entry.bind("<Return>", self.open_first)
+        self.entry.bind("<Down>", self.focus_first)
+        self.search.trace_add("write", lambda *_: self.refresh())
+        self.refresh()
+
+    def resize(self, event):
+        self.canvas.itemconfigure(self.content, width=event.width)
+        columns = max(1, min(4, event.width // 145))
+        if columns != self.columns:
+            for column in range(self.columns):
+                self.tiles.columnconfigure(column, weight=0)
+            self.columns = columns
+            self.refresh()
+
+    def refresh(self):
+        for child in self.tiles.winfo_children():
+            child.destroy()
+        query = self.search.get().strip().casefold()
+        self.matches = [app for app in self.apps if query in " ".join(app[:2]).casefold()]
+        self.buttons = []
+        for column in range(self.columns):
+            self.tiles.columnconfigure(column, weight=1, uniform="tiles")
+        for index, app in enumerate(self.matches):
+            name, description, _ = app
+            colour = (t.CYAN, t.LIME, t.VIOLET, t.ORANGE)[index % 4]
+            tile = tk.Button(self.tiles, text=f"{name}\n{description}", justify="left", anchor="nw",
+                             bg=t.BG, fg=t.INK, activebackground=t.LINE, wraplength=125,
+                             padx=8, pady=8, highlightthickness=1, highlightbackground=colour,
+                             highlightcolor=colour, command=lambda item=app: launch_app(item, self.status, self.on_launch))
+            tile.grid(row=index // self.columns, column=index % self.columns, padx=3, pady=3, sticky="nsew")
+            tile.bind("<Return>", lambda _, item=app: launch_app(item, self.status, self.on_launch))
+            self.buttons.append(tile)
+        if not self.matches:
+            tk.Label(self.tiles, text="No matching apps", bg=t.PANEL, fg=t.MUTED).grid(row=0, column=0, sticky="w")
+        self.canvas.yview_moveto(0)
+
+    def open_first(self, _):
+        if self.matches:
+            launch_app(self.matches[0], self.status, self.on_launch)
+
+    def focus_first(self, _):
+        if self.buttons:
+            self.buttons[0].focus_set()
+        return "break"

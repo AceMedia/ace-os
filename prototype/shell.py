@@ -49,11 +49,17 @@ def show_apps(event=None):
     popup.title("Applications")
     popup.attributes("-type", "dialog")
     popup.attributes("-topmost", True)
-    width = min(510, root.winfo_screenwidth())
-    height = min(330, root.winfo_screenheight())
+    width = min(680, root.winfo_screenwidth())
+    height = min(510, root.winfo_screenheight())
     x, y = panel.popup_position(panel_window, preferences.values["taskbar_edge"], width, height)
     popup.geometry(f"{width}x{height}+{x}+{y}")
-    menu = launcher.Launcher(popup, status, on_launch=popup.destroy)
+    shortcuts = (
+        ("Files", "Browse folders, drives and documents", lambda: files.open_files(root)),
+        ("Task Manager", "Processes and system resources", open_task_manager),
+        ("Settings", "Desktop appearance and system preferences", lambda: settings.open_settings(root, persistent)),
+        ("App Store", "Browse and install applications", lambda: store.open_store(root)),
+    )
+    menu = launcher.TileLauncher(popup, status, on_launch=popup.destroy, shortcuts=shortcuts)
     menu.pack(fill="both", expand=True)
     popup.bind("<Escape>", lambda _: popup.destroy())
     popup.after(90, menu.entry.focus_force)
@@ -69,7 +75,7 @@ def show_desktop():
         pass
 
 
-def open_workspace():
+def open_task_manager():
     global workspace
     if workspace is not None and workspace.winfo_exists():
         workspace.deiconify()
@@ -77,11 +83,11 @@ def open_workspace():
         workspace.focus_force()
         return
     workspace = tk.Toplevel(root, bg=t.BG)
-    workspace.title("Ace Workspace")
+    workspace.title("Ace Task Manager")
     workspace.geometry(f"{min(800, root.winfo_screenwidth() - 20)}x{min(680, root.winfo_screenheight() - 65)}")
     section = tk.Frame(workspace, bg=t.BG, padx=18, pady=16)
     section.pack(fill="both", expand=True)
-    tk.Label(section, text="ACE WORKSPACE", fg=t.ORANGE, font=(t.PIXEL, 12)).pack(anchor="w")
+    tk.Label(section, text="ACE TASK MANAGER", fg=t.ORANGE, font=(t.PIXEL, 12)).pack(anchor="w")
     stripe = tk.Frame(section, bg=t.BG)
     stripe.pack(fill="x", pady=(12, 14))
     for colour in (t.ORANGE, t.LIME, t.CYAN, t.VIOLET):
@@ -137,7 +143,7 @@ else:
 
     preferences.refresh = refresh
     refresh()
-    top_panel = panel.build(panel_window, show_apps, show_desktop, root, open_workspace)
+    top_panel = panel.build(panel_window, show_apps, show_desktop, root, open_task_manager)
     if panel_window is not root:
         panel.reserve(panel_window, top_panel, preferences, root)
     root.bind("<Control-e>", lambda _: files.open_files(root))

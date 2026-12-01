@@ -15,12 +15,14 @@ class Appearance:
         self.preferences = self.folder / "appearance.json"
         self.values = {"picture": False, "autohide": False, "theme": "dark",
                        "animated": True, "system_widget": True, "storage_widget": True,
-                       "show_date": True, "notifications": True, "taskbar_edge": "bottom"}
+                       "show_date": True, "notifications": True, "taskbar_edge": "bottom", "taskbar_layout": "Left",
+                       "taskbar_icons_only": False}
         try:
             stored = json.loads(self.preferences.read_text())
             for key in self.values:
                 value = stored.get(key)
-                choices = {"theme": t.PALETTES, "taskbar_edge": panel.EDGES}.get(key)
+                choices = {"theme": t.PALETTES, "taskbar_edge": panel.EDGES,
+                           "taskbar_layout": panel.LAYOUTS}.get(key)
                 if type(value) is type(self.values[key]) and (choices is None or value in choices):
                     self.values[key] = value
         except (OSError, ValueError, AttributeError):
@@ -98,7 +100,8 @@ class Appearance:
                              ("system_widget", "Show memory widget"),
                              ("storage_widget", "Show storage widget"),
                              ("show_date", "Show date beside clock"),
-                             ("notifications", "Show notifications button")):
+                             ("notifications", "Show notifications button"),
+                             ("taskbar_icons_only", "Show only app icons on taskbar")):
             variable = tk.BooleanVar(value=self.values[key])
             control = tk.Checkbutton(frame, text=caption, variable=variable,
                                      command=lambda k=key, v=variable: apply(k, v.get()))
@@ -109,4 +112,9 @@ class Appearance:
         edge.set(self.values["taskbar_edge"])
         edge.bind("<<ComboboxSelected>>", lambda _: apply("taskbar_edge", edge.get()))
         edge.pack(anchor="w", pady=(0, 6))
+        tk.Label(frame, text="Taskbar app layout", bg=t.BG, fg=t.INK).pack(anchor="w")
+        layout = ttk.Combobox(frame, values=panel.LAYOUTS, state="readonly", width=14)
+        layout.set(self.values["taskbar_layout"])
+        layout.bind("<<ComboboxSelected>>", lambda _: apply("taskbar_layout", layout.get()))
+        layout.pack(anchor="w", pady=(0, 6))
         tk.Label(frame, textvariable=status, bg=t.BG, fg=t.CYAN, wraplength=320).pack(anchor="w")
