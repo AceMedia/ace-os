@@ -1,3 +1,4 @@
+from pathlib import Path
 import shutil
 import subprocess
 import tkinter as tk
@@ -75,6 +76,8 @@ class Launcher(tk.Frame):
             self.status.set("No matching application.")
             return
         name, _, command = self.matches[selection[0]]
+        if name == "Steam" and Path("/etc/ace-os/steam-proton-setup").is_file():
+            command = ("/usr/bin/python3", "/opt/ace-os/ace-gaming.py", "steam")
         try:
             subprocess.Popen(command)
         except OSError as error:

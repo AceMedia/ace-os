@@ -61,3 +61,9 @@ I left a fresh run paused in the starting room with full health, ready to resume
 I can tick **Steam** under **Desktop / Full**. I recommend starting with the Valve Proton Steam provides, then selecting it per game under **Properties → Compatibility** if needed. Steam owns the default and per-game settings. GE-Proton is an optional alternative. My previous Isaac test used GE-Proton 11-16. I use the upstream release and its checksum when adding it to Steam, then restart the client. [Valve Proton](https://github.com/ValveSoftware/Proton#introduction) · [GE-Proton](https://github.com/GloriousEggroll/proton-ge-custom#native)
 
 I also want to offer Nexus Launcher for supported Xbox PC, Microsoft Store and PC Game Pass titles. The upstream AMD64 Linux AppImage is available as a separate download. Nexus uses its own runtime and Microsoft sign-in, so I want to verify the install and a game in Ace before bundling it. [Nexus Launcher](https://github.com/domsvoboda/nexus-launcher) · [Nexus Runtime](https://github.com/domsvoboda/nexus-runtime/releases)
+
+## Gaming options in the installer
+
+When I tick **Steam** under **Desktop / Full**, my first Steam launch from Ace Start asks Steam to install Valve Proton Experimental. I can reopen **Valve Proton setup** from Start to retry. Steam handles the download and the choice of compatibility tool.
+
+**GE-Proton** is a separate tick that requires Steam. I open **GE-Proton setup** to download and verify GE-Proton 11-16, then restart Steam and select it under the game properties. **Nexus Launcher** is independent of Steam. Its first launch downloads and verifies the upstream AMD64 AppImage. Nexus handles Xbox PC compatibility, runtime setup and Microsoft sign-in.

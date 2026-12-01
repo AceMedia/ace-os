@@ -17,8 +17,12 @@ fi
 steam=0
 for app in "$@"; do
     if [[ "$profile:$app" == full:steam ]]; then
-        [[ -f "$medium/install/steam-component" ]]
+        [[ -f "$medium/install/steam-component" && -f /opt/ace-os/ace-gaming.py ]]
         steam=1
+        continue
+    fi
+    if [[ "$profile:$app" == full:ge-proton || "$profile:$app" == full:nexus ]]; then
+        [[ -f /opt/ace-os/ace-gaming.py ]]
         continue
     fi
     case "$profile:$app" in
@@ -32,6 +36,9 @@ for app in "$@"; do
             [[ -f "$medium/install/apps/iga/$file" ]]
         done
     fi
+done
+for app in "$@"; do
+    if [[ "$app" == ge-proton ]]; then [[ $steam == 1 ]]; fi
 done
 scratch=$(mktemp -d)
 target="$scratch/root"
@@ -67,7 +74,7 @@ if (( $# )); then
     : >"$sources"
     packages=()
     for app in "$@"; do
-        [[ $app == steam ]] && continue
+        [[ $app == steam || $app == ge-proton || $app == nexus ]] && continue
         mkdir "$target$app_root/$app"
         cp -- "$medium/install/apps/$app/"{*.deb,Packages} "$target$app_root/$app/"
         printf 'deb [trusted=yes] file:%s/%s ./\n' "$app_root" "$app" >>"$sources"
@@ -98,6 +105,28 @@ if (( $# )); then
         fi
     done
 fi
+gaming_entry() {
+    local name=$1 label=$2 command=$3
+    install -d "$target/usr/share/applications"
+    printf '[Desktop Entry]\nType=Application\nName=%s\nExec=%s\nCategories=Game;\nTerminal=false\n' \
+        "$label" "$command" >"$target/usr/share/applications/$name.desktop"
+}
+for app in "$@"; do
+    case "$app" in
+        steam)
+            gaming_entry ace-valve-proton 'Valve Proton setup' '/usr/bin/python3 /opt/ace-os/ace-gaming.py valve'
+            install -d "$target/etc/ace-os"
+            touch "$target/etc/ace-os/steam-proton-setup"
+            ;;
+        ge-proton)
+            gaming_entry ace-ge-proton 'GE-Proton setup' 'xterm -hold -e /usr/bin/python3 /opt/ace-os/ace-gaming.py ge-proton'
+            ;;
+        nexus)
+            gaming_entry ace-nexus 'Nexus Launcher' 'xterm -hold -e /usr/bin/python3 /opt/ace-os/ace-gaming.py nexus'
+            ;;
+    esac
+done
+
 install -d "$target/etc/ace-os"
 : >"$target/etc/ace-os/install-apps"
 if (( $# )); then

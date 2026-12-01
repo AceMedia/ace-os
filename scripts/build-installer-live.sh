@@ -13,7 +13,7 @@ xorriso -osirrox on -indev "$base" -extract /live/filesystem.squashfs base.sqfs 
 unsquashfs -processors 8 -d root base.sqfs
 install -m644 "$repo"/prototype/{installer,installer_backend,install_profiles}.py root/opt/ace-os/
 install -m644 "$repo"/scripts/{stage-installed-root,install-to-vm-target}.sh root/opt/ace-os/
-install -m644 "$repo/prototype/ace-info" root/opt/ace-os/ace-info
+install -m644 "$repo/prototype/"{ace-info,ace-gaming.py} root/opt/ace-os/
 cp -L /etc/resolv.conf root/etc/resolv.conf
 printf '#!/bin/sh\nexit 101\n' >root/usr/sbin/policy-rc.d
 chmod 755 root/usr/sbin/policy-rc.d

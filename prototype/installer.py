@@ -195,7 +195,7 @@ def main():
     tk.Label(table, text="What that means", bg=t.PANEL, fg=t.CYAN).grid(row=0, column=3, sticky="w")
     selections = {key: tk.BooleanVar() for key in APPS}
     app_controls = {
-        key: tk.Checkbutton(table, variable=selections[key], **options)
+        key: tk.Checkbutton(table, variable=selections[key], command=lambda: update_profile(), **options)
         for key in APPS
     }
 
@@ -229,9 +229,11 @@ def main():
             control.configure(text=f"{name}  ·  {detail}")
             if key in RECOMMENDED[mode]:
                 recommended_icons[key].grid(row=row, column=1, sticky="w", padx=(0, 6))
-            if key == "steam" and not steam_available:
+            unavailable = key == "steam" and not steam_available
+            unavailable |= key == "ge-proton" and not selections["steam"].get()
+            if unavailable:
                 selections[key].set(False)
-                control.configure(state="disabled")
+            control.configure(state="disabled" if unavailable or busy else "normal")
             control.grid(row=row, column=0, sticky="ew", padx=(0, 9), pady=(0, 2))
             fit, reason = app_fit(key, memory, cpu, render_device, steam_available)
             fits[key].configure(text=fit)
@@ -243,6 +245,7 @@ def main():
         else:
             app_group.pack_forget()
 
+    busy = False
     profile.trace_add("write", update_profile)
     query.trace_add("write", update_profile)
     update_profile()
@@ -250,7 +253,6 @@ def main():
     actions.pack(side="bottom", fill="x", pady=(8, 0))
     responses = queue.SimpleQueue()
     choices = {}
-    busy = False
 
     def request(action, target="", apps=None):
         nonlocal busy
