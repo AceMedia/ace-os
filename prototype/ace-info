@@ -147,7 +147,7 @@ printf '\n'
             label=$1
             if (label_width < 13 && label == "Architecture") label="Arch"
             if (label_width < 13 && label == "Processor") label="CPU"
-            limit=columns-(side ? margin+55+label_width : 19)
+            limit=columns-(side ? margin+57+label_width : 19)
             if (limit < 5) limit=5
             value=length($2)>limit ? substr($2,1,limit-3) "..." : $2
             colour=NR < 9 ? muted : lime
