@@ -292,12 +292,13 @@ def open_files(parent, directory=None):
             menu.grab_release()
         return "break"
 
-    bar = tk.Frame(window, bg=t.PANEL, padx=12, pady=8)
+    bar = tk.Frame(window, bg=t.PANEL)
     bar.pack(fill="x")
 
     def button(row, title, command):
-        control = tk.Button(row, text=title, command=command, bg=t.PANEL, fg=t.INK)
-        control.pack(side="left", padx=(0, 6))
+        control = tk.Button(row, text=title, command=command, bg=t.PANEL, fg=t.INK,
+                            relief="flat", borderwidth=0, highlightthickness=0, padx=12, pady=7)
+        control.pack(side="left", fill="y")
         return control
 
     back = button(bar, "‹", lambda: move_in_history(-1))
@@ -338,14 +339,16 @@ def open_files(parent, directory=None):
 
     address.bind("<Return>", go)
     address.bind("<Escape>", close_path)
-    tools = tk.Frame(window, bg=t.BG, padx=12, pady=6)
+    tk.Frame(window, bg=t.LINE, height=1).pack(fill="x")
+    tools = tk.Frame(window, bg=t.PANEL)
     tools.pack(fill="x")
     button(tools, "New folder", create_folder)
     rename_button = button(tools, "Rename", rename)
     button(tools, "Copy", copy)
     paste_button = button(tools, "Paste", paste)
     trash_button = button(tools, "Trash", trash)
-    options = tk.Frame(window, bg=t.BG, padx=12)
+    tk.Frame(window, bg=t.LINE, height=1).pack(fill="x")
+    options = tk.Frame(window, bg=t.BG, padx=6, pady=4)
     options.pack(fill="x")
     tk.Label(options, text="Filter folder", bg=t.BG, fg=t.MUTED).pack(side="left", padx=(0, 6))
     filter_box = tk.Entry(options, textvariable=search)
@@ -355,13 +358,14 @@ def open_files(parent, directory=None):
     tk.Checkbutton(options, text="Hidden files", variable=hidden, command=lambda: show(current),
                    bg=t.BG, activebackground=t.BG, fg=t.INK, activeforeground=t.INK,
                    selectcolor=t.PANEL).pack(side="right", padx=(8, 0))
+    tk.Frame(window, bg=t.LINE, height=1).pack(fill="x")
     scroll = tk.Frame(window, bg=t.BG)
     scroll.pack(fill="both", expand=True)
-    places = tk.Frame(scroll, bg=t.PANEL, padx=8, pady=8)
+    places = tk.Frame(scroll, bg=t.PANEL, pady=8)
     places.pack(side="left", fill="y")
     tk.Frame(scroll, width=1, bg=t.LINE).pack(side="left", fill="y")
     tk.Label(places, text="PLACES", fg=t.MUTED, bg=t.PANEL,
-             font=(t.PIXEL, 8)).pack(anchor="w", pady=(0, 8))
+             font=(t.PIXEL, 8)).pack(anchor="w", padx=8, pady=(0, 8))
     def place_button(frame, label, path):
         control = tk.Button(frame, text=label, anchor="w", bg=t.PANEL, fg=t.INK,
                             relief="flat", padx=8, pady=5, command=lambda: browse(path))
@@ -420,6 +424,7 @@ def open_files(parent, directory=None):
     window.bind("<Alt-Right>", lambda _: move_in_history(1))
     window.bind("<Control-l>", lambda _: edit_path())
     window.bind("<Control-Shift-N>", create_folder)
+    tk.Frame(window, bg=t.LINE, height=1).pack(fill="x")
     footer = tk.Frame(window, bg=t.PANEL)
     footer.pack(fill="x")
     tk.Label(footer, textvariable=status, bg=t.PANEL, fg=t.MUTED,

@@ -7,7 +7,7 @@ import socket
 import subprocess
 import threading
 import tkinter as tk
-from tkinter import ttk
+from tkinter import filedialog, ttk
 import webbrowser
 from . import dialog, theme as t
 from .catalogue import APPS
@@ -59,7 +59,13 @@ def open_store(parent):
         name, _, program = APPS[key]
         if shutil.which(program) and not removing:
             try:
-                subprocess.Popen([program])
+                args = [program]
+                if key == "mpv":
+                    path = filedialog.askopenfilename(parent=window, title="Open media in mpv")
+                    if not path:
+                        return
+                    args.extend(("--", path))
+                subprocess.Popen(args)
             except OSError as error:
                 status.set(str(error))
             return

@@ -27,7 +27,10 @@ class Appearance:
                 value = stored.get(key)
                 if key == "window_style":
                     current = window_style.validate(value)
-                    if current == {**window_style.PRESETS["Ace Kit"], "radius": 8}:
+                    if current in (
+                        {**window_style.PRESETS["Ace Kit"], "radius": 5},
+                        {**window_style.PRESETS["Ace Kit"], "radius": 8},
+                    ):
                         current = window_style.PRESETS["Ace Kit"].copy()
                     self.values[key] = current or self.values[key]
                     continue
