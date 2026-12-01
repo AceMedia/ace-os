@@ -62,4 +62,4 @@ I can pick Blender, FreeCAD, Kdenlive and Audacity in the Full installer. VLC an
 
 I put the official Vivaldi Browser download in Ace Store. The uConsole Ops GUI also has its own Qt Media tab, with a local music library and dither visualisers. I want to reuse that tab as a standalone Ace app alongside the existing IGA browser port.
 
-Skully's button is a 40 by 40 square on each taskbar edge. I set the default window radius to seven pixels, removed the separate lower window handle and added a final one-pixel divider to the open-app group. Ace Files puts the navigation, actions, Places and list directly against the window frame.
+Skully's button is a 42 by 42 square on each taskbar edge. I set the default window radius to seven pixels, removed the separate lower window handle and added a final one-pixel divider to the open-app group. Ace Files puts the navigation, actions, Places and list directly against the window frame.
