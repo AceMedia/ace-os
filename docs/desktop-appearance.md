@@ -35,3 +35,7 @@ I can open **Settings → Desktop appearance → Window borders, corners and sha
 Ace Kit is my default. Soft gives me more roundness, Classic gives me square corners and a stronger outline, and Minimal drops the border and shadow. I can save my own named presets and reapply them from the same list. The installed and persistent desktops keep my choices between sessions.
 
 I tested the frames on Ace Files and XTerm in QEMU, including that maximising Ace Files squares the corners. Openbox draws the native borders and picom supplies the corners and shadows in the full X11 session. Apps with their own title bars draw those title bars themselves. The lightweight launcher skips the compositor. I use WSLg to check the widgets and setting files, and QEMU to check the actual window frames.
+
+## Theme switch in the taskbar
+
+I put Ace Kit's pixel moon and sun beside the clock. The pixels morph as I switch themes. A click starts a full-screen dither ripple from the button, using the previous desktop picture as the new palette is revealed. **Desktop appearance** uses the same switch, and the persistent desktop remembers the chosen mode. Ace apps, the desktop, the taskbar and Openbox frames share it. Apps with their own appearance settings can still keep their own colours.

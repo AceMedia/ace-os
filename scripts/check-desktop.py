@@ -8,7 +8,7 @@ from tkinter import ttk
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "prototype"))
 
-from desktop import appearance, files, theme, wallpaper, window_style
+from desktop import appearance, files, theme, theme_icon, wallpaper, window_style
 from quick_tools import verify
 
 
@@ -73,7 +73,28 @@ def main():
             names = [listing.item(item, "text") for item in listing.get_children()]
             if names != ["hello.txt"]:
                 raise SystemExit(f"Ace Files did not show the fixture: {names}")
-            theme.apply(root, "light")
+            root.ace_status = tk.StringVar(master=root)
+            trigger = tk.Button(root)
+            trigger.pack()
+            icon = theme_icon.ThemeIcon(trigger, "dark")
+            trigger.configure(image=icon.image)
+            icon.show("dark", theme.INK)
+            if icon.image.transparency_get(8, 0):
+                raise SystemExit("The Ace Kit moon was not drawn")
+            root.update()
+            prefs.switch_theme(trigger)
+            root.update()
+            if prefs.values["theme"] != "light":
+                raise SystemExit("The shared theme switch did not save light mode")
+            transition = getattr(root, "ace_theme_transition", None)
+            if transition is not None:
+                root.wait_window(transition)
+            icon.show("light", theme.INK)
+            settled = tk.BooleanVar(master=root)
+            root.after(400, lambda: settled.set(True))
+            root.wait_variable(settled)
+            if icon.pending is not None or icon.image.transparency_get(10, 0) or not icon.image.transparency_get(8, 0):
+                raise SystemExit("The Ace Kit moon did not morph to the sun")
             if ttk.Style(root).lookup("AceFiles.Treeview", "background") != theme.BG:
                 raise SystemExit("Ace Files missed the theme switch")
             verify(payload, {"hello.txt": "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"})
