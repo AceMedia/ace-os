@@ -97,12 +97,38 @@ def launch_app(app, status, on_launch):
             on_launch()
 
 
+TILE_ICONS = {
+    "Files": ("00110000", "01111000", "01000110", "01111110", "10000001", "10000001", "11111111", "00000000"),
+    "Terminal": ("11111111", "10000001", "11000001", "10100001", "11000001", "10011101", "10000001", "11111111"),
+    "Task Manager": ("00000000", "00000110", "00000110", "00110110", "00110110", "10110110", "10110110", "11111111"),
+    "Settings": ("00111100", "01100110", "11000011", "10011001", "10011001", "11000011", "01100110", "00111100"),
+    "App Store": ("00011000", "00100100", "01111110", "01000010", "01011010", "01000010", "01111110", "00000000"),
+    "Steam": ("00000110", "00001001", "00001001", "00010110", "01110000", "10010000", "10010000", "01100000"),
+    "Calculator": ("01111110", "01000010", "01111110", "01011010", "01000010", "01011010", "01000010", "01111110"),
+    "Text Editor": ("01111000", "01001100", "01000100", "01011100", "01000100", "01011100", "01000100", "01111100"),
+}
+
+FOLDER_ICON = TILE_ICONS["Files"]
+APP_ICON = ("01111110", "11000011", "10100101", "10000001", "10000001", "10100101", "11000011", "01111110")
+
+
+def tile_icon(parent, name, colour, folder=False):
+    icon = tk.PhotoImage(master=parent, width=24, height=24)
+    glyph = FOLDER_ICON if folder else TILE_ICONS.get(name, APP_ICON)
+    for y, row in enumerate(glyph):
+        for x, pixel in enumerate(row):
+            if pixel == "1":
+                icon.put(colour, to=(x * 3, y * 3, x * 3 + 3, y * 3 + 3))
+    return icon
+
+
 class TileLauncher(tk.Frame):
-    def __init__(self, parent, status, on_launch, shortcuts):
+    def __init__(self, parent, status, on_launch, shortcuts, folders):
         super().__init__(parent, bg=t.PANEL, padx=14, pady=12)
         self.status = status
         self.on_launch = on_launch
-        self.apps = (*shortcuts, *available_apps())
+        self.groups = (("QUICK TOOLS", shortcuts), ("FOLDERS", folders),
+                       ("APPS", sorted(available_apps(), key=lambda app: app[0].casefold())))
         self.search = tk.StringVar()
         tk.Label(self, text="ACE START", bg=t.PANEL, fg=t.ORANGE,
                  font=(t.PIXEL, 11)).pack(anchor="w", pady=(0, 8))
@@ -142,23 +168,50 @@ class TileLauncher(tk.Frame):
         for child in self.tiles.winfo_children():
             child.destroy()
         query = self.search.get().strip().casefold()
-        self.matches = [app for app in self.apps if query in " ".join(app[:2]).casefold()]
+        self.matches = []
         self.buttons = []
         for column in range(self.columns):
             self.tiles.columnconfigure(column, weight=1, uniform="tiles")
-        for index, app in enumerate(self.matches):
-            name, description, _ = app
-            colour = (t.CYAN, t.LIME, t.VIOLET, t.ORANGE)[index % 4]
-            tile = tk.Button(self.tiles, text=f"{name}\n{description}", justify="left", anchor="nw",
-                             bg=t.BG, fg=t.INK, activebackground=t.LINE, wraplength=125,
-                             padx=8, pady=8, highlightthickness=1, highlightbackground=colour,
-                             highlightcolor=colour, command=lambda item=app: launch_app(item, self.status, self.on_launch))
-            tile.grid(row=index // self.columns, column=index % self.columns, padx=3, pady=3, sticky="nsew")
-            tile.bind("<Return>", lambda _, item=app: launch_app(item, self.status, self.on_launch))
-            self.buttons.append(tile)
+        row = 0
+        for heading, apps in self.groups:
+            matches = [app for app in apps if query in " ".join(app[:2]).casefold()]
+            if not matches:
+                continue
+            tk.Label(self.tiles, text=heading, bg=t.PANEL, fg=t.MUTED, font=(t.PIXEL, 8)).grid(
+                row=row, column=0, columnspan=self.columns, sticky="w", padx=4, pady=(9, 4))
+            row += 1
+            for index, app in enumerate(matches):
+                name, description, _ = app
+                colour = (t.CYAN, t.LIME, t.VIOLET, t.ORANGE)[index % 4]
+                action = lambda item=app: launch_app(item, self.status, self.on_launch)
+                image = tile_icon(self.tiles, name, colour, heading == "FOLDERS")
+                tile = tk.Button(self.tiles, text=name, image=image, compound="top", justify="center",
+                                 bg=t.BG, fg=t.INK, activebackground=t.LINE, wraplength=130,
+                                 padx=6, pady=10, highlightthickness=1, highlightbackground=colour,
+                                 highlightcolor=colour, command=action)
+                tile.ace_image = image
+                tile.grid(row=row + index // self.columns, column=index % self.columns,
+                          padx=3, pady=3, sticky="nsew")
+                tile.bind("<Return>", lambda _, invoke=action: invoke())
+                tile.bind("<Button-3>", lambda event, invoke=action, info=description: self.context(event, invoke, info))
+                self.buttons.append(tile)
+            self.matches.extend(matches)
+            row += (len(matches) + self.columns - 1) // self.columns
         if not self.matches:
-            tk.Label(self.tiles, text="No matching apps", bg=t.PANEL, fg=t.MUTED).grid(row=0, column=0, sticky="w")
+            tk.Label(self.tiles, text="No matching apps or folders", bg=t.PANEL, fg=t.MUTED).grid(row=0, column=0, sticky="w")
         self.canvas.yview_moveto(0)
+
+    def context(self, event, action, description):
+        menu = tk.Menu(self, tearoff=False)
+        # Keep the override-redirect Start popup open while its context menu has focus.
+        self.winfo_toplevel().ace_context = menu
+        menu.add_command(label="Open", command=action)
+        menu.add_separator()
+        menu.add_command(label=description, state="disabled")
+        try:
+            menu.tk_popup(event.x_root, event.y_root)
+        finally:
+            menu.grab_release()
 
     def open_first(self, _):
         if self.matches:

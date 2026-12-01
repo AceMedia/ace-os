@@ -58,7 +58,12 @@ def show_apps(event=None):
         ("Settings", "Desktop appearance and system preferences", lambda: settings.open_settings(root, persistent)),
         ("App Store", "Browse and install applications", lambda: store.open_store(root)),
     )
-    menu = launcher.TileLauncher(popup, status, on_launch=popup.destroy, shortcuts=shortcuts)
+    home = Path.home()
+    folders = [(name, "Open folder", lambda path=path: files.open_files(root, path))
+               for name, path in (("Home", home), ("Desktop", home / "Desktop"),
+                                  ("Documents", home / "Documents"), ("Downloads", home / "Downloads"))
+               if path.is_dir()]
+    menu = launcher.TileLauncher(popup, status, on_launch=popup.destroy, shortcuts=shortcuts, folders=folders)
     menu.pack(fill="both", expand=True)
     popup.bind("<Escape>", lambda _: popup.destroy())
 
@@ -66,6 +71,9 @@ def show_apps(event=None):
 
     def dismiss_if_unfocused():
         if current.winfo_exists():
+            context = getattr(current, "ace_context", None)
+            if context is not None and context.winfo_ismapped():
+                return
             focused = current.focus_displayof()
             if focused is None or focused.winfo_toplevel() is not current:
                 current.destroy()

@@ -1,4 +1,5 @@
 """Ace file browser with folder navigation and ordinary file operations."""
+from datetime import datetime
 import os
 from pathlib import Path
 import queue
@@ -6,20 +7,21 @@ import shutil
 import subprocess
 import threading
 import tkinter as tk
-from tkinter import simpledialog
+from tkinter import simpledialog, ttk
 
 from . import dialog, theme as t
 
 
-def open_files(parent):
+def open_files(parent, directory=None):
     window = tk.Toplevel(parent, bg=t.BG)
     window.title("Ace Files")
-    window.geometry(f"{min(740, window.winfo_screenwidth() - 24)}x"
-                    f"{min(480, window.winfo_screenheight() - 72)}")
+    window.geometry(f"{min(900, window.winfo_screenwidth() - 24)}x"
+                    f"{min(560, window.winfo_screenheight() - 72)}")
     location = tk.StringVar()
     status = tk.StringVar()
     hidden = tk.BooleanVar()
-    current = Path.home()
+    search = tk.StringVar()
+    current = directory if directory is not None else Path.home()
     entries = []
     if not hasattr(parent, "_ace_file_clipboard"):
         parent._ace_file_clipboard = []
@@ -44,15 +46,29 @@ def open_files(parent):
             history.append(directory)
             history_index = len(history) - 1
         current = directory
-        entries = items
+        needle = search.get().strip().casefold()
+        entries = [item for item in items if needle in item.name.casefold()]
         location.set(str(directory))
-        listing.delete(0, "end")
-        for index, item in enumerate(items):
-            listing.insert("end", item.name + ("/" if item.is_dir() else ""))
+        listing.delete(*listing.get_children())
+        for index, item in enumerate(entries):
+            folder = item.is_dir()
+            size = modified = ""
+            try:
+                details = item.lstat()
+                size = "" if folder else size_label(details.st_size)
+                modified = datetime.fromtimestamp(details.st_mtime).strftime("%d %b %Y %H:%M")
+            except (OSError, ValueError, OverflowError):
+                pass
+            row = str(index)
+            listing.insert("", "end", iid=row, text=item.name,
+                           image=folder_icon if folder else file_icon,
+                           values=("Folder" if folder else item.suffix.lstrip(".").upper() or "File", size, modified))
             if item == select:
-                listing.selection_set(index)
-                listing.see(index)
-        status.set(f"{len(items)} {'item' if len(items) == 1 else 'items'}")
+                listing.selection_set(row)
+                listing.focus(row)
+                listing.see(row)
+        result = f"{len(entries)} {'item' if len(entries) == 1 else 'items'}"
+        status.set(result + (f" of {len(items)}" if needle else ""))
         return True
 
     def history_buttons():
@@ -75,9 +91,13 @@ def open_files(parent):
         browse(directory if directory.is_absolute() else current / directory)
 
     def selected():
-        return [entries[index] for index in listing.curselection()]
+        return [entries[int(index)] for index in listing.selection()]
 
     def open_selected(event=None):
+        if event is not None and event.type == tk.EventType.ButtonPress:
+            row = listing.identify_row(event.y)
+            if not row or listing.identify_region(event.x, event.y) == "heading":
+                return
         choice = selected()
         if not choice:
             return
@@ -209,6 +229,29 @@ def open_files(parent):
             show(current, destination)
         status.set(f"Copied {count} {'file' if count == 1 else 'files'}." + (f" {error}" if error else ""))
 
+    def context(event):
+        row = listing.identify_row(event.y)
+        if listing.identify_region(event.x, event.y) == "heading":
+            return "break"
+        if row and row not in listing.selection():
+            listing.selection_set(row)
+            listing.focus(row)
+        menu.delete(0, "end")
+        if row:
+            menu.add_command(label="Open", command=open_selected)
+            menu.add_command(label="Rename", command=rename, state="normal" if len(selected()) == 1 else "disabled")
+            menu.add_command(label="Copy", command=copy)
+            menu.add_command(label="Move to Trash", command=trash)
+            menu.add_separator()
+        menu.add_command(label="New folder", command=create_folder)
+        menu.add_command(label="Paste", command=paste, state="normal" if clipboard and not copying else "disabled")
+        menu.add_command(label="Refresh", command=lambda: show(current))
+        try:
+            menu.tk_popup(event.x_root, event.y_root)
+        finally:
+            menu.grab_release()
+        return "break"
+
     bar = tk.Frame(window, bg=t.PANEL, padx=12, pady=8)
     bar.pack(fill="x")
 
@@ -231,6 +274,9 @@ def open_files(parent):
     button(tools, "Copy", copy)
     paste_button = button(tools, "Paste", paste)
     button(tools, "Trash", trash)
+    filter_box = tk.Entry(tools, textvariable=search, width=16)
+    filter_box.pack(side="right", padx=(4, 0))
+    tk.Label(tools, text="Filter", bg=t.BG, fg=t.MUTED).pack(side="right", padx=(6, 0))
     tk.Checkbutton(tools, text="Hidden files", variable=hidden, command=lambda: show(current),
                    bg=t.BG, activebackground=t.BG, fg=t.INK, activeforeground=t.INK,
                    selectcolor=t.PANEL).pack(side="right")
@@ -247,12 +293,19 @@ def open_files(parent):
         if path.is_dir():
             tk.Button(places, text=label, anchor="w", bg=t.PANEL, fg=t.INK,
                       command=lambda directory=path: browse(directory)).pack(fill="x", pady=2)
-    listing = tk.Listbox(scroll, bg=t.BG, fg=t.INK, selectmode="extended",
-                         exportselection=False, font=(t.BODY, 14))
+    listing = ttk.Treeview(scroll, columns=("kind", "size", "modified"), selectmode="extended")
+    for column, label, width in (("#0", "Name", 245), ("kind", "Kind", 65),
+                                  ("size", "Size", 75), ("modified", "Modified", 145)):
+        listing.heading(column, text=label, anchor="w")
+        listing.column(column, width=width, minwidth=45, stretch=column == "#0", anchor="w")
+    folder_icon = entry_icon(listing, True)
+    file_icon = entry_icon(listing, False)
+    menu = tk.Menu(listing, tearoff=False)
     vertical = tk.Scrollbar(scroll, command=listing.yview)
     vertical.pack(fill="y", side="right")
     listing.configure(yscrollcommand=vertical.set)
     listing.pack(fill="both", expand=True)
+    listing.bind("<Button-3>", context)
     listing.bind("<Return>", open_selected)
     listing.bind("<Double-Button-1>", open_selected)
     listing.bind("<Control-c>", copy)
@@ -265,5 +318,31 @@ def open_files(parent):
     window.bind("<Control-Shift-N>", create_folder)
     tk.Label(window, textvariable=status, bg=t.BG, fg=t.MUTED,
              wraplength=660, justify="left").pack(anchor="w", padx=12, pady=(0, 8))
+    search.trace_add("write", lambda *_: show(current, remember=False))
+    window.bind("<Control-f>", lambda _: filter_box.focus_set())
+    window.bind("<F5>", lambda _: show(current, remember=False))
     browse(current)
     listing.focus_set()
+
+
+def size_label(size):
+    if size < 1024:
+        return f"{size} B"
+    for unit in ("KiB", "MiB", "GiB", "TiB"):
+        size /= 1024
+        if size < 1024 or unit == "TiB":
+            return f"{size:.1f} {unit}"
+
+
+def entry_icon(parent, folder):
+    image = tk.PhotoImage(master=parent, width=16, height=16)
+    if folder:
+        image.put(t.ORANGE, to=(1, 5, 15, 13))
+        image.put(t.ORANGE, to=(2, 3, 7, 6))
+        image.put(t.PANEL, to=(2, 7, 14, 12))
+    else:
+        image.put(t.CYAN, to=(4, 2, 12, 14))
+        image.put(t.PANEL, to=(5, 3, 11, 13))
+        image.put(t.CYAN, to=(6, 6, 10, 7))
+        image.put(t.CYAN, to=(6, 9, 10, 10))
+    return image
