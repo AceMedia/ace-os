@@ -13,7 +13,7 @@ from . import dialog, theme as t
 
 def open_files(parent):
     window = tk.Toplevel(parent, bg=t.BG)
-    window.title("Files")
+    window.title("Ace Files")
     window.geometry(f"{min(740, window.winfo_screenwidth() - 24)}x"
                     f"{min(480, window.winfo_screenheight() - 72)}")
     location = tk.StringVar()
@@ -236,6 +236,17 @@ def open_files(parent):
                    selectcolor=t.PANEL).pack(side="right")
     scroll = tk.Frame(window, bg=t.BG)
     scroll.pack(fill="both", expand=True, padx=12, pady=8)
+    places = tk.Frame(scroll, bg=t.PANEL, padx=8, pady=8)
+    places.pack(side="left", fill="y", padx=(0, 8))
+    tk.Label(places, text="PLACES", fg=t.MUTED, bg=t.PANEL,
+             font=(t.PIXEL, 8)).pack(anchor="w", pady=(0, 8))
+    home = Path.home()
+    for label, path in (("Home", home), ("Desktop", home / "Desktop"),
+                        ("Documents", home / "Documents"), ("Downloads", home / "Downloads"),
+                        ("Filesystem", Path("/")), ("Mounted media", Path("/media"))):
+        if path.is_dir():
+            tk.Button(places, text=label, anchor="w", bg=t.PANEL, fg=t.INK,
+                      command=lambda directory=path: browse(directory)).pack(fill="x", pady=2)
     listing = tk.Listbox(scroll, bg=t.BG, fg=t.INK, selectmode="extended",
                          exportselection=False, font=(t.BODY, 14))
     vertical = tk.Scrollbar(scroll, command=listing.yview)

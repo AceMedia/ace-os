@@ -1,13 +1,15 @@
 #!/bin/bash
 # Prepare the copied Debian root and the removable UEFI boot path for the VM fixture.
 set -euo pipefail
-[[ $# == 6 ]]
+[[ $# == 6 || $# == 7 ]]
 target=$1
 live=$2
 brand=$3
 root_uuid=$4
 esp_uuid=$5
 efi=$6
+profile=${7:-full}
+[[ "$profile" == console || "$profile" == light || "$profile" == full ]]
 install -d "$target/boot/grub" "$target/boot/efi" "$target/etc/ace-os" "$(dirname "$efi")"
 install -m644 "$live"/vmlinuz-* "$target/boot/ace-vmlinuz"
 install -m644 "$live"/initrd.img-* "$target/boot/ace-initrd.img"
@@ -18,6 +20,20 @@ printf '127.0.0.1 localhost\n127.0.1.1 ace-os\n::1 localhost ip6-localhost\n' >"
 chroot "$target" useradd --create-home --user-group --shell /bin/bash \
     --groups audio,video,input,render,netdev ace
 systemctl --root="$target" mask ssh.service ssh.socket
+printf '%s\n' "$profile" >"$target/etc/ace-os/install-profile"
+if [[ "$profile" == console ]]; then
+    systemctl --root="$target" set-default multi-user.target
+    systemctl --root="$target" mask lightdm.service
+    install -d "$target/etc/systemd/system/getty@tty1.service.d"
+    cat >"$target/etc/systemd/system/getty@tty1.service.d/ace-vm.conf" <<'EOF'
+[Service]
+ExecStart=
+ExecStart=-/sbin/agetty --autologin ace --noclear %I $TERM
+EOF
+elif [[ "$profile" == light ]]; then
+    chroot "$target" runuser -u ace -- mkdir -p /home/ace/.config/ace-os
+    printf 'Lightweight\n' | chroot "$target" runuser -u ace -- tee /home/ace/.config/ace-os/layout >/dev/null
+fi
 rm -f "$target/etc/fstab"
 cat >"$target/etc/fstab" <<EOF
 UUID=$root_uuid / ext4 defaults 0 1
@@ -33,7 +49,7 @@ fi
 EOF
 fi
 splash=
-if [[ -f "$target/usr/bin/plymouth" ]]; then
+if [[ "$profile" != console && -f "$target/usr/bin/plymouth" ]]; then
     splash='splash plymouth.ignore-serial-consoles'
 fi
 cat >"$target/boot/grub/grub.cfg" <<EOF

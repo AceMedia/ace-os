@@ -9,3 +9,13 @@ I tested selecting a PNG and restoring the dither in a separate VM. I also check
 - Xfce shows how panel position, auto-hide and applets can fit into a small set of controls. Its wallpaper options are a good reference for fit modes and multiple displays. [Panel settings](https://docs.xfce.org/xfce/xfce4-panel/preferences) · [Wallpaper settings](https://docs.xfce.org/xfce/xfdesktop/preferences)
 - System76's COSMIC is a reference for building a whole desktop in separate components, with a panel, settings and a compositor that each have clear responsibilities. [COSMIC source](https://github.com/pop-os/cosmic-epoch)
 - Bazzite is a reference for making Steam and controller-first gaming a distinct session. I want to see how it handles Gamescope and how it keeps gaming settings separate from the desktop. [Bazzite gaming mode](https://github.com/ublue-os/docs.bazzite.gg/blob/main/src/Handheld_and_HTPC_edition/Steam_Gaming_Mode.md)
+
+## Ace Kit themes
+
+I brought the Ace Kit colours into the full desktop and gave its Tk buttons, entries and selection states shared defaults. I can switch between light and dark in **Settings → Desktop appearance**. The wallpaper follows the theme when I use my built-in dither. I added a full-screen pixel ripple to the switch and a pixel rain screensaver preview in the same settings window. The preview exits with a key, click or pointer movement.
+
+I kept appearance, wallpaper and effects in separate modules, following the component boundaries I liked in COSMIC. I opened [#24](https://github.com/AceMedia/ace-os/issues/24) to build on the Xfce panel and wallpaper controls and [#25](https://github.com/AceMedia/ace-os/issues/25) to evaluate a Bazzite-style Steam session on suitable hardware.
+
+I moved the Workspace shortcuts into their own window and added a Places sidebar to Ace Files. I can turn the memory and storage widgets, clock date and Notices button on or off. The full desktop adds a small pointer-reactive layer to the built-in wallpaper. I can switch that off in appearance settings, and the lightweight launcher always uses the still rendering.
+
+I am tracking real window decoration controls, including border colour and width, corner radius, shadows and presets, in [#26](https://github.com/AceMedia/ace-os/issues/26).

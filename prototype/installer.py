@@ -14,6 +14,7 @@ from desktop import dialog, theme as t
 def main():
     root = tk.Tk()
     root.title("Install Ace AIO OS")
+    t.apply(root, "dark")
     root.configure(bg=t.BG)
     root.attributes("-zoomed", True)
     frame = tk.Frame(root, bg=t.BG, padx=28, pady=20)
@@ -34,6 +35,19 @@ def main():
                        justify="left", font=(t.BODY, 13))
     message.pack(fill="x", pady=(12, 10))
     frame.bind("<Configure>", lambda event: message.configure(wraplength=max(1, event.width - 56)))
+    profiles = {
+        "console": ("Command line", "Base system and terminal. Recommended for headless machines."),
+        "light": ("Desktop / Lightweight", "Compact app launcher. Recommended for low-memory devices."),
+        "full": ("Desktop / Full", "Workspace, Files, widgets and app store. Recommended for PCs and tablets."),
+    }
+    profile = tk.StringVar(value="full")
+    recommendation = tk.StringVar(value=profiles["full"][1])
+    group = tk.LabelFrame(frame, text="Installation profile", padx=8, pady=4)
+    group.pack(anchor="w", fill="x", pady=(0, 12))
+    for key, (label, description) in profiles.items():
+        tk.Radiobutton(group, text=label, variable=profile, value=key,
+                       command=lambda detail=description: recommendation.set(detail)).pack(anchor="w")
+    tk.Label(group, textvariable=recommendation, fg=t.MUTED, anchor="w").pack(fill="x")
     actions = tk.Frame(frame, bg=t.BG)
     actions.pack(anchor="w")
     responses = queue.SimpleQueue()
@@ -43,6 +57,7 @@ def main():
     def request(action, target=""):
         nonlocal busy
         busy = True
+        selected_profile = profile.get()
         install.configure(state="disabled")
         refresh.configure(state="disabled")
         desktop.configure(state="disabled")
@@ -54,7 +69,7 @@ def main():
                 with socket.socket(socket.AF_UNIX) as client:
                     client.settimeout(420)
                     client.connect("/run/ace-installer.sock")
-                    client.sendall((json.dumps([action, target]) + "\n").encode())
+                    client.sendall((json.dumps([action, target, selected_profile]) + "\n").encode())
                     with client.makefile() as stream:
                         for line in stream:
                             response = json.loads(line)
@@ -101,7 +116,7 @@ def main():
         if busy or not chosen:
             return
         if dialog.confirm(root, "Confirm VM disk installation",
-                          f"Partition {chosen} and install Ace AIO OS?", "Install"):
+                          f"Partition {chosen} and install {profiles[profile.get()][0]}?", "Install"):
             state.set("Starting installation…")
             request("install", chosen)
 

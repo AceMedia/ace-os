@@ -1,5 +1,6 @@
 from datetime import datetime
 import re
+from collections import deque
 import shutil
 import subprocess
 import tkinter as tk
@@ -23,11 +24,8 @@ def build(root, logo, toggle, show_desktop, workspace):
         tk.Frame(root, height=2, bg=t.ORANGE).pack(fill="x")
     panel = tk.Frame(root, bg=t.PANEL, padx=22, pady=9)
     panel.pack(fill="x")
-    tk.Label(panel, image=logo, bg=t.PANEL).pack(side="left", padx=(0, 12))
-    tk.Label(panel, text="ACE AIO OS", font=(t.PIXEL, 10), bg=t.PANEL,
-             fg=t.ORANGE).pack(side="left", padx=(0, 26))
-    tk.Button(panel, text="Apps", command=toggle, bg=t.BG, fg=t.INK,
-              font=(t.BODY, 13), padx=12, pady=4).pack(side="left")
+    tk.Button(panel, image=logo, command=toggle, bg=t.BG, activebackground=t.PANEL,
+              highlightthickness=1, padx=9, pady=2).pack(side="left")
     if show_desktop is not None:
         tk.Button(panel, text="Desktop", command=show_desktop, bg=t.BG, fg=t.INK,
                   font=(t.BODY, 13), padx=12, pady=4).pack(side="left", padx=(8, 0))
@@ -37,6 +35,32 @@ def build(root, logo, toggle, show_desktop, workspace):
         switcher(root, windows, workspace)
     clock = tk.Label(panel, font=(t.PIXEL, 9), bg=t.PANEL, fg=t.INK, justify="right")
     clock.pack(side="right")
+    notes = deque(maxlen=30)
+    preferences = getattr(workspace, "ace_appearance", None)
+    notification_button = None
+    if preferences is not None:
+        def open_notifications():
+            sidebar = getattr(root, "ace_notifications", None)
+            if sidebar is not None and sidebar.winfo_exists():
+                sidebar.destroy()
+                return
+            sidebar = tk.Toplevel(workspace, bg=t.BG)
+            root.ace_notifications = sidebar
+            sidebar.title("Notifications")
+            sidebar.geometry(f"320x380+{max(0, root.winfo_width() - 328)}+32")
+            tk.Label(sidebar, text="NOTIFICATIONS", font=(t.PIXEL, 10), fg=t.ORANGE).pack(anchor="w", padx=14, pady=14)
+            contents = tk.Listbox(sidebar)
+            contents.pack(fill="both", expand=True, padx=14, pady=(0, 14))
+            for item in notes or ("No desktop notifications yet.",):
+                contents.insert("end", item)
+
+        notification_button = tk.Button(panel, text="Notices", command=open_notifications,
+                                        font=(t.PIXEL, 8), padx=6)
+        status = getattr(workspace, "ace_status", None)
+        if status is not None:
+            def record(*_):
+                notes.appendleft(status.get())
+            status.trace_add("write", record)
 
     if show_desktop is not None:
         tasks = tk.Frame(panel, bg=t.PANEL)
@@ -45,7 +69,12 @@ def build(root, logo, toggle, show_desktop, workspace):
 
     def tick():
         now = datetime.now()
-        pattern = "%H:%M\n%d %b" if show_desktop is not None else "%H:%M"
+        if notification_button is not None:
+            if preferences.values["notifications"]:
+                notification_button.pack(side="right", padx=8)
+            else:
+                notification_button.pack_forget()
+        pattern = "%H:%M\n%d %b" if preferences is not None and preferences.values["show_date"] else "%H:%M"
         clock.configure(text=now.strftime(pattern))
         clock.after(1000, tick)
 

@@ -2,6 +2,8 @@
 # Invoked by the live installer's validated, root-owned socket service.
 set -euo pipefail
 device=$1
+profile=${2:-full}
+[[ "$profile" == console || "$profile" == light || "$profile" == full ]]
 [[ $EUID == 0 && "$device" =~ ^/dev/vd[a-z]$ && -b "$device" ]]
 medium=/run/live/medium
 [[ $(findmnt -nro FSTYPE --mountpoint "$medium") == iso9660 ]]
@@ -31,7 +33,7 @@ printf 'ACE_PHASE Setting up UEFI boot…\n'
 root_uuid=$(blkid -s UUID -o value "$root_partition")
 esp_uuid=$(blkid -s UUID -o value "$efi_partition")
 bash /opt/ace-os/stage-installed-root.sh "$target" "$medium/live" "$medium/boot/grub" \
-    "$root_uuid" "$esp_uuid" "$esp/EFI/BOOT/BOOTX64.EFI"
+    "$root_uuid" "$esp_uuid" "$esp/EFI/BOOT/BOOTX64.EFI" "$profile"
 sync -f "$target"
 sync -f "$esp"
 umount "$esp"

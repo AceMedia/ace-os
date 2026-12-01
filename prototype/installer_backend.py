@@ -42,12 +42,12 @@ def eligible_disks():
     return candidates
 
 
-def install(target):
+def install(target, profile):
     if target not in {entry["path"] for entry in eligible_disks()}:
         report("error", "The selected disk is no longer an empty Ace VM target.")
         return
     tail = collections.deque(maxlen=6)
-    command = ["/bin/bash", "/opt/ace-os/install-to-vm-target.sh", target]
+    command = ["/bin/bash", "/opt/ace-os/install-to-vm-target.sh", target, profile]
     with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) as proc:
         for line in proc.stdout:
             if line.startswith("ACE_PHASE "):
@@ -67,11 +67,16 @@ def main():
         if uid != pwd.getpwnam("ace").pw_uid:
             return
         with peer.makefile("rb") as reader:
-            action, target = json.loads(reader.readline(512))
+            request = json.loads(reader.readline(512))
+    if not isinstance(request, list) or len(request) not in (2, 3):
+        report("error", "Invalid installer request.")
+        return
+    action, target = request[:2]
+    profile = request[2] if len(request) == 3 else "full"
     if action == "disks":
         report("disks", eligible_disks())
-    elif action == "install" and isinstance(target, str):
-        install(target)
+    elif action == "install" and isinstance(target, str) and profile in ("console", "light", "full"):
+        install(target, profile)
     else:
         report("error", "Invalid installer request.")
 

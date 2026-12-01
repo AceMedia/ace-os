@@ -2,6 +2,10 @@
 
 I'm building Ace AIO OS as a modular Linux system for my PCs and smaller devices. My first image is an x86-64 UEFI preview based on Debian 13. I can boot into the full desktop or the lightweight launcher, back up files in graphical Recovery, run diagnostics, or install to an empty QEMU test disk.
 
+## Contribute
+
+[Start here](CONTRIBUTING.md) to work from Windows, Linux or a Mac, run Ace in a browser preview, and use coding agents or MCP with the repo.
+
 ## Try the x64 preview
 
 - Use the full desktop for the panel, search, widgets, App Store and working windows. The persistent live mode keeps desktop settings and installed apps on a separate virtual disk.

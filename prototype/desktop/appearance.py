@@ -5,7 +5,7 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog
 
-from . import theme as t
+from . import effects, theme as t
 
 
 class Appearance:
@@ -13,11 +13,13 @@ class Appearance:
         self.folder = Path.home() / ".config/ace-os"
         self.picture = self.folder / "wallpaper.png"
         self.preferences = self.folder / "appearance.json"
-        self.values = {"picture": False, "autohide": False}
+        self.values = {"picture": False, "autohide": False, "theme": "dark",
+                       "animated": True, "system_widget": True, "storage_widget": True,
+                       "show_date": True, "notifications": True}
         try:
             stored = json.loads(self.preferences.read_text())
             for key in self.values:
-                if isinstance(stored.get(key), bool):
+                if type(stored.get(key)) is type(self.values[key]) and (key != "theme" or stored[key] in t.PALETTES):
                     self.values[key] = stored[key]
         except (OSError, ValueError, AttributeError):
             pass
@@ -66,9 +68,38 @@ class Appearance:
             except (OSError, tk.TclError) as error:
                 status.set(str(error))
 
+        root = parent
+        while root.master is not None:
+            root = root.master
+
+        def switch(event=None):
+            next_mode = "light" if t.mode == "dark" else "dark"
+
+            def change():
+                apply("theme", next_mode)
+                t.apply(root, self.values["theme"])
+                self.refresh()
+                toggle.configure(text="Switch to " + ("light" if t.mode == "dark" else "dark") + " mode")
+
+            origin = (toggle.winfo_pointerx(), toggle.winfo_pointery()) if event is None else (event.x_root, event.y_root)
+            effects.ripple(root, origin, change)
+
+        toggle = tk.Button(frame, text="Switch to " + ("light" if t.mode == "dark" else "dark") + " mode", command=switch)
+        toggle.pack(anchor="w", pady=4)
+        tk.Button(frame, text="Preview pixel screensaver", command=lambda: effects.screensaver(root)).pack(anchor="w", pady=4)
         tk.Button(frame, text="Choose wallpaper…", command=choose).pack(anchor="w", pady=4)
         tk.Button(frame, text="Restore Ace dither", command=lambda: apply("picture", False)).pack(anchor="w", pady=4)
         tk.Checkbutton(frame, text="Automatically hide taskbar", variable=hide,
                        command=lambda: apply("autohide", hide.get()), bg=t.BG, fg=t.INK,
                        selectcolor=t.PANEL, activebackground=t.BG, activeforeground=t.INK).pack(anchor="w", pady=8)
+        for key, caption in (("animated", "Animate Ace wallpaper"),
+                             ("system_widget", "Show memory widget"),
+                             ("storage_widget", "Show storage widget"),
+                             ("show_date", "Show date beside clock"),
+                             ("notifications", "Show notifications button")):
+            variable = tk.BooleanVar(value=self.values[key])
+            control = tk.Checkbutton(frame, text=caption, variable=variable,
+                                     command=lambda k=key, v=variable: apply(k, v.get()))
+            control.ace_variable = variable
+            control.pack(anchor="w")
         tk.Label(frame, textvariable=status, bg=t.BG, fg=t.CYAN, wraplength=320).pack(anchor="w")

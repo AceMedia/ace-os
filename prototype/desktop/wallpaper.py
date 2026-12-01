@@ -16,7 +16,7 @@ DOTS = ((66, 47, 29), (48, 63, 34), (32, 61, 69), (52, 43, 68))
 BASE = (26, 27, 30)
 
 
-def build(parent, appearance):
+def build(parent, appearance, allow_animation=True):
     canvas = tk.Canvas(parent, bg=t.BG, borderwidth=0, highlightthickness=0, height=1)
     pending = None
     image = None
@@ -38,6 +38,10 @@ def build(parent, appearance):
         width = (canvas.winfo_width() + STEP - 1) // STEP
         height = (canvas.winfo_height() + STEP - 1) // STEP
         pixels = bytearray()
+        light = t.mode == "light"
+        base = (243, 240, 244) if light else BASE
+        inks = ((229, 214, 195), (221, 229, 204), (204, 224, 229), (221, 209, 235)) if light else INKS
+        dots = ((209, 165, 113), (175, 197, 119), (124, 181, 194), (171, 143, 209)) if light else DOTS
         for y in range(height):
             vertical = y / height
             for x in range(width):
@@ -47,8 +51,8 @@ def build(parent, appearance):
                 density *= (0.25 + 0.75 * horizontal)
                 color = min(3, int(horizontal * 4))
                 threshold = BAYER[y % 4][x % 4] / 16
-                pixel = DOTS[color] if density * 0.24 > threshold else INKS[color]
-                pixels.extend(pixel if density > threshold else BASE)
+                pixel = dots[color] if density * 0.24 > threshold else inks[color]
+                pixels.extend(pixel if density > threshold else base)
         ppm = f"P6\n{width} {height}\n255\n".encode() + pixels
         image = tk.PhotoImage(master=canvas, data=ppm, format="ppm").zoom(STEP)
         canvas.delete("wallpaper")
@@ -60,5 +64,29 @@ def build(parent, appearance):
             canvas.after_cancel(pending)
         pending = canvas.after(130, draw)
 
+    phase = 0
+
+    def animate():
+        nonlocal phase
+        canvas.delete("spark")
+        if canvas.winfo_viewable() and appearance.values["animated"] and not appearance.values["picture"]:
+            width, height = canvas.winfo_width(), canvas.winfo_height()
+            px = canvas.winfo_pointerx() - canvas.winfo_rootx()
+            py = canvas.winfo_pointery() - canvas.winfo_rooty()
+            active = 0 <= px < width and 0 <= py < height
+            phase += 1
+            colours = (t.ORANGE, t.LIME, t.CYAN, t.VIOLET)
+            for index in range(48):
+                x = ((index * 149 + phase * (2 + index % 3)) % width) // 3 * 3
+                y = int(height * (.68 + .18 * math.sin(index + phase / 29))) // 3 * 3
+                if active:
+                    distance = math.hypot(x - px, y - py)
+                    y += int(20 * math.sin(distance / 34 - phase / 3) * max(0, 1 - distance / 300))
+                canvas.create_rectangle(x, y, x + 3, y + 3, fill=colours[index % 4],
+                                        outline="", tags="spark")
+        canvas.after(110, animate)
+
+    if allow_animation:
+        canvas.after(110, animate)
     canvas.bind("<Configure>", schedule)
     return canvas, schedule

@@ -13,6 +13,8 @@ restored_resolution = persistent and settings.restore_resolution()
 layout = Path.home() / ".config/ace-os/layout"
 light = layout.is_file() and layout.read_text().strip() in {"Compact", "Lightweight"}
 root = tk.Tk(className="AceLauncher" if light else "AceWorkspace")
+preferences = None if light else appearance.Appearance()
+t.apply(root, preferences.values["theme"] if preferences else "dark")
 if float(root.tk.call("tk", "scaling")) < 1.1:
     root.tk.call("tk", "scaling", 1.1)
 if not light:
@@ -32,10 +34,10 @@ status = tk.StringVar(value=session_label)
 body = tk.Frame(root, bg=t.BG, padx=24 if light else 32, pady=18)
 popup = None
 panel_window = root if light else panel.dock(root)
-preferences = None if light else appearance.Appearance()
 if preferences is not None:
     preferences.keep_taskbar_open = lambda: popup is not None and popup.winfo_exists()
 root.ace_appearance = preferences
+root.ace_status = status
 
 
 def show_apps(event=None):
@@ -81,51 +83,74 @@ if light:
     apps = launcher.Launcher(body, status)
     apps.pack(fill="x")
     apps.entry.focus_set()
+    backdrop, _ = wallpaper.build(body, appearance.Appearance(), allow_animation=False)
+    backdrop.pack(fill="both", expand=True, pady=(12, 0))
 else:
-    shortcuts = tk.Frame(body, bg=t.BG)
-    shortcuts.pack(fill="x", pady=(0, 16))
-    actions = []
-    for title, action in (("Files", lambda: files.open_files(root)),
-                          ("Capabilities", lambda: capabilities.open_status(root)),
-                          ("Diagnostics", lambda: diagnostics.open_diagnostics(root)),
-                          ("Terminal", lambda: subprocess.Popen(["xterm"])),
-                          ("Settings", lambda: settings.open_settings(root, persistent)),
-                          ("Store", lambda: store.open_store(root))):
-        actions.append(tk.Button(shortcuts, text=title, command=action, bg=t.PANEL, fg=t.INK,
-                                 font=(t.BODY, 15), padx=14, pady=7))
+    workspace = None
 
-    def arrange_shortcuts(event):
-        used = row = column = 0
-        for button in actions:
-            width = button.winfo_reqwidth() + 8
-            if used and used + width > event.width:
-                used = column = 0
-                row += 1
-            button.grid(row=row, column=column, sticky="w", padx=(0, 8), pady=(0, 4))
-            used += width
-            column += 1
+    def open_workspace():
+        global workspace
+        if workspace is not None and workspace.winfo_exists():
+            workspace.lift()
+            return
+        workspace = tk.Toplevel(root, bg=t.BG)
+        workspace.title("Ace Workspace")
+        workspace.geometry("740x225")
+        tk.Label(workspace, text="ACE WORKSPACE", fg=t.ORANGE, font=(t.PIXEL, 12)).pack(anchor="w", padx=20, pady=20)
+        build_workspace(workspace)
 
-    shortcuts.bind("<Configure>", arrange_shortcuts)
+    def build_workspace(parent):
+        shortcuts = tk.Frame(parent, bg=t.BG)
+        shortcuts.pack(fill="x", pady=(0, 16))
+        actions = []
+        for title, action in (("Files", lambda: files.open_files(root)),
+                              ("Capabilities", lambda: capabilities.open_status(root)),
+                              ("Diagnostics", lambda: diagnostics.open_diagnostics(root)),
+                              ("Terminal", lambda: subprocess.Popen(["xterm"])),
+                              ("Settings", lambda: settings.open_settings(root, persistent)),
+                              ("Store", lambda: store.open_store(root))):
+            actions.append(tk.Button(shortcuts, text=title, command=action, bg=t.PANEL, fg=t.INK,
+                                     font=(t.BODY, 15), padx=14, pady=7))
+
+        def arrange_shortcuts(event):
+            used = row = column = 0
+            for button in actions:
+                width = button.winfo_reqwidth() + 8
+                if used and used + width > event.width:
+                    used = column = 0
+                    row += 1
+                button.grid(row=row, column=column, sticky="w", padx=(0, 8), pady=(0, 4))
+                used += width
+                column += 1
+
+        shortcuts.bind("<Configure>", arrange_shortcuts)
+    tk.Button(body, text="Workspace", command=open_workspace).pack(anchor="w", pady=(0, 8))
     cards = tk.Frame(body, bg=t.BG)
     cards.pack(fill="x")
     tiles = (widgets.card(cards, "SYSTEM", t.CYAN, widgets.system),
              widgets.card(cards, "STORAGE", t.LIME, widgets.storage))
-    columns = None
 
-    def arrange(event):
-        global columns
-        count = 2 if event.width >= 510 else 1
-        if columns == count:
-            return
-        columns = count
+    def arrange(event=None):
+        columns = 2 if cards.winfo_width() >= 510 else 1
+        visible = [tile for tile, key in zip(tiles, ("system_widget", "storage_widget"))
+                   if preferences.values[key]]
+        for tile in tiles:
+            if tile not in visible:
+                tile.grid_remove()
         for column in range(2):
             cards.columnconfigure(column, weight=int(column < columns), uniform="tiles")
-        for index, tile in enumerate(tiles):
+        for index, tile in enumerate(visible):
             tile.grid(row=index // columns, column=index % columns,
                       sticky="nsew", padx=4, pady=4)
 
     cards.bind("<Configure>", arrange)
-    backdrop, preferences.refresh = wallpaper.build(body, preferences)
+    backdrop, redraw_wallpaper = wallpaper.build(body, preferences)
+
+    def refresh():
+        arrange()
+        redraw_wallpaper()
+
+    preferences.refresh = refresh
     backdrop.pack(fill="both", expand=True, pady=(12, 0))
 
 tk.Label(root, textvariable=status, bg=t.PANEL, fg=t.MUTED, font=(t.BODY, 12),

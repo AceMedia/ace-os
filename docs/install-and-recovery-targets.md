@@ -11,3 +11,7 @@ The family-drive workflow is file preservation. Windows boot repair is a separat
 The desktop should be Ace AIO OS's own Ace Kit-inspired environment. Start with the shell, launcher and layout, then add widgets, settings, notifications and independent tools through small interfaces. The current custom shell runs on X11 and Openbox for the live preview. Treat the window manager as temporary infrastructure while evaluating the minimum components needed for an independent desktop. Keep boot, hardware detection, desktop, recovery and installation independently testable.
 
 The boot medium should offer four routes: Start live, Install to drive, Recovery, and Utilities. Recovery starts with read-only drive identification, browsing and verified backup. Utilities should support system diagnostics and scans. Repairs that write to a device should identify the affected drive and ask for confirmation before making changes. Installation and repair need separate VM tests with disposable target disks.
+
+## VM installation profiles
+
+I can choose Command line, Desktop / Lightweight or Desktop / Full when I install to the disposable VM disk. Each choice explains what it is best suited to. Command line boots to the console, Lightweight boots to the compact launcher and Full uses the desktop setup flow. The profiles currently share the same image contents. I am tracking dependency-aware component selection and a smaller base-only payload in [#27](https://github.com/AceMedia/ace-os/issues/27).
