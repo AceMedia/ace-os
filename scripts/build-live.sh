@@ -48,6 +48,7 @@ install -m644 "$repo/prototype/brand/logo.png" "$root/opt/ace-os/brand/"
 install -m644 "$repo"/prototype/brand/*.ttf "$root/usr/local/share/fonts/ace-os/"
 install -Dm755 "$repo/prototype/ace-system-monitor" "$root/usr/bin/ace-system-monitor"
 install -Dm644 "$repo/prototype/brand/openbox-themerc" "$root/usr/share/themes/Ace/openbox-3/themerc"
+install -m644 "$repo"/prototype/brand/openbox-buttons/*.xbm "$root/usr/share/themes/Ace/openbox-3/"
 install -d "$root/etc/ace-os"
 git -C "$repo" rev-parse --verify HEAD >"$root/etc/ace-os/build-revision" 2>/dev/null || :
 mkdir -p config/hooks/live

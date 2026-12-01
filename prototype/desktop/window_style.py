@@ -119,6 +119,8 @@ class WindowStyle:
             old.get(key) != settings[key] for key in ("width", "colour")
         ):
             replace_file(self.theme_file, decoration(BASE_THEME.read_text(), settings, mode))
+            for bitmap in BASE_THEME.parent.glob("*.xbm"):
+                replace_file(self.theme_file.with_name(bitmap.name), bitmap.read_text())
             subprocess.run(["openbox", "--reconfigure"], check=True, timeout=3)
         if self.compositor and (self.current is None or any(
             old.get(key) != settings[key] for key in ("radius", "shadow")

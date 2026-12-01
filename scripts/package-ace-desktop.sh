@@ -9,6 +9,8 @@ trap 'rm -rf -- "$scratch"' EXIT
 install -d "$scratch/DEBIAN" "$scratch/opt/ace-os/desktop"
 install -m644 "$repo"/prototype/desktop/*.py "$scratch/opt/ace-os/desktop/"
 install -Dm644 "$repo/prototype/store-appstream.conf" "$scratch/etc/apt/apt.conf.d/90ace-store-appstream"
+install -d "$scratch/usr/share/themes/Ace/openbox-3"
+install -m644 "$repo"/prototype/brand/openbox-buttons/*.xbm "$scratch/usr/share/themes/Ace/openbox-3/"
 cat >"$scratch/DEBIAN/control" <<EOF
 Package: ace-os-desktop
 Version: $version

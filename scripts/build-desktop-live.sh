@@ -32,6 +32,7 @@ if ! grep -q 'class="AceWorkspace"' root/etc/xdg/openbox/rc.xml; then
     sed -i '/^[[:space:]]*<applications>[[:space:]]*$/a\    <application class="AceWorkspace"><decor>no</decor><skip_taskbar>yes</skip_taskbar><skip_pager>yes</skip_pager></application>' root/etc/xdg/openbox/rc.xml
 fi
 install -Dm644 "$repo/prototype/brand/openbox-themerc" root/usr/share/themes/Ace/openbox-3/themerc
+install -m644 "$repo"/prototype/brand/openbox-buttons/*.xbm root/usr/share/themes/Ace/openbox-3/
 sed -i '/<theme>/,/<\/theme>/s@<name>[^<]*</name>@<name>Ace</name>@' root/etc/xdg/openbox/rc.xml
 sed -i '\|/var/lib/openbox/debian-menu.xml|d' root/etc/xdg/openbox/rc.xml
 if [[ ! -x root/usr/bin/picom || ! -x root/usr/bin/gh ]]; then
