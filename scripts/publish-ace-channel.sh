@@ -24,7 +24,7 @@ dpkg-scanpackages --multiversion pool/main /dev/null >"$index"
 gzip -n -k "$index"
 release=$(mktemp)
 trap 'rm -f -- "$release"' EXIT
-printf 'Valid-Until: %s\n' "$(date -Ru -d '+7 days')" >"$release"
+printf 'Acquire-By-Hash: yes\nValid-Until: %s\n' "$(date -Ru -d '+7 days')" >"$release"
 apt-ftparchive -o APT::FTPArchive::Release::Origin=AceMedia \
     -o APT::FTPArchive::Release::Label='Ace AIO OS' \
     -o APT::FTPArchive::Release::Suite=preview \
@@ -32,6 +32,15 @@ apt-ftparchive -o APT::FTPArchive::Release::Origin=AceMedia \
     -o APT::FTPArchive::Release::Architectures=amd64 \
     -o APT::FTPArchive::Release::Components=main \
     release dists/preview >>"$release"
+# Keep compressed and uncompressed indexes addressable by their signed digests.
+for algorithm in SHA256 SHA512; do
+    paths="$(dirname "$index")/by-hash/$algorithm"
+    mkdir -p "$paths"
+    for source in "$index" "$index.gz"; do
+        checksum=$("${algorithm,,}sum" "$source")
+        install -m644 "$source" "$paths/${checksum%% *}"
+    done
+done
 signing=(--batch --local-user "$key" --digest-algo SHA256)
 if [[ -n ${ACE_SIGNING_PASSPHRASE_FILE:-} ]]; then
     signing+=(--pinentry-mode loopback --passphrase-file "$ACE_SIGNING_PASSPHRASE_FILE")
