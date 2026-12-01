@@ -10,10 +10,13 @@ install -d "$scratch/DEBIAN" "$scratch/usr/share/applications"
 case "$module" in
     iga)
         package=ace-iga
+        version=0.2
         depends=python3-pyqt6.qtwebengine
         description="IGA web browser for Ace"
         install -d "$scratch/opt/ace-os/iga"
-        install -m644 "$source_dir/"{iga.py,browser.py,LICENSE} "$scratch/opt/ace-os/iga/"
+        install -m644 "$source_dir/"{browser.py,LICENSE,REVISION} "$scratch/opt/ace-os/iga/"
+        install -d "$scratch/opt/ace-os/iga/iga_browser"
+        install -m644 "$source_dir/iga_browser/"{__init__.py,__main__.py,browser.py,desktop.py,pixelicon.py}             "$scratch/opt/ace-os/iga/iga_browser/"
         install -m644 "$source_dir/iga.desktop" "$scratch/usr/share/applications/iga.desktop"
         ;;
     ge-proton)
@@ -36,7 +39,7 @@ if [[ -n ${exec_line:-} ]]; then
 fi
 cat >"$scratch/DEBIAN/control" <<EOF
 Package: $package
-Version: 0.1
+Version: ${version:-0.1}
 Architecture: all
 Maintainer: AceMedia
 Depends: $depends

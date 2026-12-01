@@ -1,13 +1,14 @@
 #!/bin/bash
-# Pin the MIT-licensed browser helpers and ship their licence alongside the app.
+# Bundle a pinned copy of the shared IGA package with its source licence.
 set -euo pipefail
 out=$(realpath -e "$1")
 repo=$(cd "$(dirname "$0")/.." && pwd)
-pin=1a94d7352d34fd4d79d328919f9f5ec9ff40fdde
+pin=a5ba8a54267871048fc0922a6b64e09cb15cba4e
 scratch=$(mktemp -d)
 trap 'rm -rf -- "$scratch"' EXIT
 git -C "$scratch" init -q
-git -C "$scratch" fetch -q --depth 1 https://github.com/AceMedia/aiov2_ctl.git "$pin"
-git -C "$scratch" show "$pin:ops_gui/iga.py" >"$out/iga.py"
-git -C "$scratch" show "$pin:LICENSE" >"$out/LICENSE"
+git -C "$scratch" fetch -q --depth 1 https://github.com/AceMedia/iga-browser.git "$pin"
+test "$(git -C "$scratch" rev-parse FETCH_HEAD)" = "$pin"
+git -C "$scratch" archive "$pin" LICENSE iga_browser | tar -xf - -C "$out" --exclude=iga_browser/smoke.py
+printf '%s\n' "$pin" >"$out/REVISION"
 install -m644 "$repo/prototype/iga/"{browser.py,iga.desktop} "$out/"
