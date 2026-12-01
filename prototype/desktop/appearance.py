@@ -42,10 +42,10 @@ class Appearance:
         self.refresh()
 
     def open(self, parent):
-        window = tk.Toplevel(parent, bg=t.BG)
+        window = t.app_window(parent)
         window.title("Desktop appearance")
         window.resizable(False, False)
-        frame = tk.Frame(window, bg=t.BG, padx=24, pady=22)
+        frame = tk.Frame(window, bg=t.BG)
         frame.pack(fill="both", expand=True)
         tk.Label(frame, text="DESKTOP APPEARANCE", fg=t.ORANGE, bg=t.BG,
                  font=(t.PIXEL, 11)).pack(anchor="w", pady=(0, 18))

@@ -18,10 +18,10 @@ def pactl(*args):
 
 
 def open_sound(parent):
-    window = tk.Toplevel(parent, bg=t.BG)
+    window = t.app_window(parent)
     window.title("Ace Sound")
     window.geometry("470x315")
-    content = tk.Frame(window, bg=t.BG, padx=22, pady=18)
+    content = tk.Frame(window, bg=t.BG)
     content.pack(fill="both", expand=True)
     tk.Label(content, text="SOUND", fg=t.ORANGE, bg=t.BG,
              font=(t.PIXEL, 12)).pack(anchor="w")

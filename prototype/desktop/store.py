@@ -17,11 +17,11 @@ def open_store(parent):
         existing.lift()
         existing.focus_set()
         return
-    window = tk.Toplevel(parent, bg=t.BG)
+    window = t.app_window(parent)
     parent._ace_store = window
     window.title("Ace Store")
     window.geometry(f"{min(650, window.winfo_screenwidth()-24)}x{min(425, window.winfo_screenheight()-48)}")
-    frame = tk.Frame(window, bg=t.BG, padx=24, pady=20)
+    frame = tk.Frame(window, bg=t.BG)
     frame.pack(fill="both", expand=True)
     tk.Label(frame, text="ACE STORE", font=(t.PIXEL, 14), bg=t.BG, fg=t.ORANGE).pack(anchor="w")
     tk.Label(frame, text="Apps from the signed Debian archive", font=(t.BODY, 15),

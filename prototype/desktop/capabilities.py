@@ -33,10 +33,10 @@ def install(packages, use_piwheels):
 
 
 def open_status(parent):
-    window = tk.Toplevel(parent, bg=t.BG)
+    window = t.app_window(parent)
     window.title("Device capabilities")
     window.geometry(f"{min(690, window.winfo_screenwidth()-24)}x{min(485, window.winfo_screenheight()-48)}")
-    frame = tk.Frame(window, bg=t.BG, padx=26, pady=22)
+    frame = tk.Frame(window, bg=t.BG)
     frame.pack(fill="both", expand=True)
     tk.Label(frame, text="DEVICE CAPABILITIES", bg=t.BG, fg=t.ORANGE,
              font=(t.PIXEL, 12)).pack(anchor="w", pady=(0, 14))

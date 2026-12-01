@@ -1,12 +1,12 @@
 padding.width: 7
 padding.height: 5
 border.width: 1
-window.handle.width: 3
+window.handle.width: 2
 window.label.text.justify: Left
-window.active.border.color: #f39510
+window.active.border.color: #60505e
 window.inactive.border.color: #3a3b42
 window.active.title.bg: Flat Solid
-window.active.title.bg.color: #222327
+window.active.title.bg.color: #24212a
 window.inactive.title.bg: Flat Solid
 window.inactive.title.bg.color: #1a1b1e
 window.*.label.bg: Parentrelative

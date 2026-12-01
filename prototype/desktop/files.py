@@ -13,12 +13,13 @@ from . import dialog, theme as t
 
 
 def open_files(parent, directory=None):
-    window = tk.Toplevel(parent, bg=t.BG)
+    window = t.app_window(parent)
     window.title("Ace Files")
-    window.geometry(f"{min(900, window.winfo_screenwidth() - 24)}x"
-                    f"{min(560, window.winfo_screenheight() - 72)}")
+    window.geometry(f"{min(960, window.winfo_screenwidth() - 24)}x"
+                    f"{min(580, window.winfo_screenheight() - 72)}")
     location = tk.StringVar()
     status = tk.StringVar()
+    selection_info = tk.StringVar()
     hidden = tk.BooleanVar()
     search = tk.StringVar()
     current = directory if directory is not None else Path.home()
@@ -30,6 +31,9 @@ def open_files(parent, directory=None):
     history_index = -1
     copied = queue.SimpleQueue()
     copying = False
+    place_controls = {}
+    order = "#0"
+    descending = False
 
     def show(directory, select=None, remember=True):
         nonlocal current, entries, history_index
@@ -46,23 +50,38 @@ def open_files(parent, directory=None):
             history.append(directory)
             history_index = len(history) - 1
         current = directory
+        for path, control in place_controls.items():
+            control.configure(bg=t.LINE if path == directory else t.PANEL,
+                              fg=t.CYAN if path == directory else t.INK)
         needle = search.get().strip().casefold()
         entries = [item for item in items if needle in item.name.casefold()]
         location.set(str(directory))
+        update_path(directory)
+        selection_info.set("")
         listing.delete(*listing.get_children())
-        for index, item in enumerate(entries):
+        rows = []
+        for item in entries:
             folder = item.is_dir()
-            size = modified = ""
+            size, modified = 0, 0
+            date = ""
             try:
                 details = item.lstat()
-                size = "" if folder else size_label(details.st_size)
-                modified = datetime.fromtimestamp(details.st_mtime).strftime("%d %b %y  %H:%M")
+                size, modified = details.st_size, details.st_mtime
+                date = datetime.fromtimestamp(modified).strftime("%d %b %y  %H:%M")
             except (OSError, ValueError, OverflowError):
                 pass
+            kind = "Folder" if folder else item.suffix.lstrip(".").upper()[:8] or "File"
+            rows.append((item, folder, kind, size, modified, date))
+        sort_keys = {"#0": lambda row: row[0].name.casefold(), "kind": lambda row: row[2],
+                     "size": lambda row: row[3], "modified": lambda row: row[4]}
+        rows.sort(key=sort_keys[order], reverse=descending)
+        rows.sort(key=lambda row: not row[1])
+        entries = [row[0] for row in rows]
+        for index, (item, folder, kind, size, _, date) in enumerate(rows):
             row = str(index)
             listing.insert("", "end", iid=row, text=item.name,
                            image=folder_icon if folder else file_icon,
-                           values=("Folder" if folder else item.suffix.lstrip(".").upper()[:8] or "File", size, modified))
+                           values=(kind, "" if folder else size_label(size), date))
             if item == select:
                 listing.selection_set(row)
                 listing.focus(row)
@@ -70,6 +89,16 @@ def open_files(parent, directory=None):
         result = f"{len(entries)} {'item' if len(entries) == 1 else 'items'}"
         status.set(result + (f" of {len(items)}" if needle else ""))
         return True
+
+    def sort_by(column):
+        nonlocal order, descending
+        descending = not descending if order == column else False
+        order = column
+        for key, title, _ in columns:
+            marker = (" ▾" if descending else " ▴") if key == order else ""
+            listing.heading(key, text=title + marker)
+        choice = selected()
+        show(current, choice[0] if len(choice) == 1 else None, remember=False)
 
     def history_buttons():
         back.configure(state="normal" if history_index > 0 else "disabled")
@@ -83,12 +112,14 @@ def open_files(parent, directory=None):
         history_buttons()
 
     def browse(directory):
-        show(directory)
+        success = show(directory)
         history_buttons()
+        return success
 
     def go(event=None):
         directory = Path(location.get()).expanduser()
-        browse(directory if directory.is_absolute() else current / directory)
+        if browse(directory if directory.is_absolute() else current / directory):
+            close_path()
 
     def selected():
         return [entries[int(index)] for index in listing.selection()]
@@ -229,6 +260,13 @@ def open_files(parent, directory=None):
             show(current, destination)
         status.set(f"Copied {count} {'file' if count == 1 else 'files'}." + (f" {error}" if error else ""))
 
+    def copy_path():
+        values = selected()
+        if values:
+            window.clipboard_clear()
+            window.clipboard_append("\n".join(map(str, values)))
+            status.set("Path copied." if len(values) == 1 else f"Copied {len(values)} paths.")
+
     def context(event):
         row = listing.identify_row(event.y)
         if listing.identify_region(event.x, event.y) == "heading":
@@ -240,7 +278,9 @@ def open_files(parent, directory=None):
         if row:
             menu.add_command(label="Open", command=open_selected)
             menu.add_command(label="Rename", command=rename, state="normal" if len(selected()) == 1 else "disabled")
-            menu.add_command(label="Copy", command=copy)
+            menu.add_command(label="Copy files", command=copy,
+                             state="normal" if all(item.is_file() and not item.is_symlink() for item in selected()) else "disabled")
+            menu.add_command(label="Copy path", command=lambda: copy_path())
             menu.add_command(label="Move to Trash", command=trash)
             menu.add_separator()
         menu.add_command(label="New folder", command=create_folder)
@@ -260,46 +300,100 @@ def open_files(parent, directory=None):
         control.pack(side="left", padx=(0, 6))
         return control
 
-    back = button(bar, "Back", lambda: move_in_history(-1))
-    forward = button(bar, "Forward", lambda: move_in_history(1))
-    button(bar, "Up", lambda: browse(current.parent))
-    button(bar, "Home", lambda: browse(Path.home()))
-    address = tk.Entry(bar, textvariable=location, bg=t.BG, fg=t.INK, insertbackground=t.INK)
-    address.pack(side="left", fill="x", expand=True)
+    back = button(bar, "‹", lambda: move_in_history(-1))
+    forward = button(bar, "›", lambda: move_in_history(1))
+    button(bar, "↑", lambda: browse(current.parent))
+    path_view = tk.Frame(bar, bg=t.PANEL)
+    path_view.pack(side="left", fill="x", expand=True)
+    crumbs = tk.Frame(path_view, bg=t.PANEL)
+    crumbs.pack(side="left", fill="x", expand=True)
+    button(bar, "Path…", lambda: edit_path())
+    address = tk.Entry(path_view, textvariable=location, bg=t.BG, fg=t.INK, insertbackground=t.INK)
+    def edit_path():
+        crumbs.pack_forget()
+        address.pack(fill="x", expand=True)
+        address.focus_set()
+        address.select_range(0, "end")
+
+    def close_path(event=None):
+        address.pack_forget()
+        crumbs.pack(fill="x", expand=True)
+        listing.focus_set()
+
+    def update_path(directory):
+        for child in crumbs.winfo_children():
+            child.destroy()
+        home = Path.home()
+        chain = list(reversed(directory.parents)) + [directory]
+        if home in chain:
+            chain = chain[chain.index(home):]
+        for path in chain[-3:]:
+            label = "Home" if path == home else path.name or "/"
+            control = tk.Button(crumbs, text=label if len(label) < 23 else label[:21] + "…",
+                                bg=t.PANEL, fg=t.INK if path == directory else t.MUTED,
+                                relief="flat", command=lambda target=path: browse(target))
+            control.pack(side="left", padx=(0, 2))
+            if path != directory:
+                tk.Label(crumbs, text="›", bg=t.PANEL, fg=t.MUTED).pack(side="left")
+
     address.bind("<Return>", go)
+    address.bind("<Escape>", close_path)
     tools = tk.Frame(window, bg=t.BG, padx=12, pady=6)
     tools.pack(fill="x")
     button(tools, "New folder", create_folder)
-    button(tools, "Rename", rename)
+    rename_button = button(tools, "Rename", rename)
     button(tools, "Copy", copy)
     paste_button = button(tools, "Paste", paste)
-    button(tools, "Trash", trash)
+    trash_button = button(tools, "Trash", trash)
     options = tk.Frame(window, bg=t.BG, padx=12)
     options.pack(fill="x")
-    tk.Label(options, text="Filter", bg=t.BG, fg=t.MUTED).pack(side="left", padx=(0, 6))
+    tk.Label(options, text="Filter folder", bg=t.BG, fg=t.MUTED).pack(side="left", padx=(0, 6))
     filter_box = tk.Entry(options, textvariable=search)
     filter_box.pack(side="left", fill="x", expand=True)
+    tk.Button(options, text="Clear", command=lambda: search.set(""), relief="flat").pack(side="left", padx=(4, 0))
+    filter_box.bind("<Escape>", lambda _: search.set(""))
     tk.Checkbutton(options, text="Hidden files", variable=hidden, command=lambda: show(current),
                    bg=t.BG, activebackground=t.BG, fg=t.INK, activeforeground=t.INK,
                    selectcolor=t.PANEL).pack(side="right", padx=(8, 0))
     scroll = tk.Frame(window, bg=t.BG)
-    scroll.pack(fill="both", expand=True, padx=12, pady=8)
+    scroll.pack(fill="both", expand=True)
     places = tk.Frame(scroll, bg=t.PANEL, padx=8, pady=8)
-    places.pack(side="left", fill="y", padx=(0, 8))
+    places.pack(side="left", fill="y")
+    tk.Frame(scroll, width=1, bg=t.LINE).pack(side="left", fill="y")
     tk.Label(places, text="PLACES", fg=t.MUTED, bg=t.PANEL,
              font=(t.PIXEL, 8)).pack(anchor="w", pady=(0, 8))
+    def place_button(frame, label, path):
+        control = tk.Button(frame, text=label, anchor="w", bg=t.PANEL, fg=t.INK,
+                            relief="flat", padx=8, pady=5, command=lambda: browse(path))
+        control.pack(fill="x")
+        place_controls[path] = control
+
     home = Path.home()
     for label, path in (("Home", home), ("Desktop", home / "Desktop"),
                         ("Documents", home / "Documents"), ("Downloads", home / "Downloads"),
-                        ("Filesystem", Path("/")), ("Mounted media", Path("/media"))):
+                        ("Pictures", home / "Pictures"), ("Music", home / "Music")):
         if path.is_dir():
-            tk.Button(places, text=label, anchor="w", bg=t.PANEL, fg=t.INK,
-                      command=lambda directory=path: browse(directory)).pack(fill="x", pady=2)
+            place_button(places, label, path)
+    tk.Label(places, text="DEVICES", fg=t.MUTED, bg=t.PANEL,
+             font=(t.PIXEL, 8)).pack(anchor="w", padx=5, pady=(18, 6))
+    place_button(places, "Filesystem", Path("/"))
+    for media in (Path("/media"), Path("/run/media") / home.name):
+        if media.is_dir():
+            place_button(places, "Mounted media" if media == Path("/media") else "Removable media", media)
     listing = ttk.Treeview(scroll, style="AceFiles.Treeview",
                            columns=("kind", "size", "modified"), selectmode="extended")
-    for column, label, width in (("#0", "Name", 245), ("kind", "Kind", 65),
-                                  ("size", "Size", 75), ("modified", "Modified", 160)):
-        listing.heading(column, text=label, anchor="w")
+    columns = (("#0", "Name", 245), ("kind", "Kind", 68), ("size", "Size", 76),
+               ("modified", "Modified", 160))
+    for column, label, width in columns:
+        listing.heading(column, text=label + (" ▴" if column == order else ""), anchor="w",
+                        command=lambda key=column: sort_by(key))
+    def fit_columns(event):
+        visible = ("kind", "size", "modified") if event.width >= 535 else ("size",)
+        if tuple(listing["displaycolumns"]) != visible:
+            listing.configure(displaycolumns=visible)
+
+    listing.bind("<Configure>", fit_columns)
+    for column, label, width in columns:
         listing.column(column, width=width, minwidth=45, stretch=column == "#0", anchor="w")
     folder_icon = entry_icon(listing, True)
     file_icon = entry_icon(listing, False)
@@ -308,6 +402,13 @@ def open_files(parent, directory=None):
     vertical.pack(fill="y", side="right")
     listing.configure(yscrollcommand=vertical.set)
     listing.pack(fill="both", expand=True)
+    def selection_changed(event=None):
+        choice = selected()
+        selection_info.set(f"{len(choice)} selected" if len(choice) > 1 else "1 selected" if choice else "")
+        rename_button.configure(state="normal" if len(choice) == 1 else "disabled")
+        trash_button.configure(state="normal" if choice else "disabled")
+
+    listing.bind("<<TreeviewSelect>>", selection_changed)
     listing.bind("<Button-3>", context)
     listing.bind("<Return>", open_selected)
     listing.bind("<Double-Button-1>", open_selected)
@@ -317,14 +418,19 @@ def open_files(parent, directory=None):
     listing.bind("<Delete>", trash)
     window.bind("<Alt-Left>", lambda _: move_in_history(-1))
     window.bind("<Alt-Right>", lambda _: move_in_history(1))
-    window.bind("<Control-l>", lambda _: (address.focus_set(), address.select_range(0, "end")))
+    window.bind("<Control-l>", lambda _: edit_path())
     window.bind("<Control-Shift-N>", create_folder)
-    tk.Label(window, textvariable=status, bg=t.BG, fg=t.MUTED,
-             wraplength=660, justify="left").pack(anchor="w", padx=12, pady=(0, 8))
+    footer = tk.Frame(window, bg=t.PANEL)
+    footer.pack(fill="x")
+    tk.Label(footer, textvariable=status, bg=t.PANEL, fg=t.MUTED,
+             justify="left", padx=12, pady=5).pack(side="left")
+    tk.Label(footer, textvariable=selection_info, bg=t.PANEL, fg=t.CYAN,
+             padx=12, pady=5).pack(side="right")
     search.trace_add("write", lambda *_: show(current, remember=False))
     window.bind("<Control-f>", lambda _: filter_box.focus_set())
     window.bind("<F5>", lambda _: show(current, remember=False))
     browse(current)
+    selection_changed()
     listing.focus_set()
 
 

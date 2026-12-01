@@ -99,10 +99,10 @@ def open_task_manager():
         workspace.lift()
         workspace.focus_force()
         return
-    workspace = tk.Toplevel(root, bg=t.BG)
+    workspace = t.app_window(root)
     workspace.title("Ace Task Manager")
     workspace.geometry(f"{min(800, root.winfo_screenwidth() - 20)}x{min(680, root.winfo_screenheight() - 65)}")
-    section = tk.Frame(workspace, bg=t.BG, padx=18, pady=16)
+    section = tk.Frame(workspace, bg=t.BG)
     section.pack(fill="both", expand=True)
     tk.Label(section, text="ACE TASK MANAGER", fg=t.ORANGE, font=(t.PIXEL, 12)).pack(anchor="w")
     stripe = tk.Frame(section, bg=t.BG)

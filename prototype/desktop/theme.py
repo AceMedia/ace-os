@@ -2,6 +2,8 @@
 import tkinter as tk
 from tkinter import ttk
 
+from .chrome import rounded_frame
+
 PALETTES = {
     "dark": ("#1c1a20", "#24212a", "#3a3540", "#f0ebf1", "#b0a9b6", "#3fd0e8", "#b2e33a", "#a98bff"),
     "light": ("#f3f0f4", "#e9e4eb", "#cfc7d1", "#2a252e", "#625b68", "#12677a", "#4d690b", "#6744a3"),
@@ -61,3 +63,9 @@ def apply(root, selected):
 
     if previous != palette:
         recolour(root)
+
+
+def app_window(parent):
+    window = tk.Toplevel(parent, bg=BG)
+    rounded_frame(window)
+    return window

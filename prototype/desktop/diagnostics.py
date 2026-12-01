@@ -31,7 +31,7 @@ def report():
 
 
 def open_diagnostics(parent, boot=False):
-    window = parent if boot else tk.Toplevel(parent)
+    window = parent if boot else t.app_window(parent)
     window.title("Ace AIO OS Diagnostics")
     window.configure(bg=t.BG)
     if boot:
@@ -39,7 +39,7 @@ def open_diagnostics(parent, boot=False):
     else:
         window.geometry(f"{min(790, window.winfo_screenwidth() - 30)}x"
                         f"{min(550, window.winfo_screenheight() - 95)}")
-    layout = tk.Frame(window, bg=t.BG, padx=24, pady=18)
+    layout = tk.Frame(window, bg=t.BG)
     layout.pack(fill="both", expand=True)
     tk.Label(layout, text="QUICK TOOLS / DIAGNOSTICS", bg=t.BG, fg=t.ORANGE,
              font=(t.PIXEL, 11)).pack(anchor="w")

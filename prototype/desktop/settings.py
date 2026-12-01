@@ -49,11 +49,11 @@ def open_settings(parent, persistent=False):
         previous.lift()
         previous.focus_set()
         return
-    window = tk.Toplevel(parent, bg=t.BG)
+    window = t.app_window(parent)
     parent._ace_settings = window
     window.title("Ace Settings")
     window.geometry("540x400")
-    content = tk.Frame(window, bg=t.BG, padx=22, pady=18)
+    content = tk.Frame(window, bg=t.BG)
     content.pack(fill="both", expand=True)
     tk.Label(content, text="SETTINGS", fg=t.ORANGE, bg=t.BG, font=(t.PIXEL, 12)).pack(anchor="w")
     tk.Label(content, text="Display resolution", fg=t.INK, bg=t.BG,
