@@ -18,8 +18,6 @@ I kept appearance, wallpaper and effects in separate modules, following the comp
 
 I moved the Workspace shortcuts into their own window and added a Places sidebar to Ace Files. I can turn the memory and storage widgets, clock date and Notices button on or off. The full desktop adds a small pointer-reactive layer to the built-in wallpaper. I can switch that off in appearance settings, and the lightweight launcher always uses the still rendering.
 
-I am tracking real window decoration controls, including border colour and width, corner radius, shadows and presets, in [#26](https://github.com/AceMedia/ace-os/issues/26).
-
 ## Desktop layer and taskbar
 
 I put the wallpaper and optional desktop widgets on the X11 desktop layer so they stay behind ordinary windows. I moved process and CPU monitoring into Ace Workspace, which opens from its own taskbar button. Start uses a small pixel alien icon of its own. I can click it to search and open apps, then press Escape to close it.
@@ -29,3 +27,11 @@ Drag the dotted handle or an empty part of the taskbar to the bottom, top, left 
 ## Wallpaper pixel size
 
 I can choose Fine, Standard or Coarse under **Settings → Desktop appearance → Wallpaper pixels**. The dither and its pointer-reactive sparks use the same grid. Standard keeps the original look, and Coarse gives me larger pixels with less rendering work. I verified all three sizes in the WSL desktop check.
+
+## Window appearance
+
+I can open **Settings → Desktop appearance → Window borders, corners and shadows** to choose a corner radius, border thickness, active border colour and shadow strength. Changes apply to open windows when I press **Apply**. The border colour marks the focused window, and the frame follows my light or dark theme.
+
+Ace Kit is my default. Soft gives me more roundness, Classic gives me square corners and a stronger outline, and Minimal drops the border and shadow. I can save my own named presets and reapply them from the same list. The installed and persistent desktops keep my choices between sessions.
+
+I tested the frames on Ace Files and XTerm in QEMU, including that maximising Ace Files squares the corners. Openbox draws the native borders and picom supplies the corners and shadows in the full X11 session. Apps with their own title bars draw those title bars themselves. The lightweight launcher skips the compositor. I use WSLg to check the widgets and setting files, and QEMU to check the actual window frames.

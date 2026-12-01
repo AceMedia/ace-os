@@ -129,4 +129,3 @@ class WindowStyle:
 
     def alive(self):
         return self.process is not None and self.process.poll() is None
-
