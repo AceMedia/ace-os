@@ -35,3 +35,7 @@ The script uses a temporary Wine prefix. I can point it at a different umu-run e
 ## The Steam client in QEMU
 
 I tested the KVM preview with the host CPU model. I can select the CPU model with `ACE_VM_CPU` if I need to compare virtual CPU models. The stable Steam client hit repeated web helper graphics crashes in this software-rendered VM. Valve's public beta reached its loading screen with `steam -cef-disable-gpu` and then logged the same graphics crash. Its IPv4 connectivity check passed. I'm keeping the local Windows app smoke test and the Steam account and game checks separate.
+
+## A working sign-in screen
+
+I got the actual Steam sign-in screen to load in my persistent QEMU VM on Valve's public beta. I switched the virtual display to standard VGA and started Steam with its usual command. The previous VirtIO display tests had stalled or crashed. For this preview I launch with `ACE_VM_GPU=VGA`. I still need to sign in and run a game through Proton.
