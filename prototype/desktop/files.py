@@ -56,13 +56,13 @@ def open_files(parent, directory=None):
             try:
                 details = item.lstat()
                 size = "" if folder else size_label(details.st_size)
-                modified = datetime.fromtimestamp(details.st_mtime).strftime("%d %b %Y %H:%M")
+                modified = datetime.fromtimestamp(details.st_mtime).strftime("%d %b %y  %H:%M")
             except (OSError, ValueError, OverflowError):
                 pass
             row = str(index)
             listing.insert("", "end", iid=row, text=item.name,
                            image=folder_icon if folder else file_icon,
-                           values=("Folder" if folder else item.suffix.lstrip(".").upper() or "File", size, modified))
+                           values=("Folder" if folder else item.suffix.lstrip(".").upper()[:8] or "File", size, modified))
             if item == select:
                 listing.selection_set(row)
                 listing.focus(row)
@@ -274,12 +274,14 @@ def open_files(parent, directory=None):
     button(tools, "Copy", copy)
     paste_button = button(tools, "Paste", paste)
     button(tools, "Trash", trash)
-    filter_box = tk.Entry(tools, textvariable=search, width=16)
-    filter_box.pack(side="right", padx=(4, 0))
-    tk.Label(tools, text="Filter", bg=t.BG, fg=t.MUTED).pack(side="right", padx=(6, 0))
-    tk.Checkbutton(tools, text="Hidden files", variable=hidden, command=lambda: show(current),
+    options = tk.Frame(window, bg=t.BG, padx=12)
+    options.pack(fill="x")
+    tk.Label(options, text="Filter", bg=t.BG, fg=t.MUTED).pack(side="left", padx=(0, 6))
+    filter_box = tk.Entry(options, textvariable=search)
+    filter_box.pack(side="left", fill="x", expand=True)
+    tk.Checkbutton(options, text="Hidden files", variable=hidden, command=lambda: show(current),
                    bg=t.BG, activebackground=t.BG, fg=t.INK, activeforeground=t.INK,
-                   selectcolor=t.PANEL).pack(side="right")
+                   selectcolor=t.PANEL).pack(side="right", padx=(8, 0))
     scroll = tk.Frame(window, bg=t.BG)
     scroll.pack(fill="both", expand=True, padx=12, pady=8)
     places = tk.Frame(scroll, bg=t.PANEL, padx=8, pady=8)
@@ -293,9 +295,10 @@ def open_files(parent, directory=None):
         if path.is_dir():
             tk.Button(places, text=label, anchor="w", bg=t.PANEL, fg=t.INK,
                       command=lambda directory=path: browse(directory)).pack(fill="x", pady=2)
-    listing = ttk.Treeview(scroll, columns=("kind", "size", "modified"), selectmode="extended")
+    listing = ttk.Treeview(scroll, style="AceFiles.Treeview",
+                           columns=("kind", "size", "modified"), selectmode="extended")
     for column, label, width in (("#0", "Name", 245), ("kind", "Kind", 65),
-                                  ("size", "Size", 75), ("modified", "Modified", 145)):
+                                  ("size", "Size", 75), ("modified", "Modified", 160)):
         listing.heading(column, text=label, anchor="w")
         listing.column(column, width=width, minwidth=45, stretch=column == "#0", anchor="w")
     folder_icon = entry_icon(listing, True)

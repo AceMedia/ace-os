@@ -29,6 +29,12 @@ def defaults(root):
                     bordercolor=LINE, arrowcolor=INK, troughcolor=BG)
     style.map("TCombobox", fieldbackground=[("readonly", BG)], foreground=[("readonly", INK)])
     style.map("TButton", background=[("active", BG)], foreground=[("disabled", MUTED)])
+    style.configure("AceFiles.Treeview", background=BG, fieldbackground=BG, foreground=INK,
+                    bordercolor=LINE, lightcolor=LINE, darkcolor=LINE, rowheight=26, font=(BODY, 11))
+    style.configure("AceFiles.Treeview.Heading", background=PANEL, foreground=INK,
+                    bordercolor=LINE, lightcolor=LINE, darkcolor=LINE)
+    style.map("AceFiles.Treeview", background=[("selected", ORANGE)],
+              foreground=[("selected", "#211d25")])
 
 
 def apply(root, selected):
