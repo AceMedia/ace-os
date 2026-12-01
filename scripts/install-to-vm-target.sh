@@ -34,7 +34,7 @@ for app in "$@"; do
     [[ -f "${packages[0]}" && -f "$medium/install/apps/$app/Packages" ]]
     if [[ $app == nexus ]]; then [[ -f /opt/ace-os/ace-gaming.py ]]; fi
     if [[ $app == iga ]]; then
-        for file in iga.py browser.py iga.desktop LICENSE; do
+        for file in browser.py iga.desktop LICENSE REVISION iga_browser/{__init__,__main__,browser,desktop,pixelicon}.py; do
             [[ -f "$medium/install/apps/iga/$file" ]]
         done
     fi

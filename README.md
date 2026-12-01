@@ -90,6 +90,8 @@ The preview takes its dark surfaces, Ace pixel branding and dither patterns from
 
 ## The browser
 
+The optional IGA package uses the [shared IGA Browser](https://github.com/AceMedia/iga-browser) at the pinned revision in `scripts/bundle-iga.sh`. Ace OS keeps its own local start-page shortcuts and packages the browser and its Debian Qt WebEngine dependency for offline installation.
+
 If I build or expand the IGA browser into a fuller browser for the OS, its default homepage and suggestions point at my **own** projects, websites and work: acemedia.ninja, acemedia.host and my own sites. Client work that I host counts as my own work and points at my site. It does **not** default to the client-facing sites themselves (not Paddy Power News, not the IG or Egbert Taylor sites). My website is the default.
 
 ## The assistant
