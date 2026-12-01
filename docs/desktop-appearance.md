@@ -51,3 +51,7 @@ I can open a GitHub draft or submit from the form using my own signed-in GitHub 
 I can open **Updates** from Start, Settings or Notifications. It checks the configured signed Debian archive, shows available package updates and lets me install them. I can opt into a daily check and automatic installation while the full desktop is running. I can also open the optional app manager from here to uninstall supported packages.
 
 Ace Updates checks GitHub development activity separately and notices a new revision on main when my GitHub CLI account can read the repository. A development commit doesn't replace my installed image. The live image uses the build snapshot. Fresh installs use Debian's signed stable, updates and security archives. Newly installed IGA, GE-Proton setup and Nexus Launcher modules can be removed from Ace Updates. Their per-user runtimes and data stay in the home folder. The [signed Ace preview channel](signed-updates.md) updates the desktop itself. Optional modules still need their own release packages in the channel.
+
+## Skully and the theme ripple
+
+I used [my Skully character](https://acemedia.ninja/skully/) for the square pixel Start icon. The system shortcuts and running app icons are larger to match. The theme switch now carries a moving band of coloured dither across the full X11 desktop, including open windows and the panel. An app that controls its own palette can keep it after the ripple passes.

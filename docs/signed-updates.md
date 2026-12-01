@@ -28,3 +28,9 @@ For the QEMU test I use a preview-only key, a persistent guest disc and the host
 ## VM result
 
 I booted the persistent VM on 0.1.0, saw the 0.1.1 notice appear automatically, and installed it through Ace Updates. The package service read 0.1.1 back from dpkg after installation. I also fed APT a modified copy of the signed metadata and confirmed it rejected the bad signature.
+
+## Hosted preview
+
+The amd64 preview archive is served from `https://acemedia.ninja/ace-os-updates`. I sign on the Pi and publish the finished archive to a versioned directory on the AceMedia origin. The public path switches to the new directory atomically. The web host only needs the signed files and public key. The release signing subkey is passphrase-protected on the Pi and belongs to the archive primary key `44FB C4A8 3014 ECB1 98DD EFB2 16CB 6E3E 2E6E 7BB0`.
+
+I trust the hosted key through image provisioning. The older VM-only key cannot authenticate this archive. I verified the hosted signature and package bytes over TLS and checked the offered 0.1.2 version with APT. To publish again, I build and sign in a new staging directory and switch the origin only after the files are in place. I renew the signed metadata before its seven-day validity runs out.
