@@ -78,3 +78,9 @@ I also installed Nexus on its own and reached the first-run setup screen from Ac
 ### Valve Proton retest
 
 I brought the Windows preview back up with the same persistent desktop and Steam disks. Steam kept my sign-in and library. I selected Valve Proton Experimental for The Binding of Isaac and checked the game log for the Experimental 11.0 runner and the Windows executable. The opening sequence rendered in its own window. I cleared the temporary game launch flags after the check. This run confirms the Valve launch and rendering in my VGA VM. Gameplay and sound on Valve's runner are still separate checks.
+
+### Local installs and Steam menus in my VM
+
+Steam offered to stream Shredder's Revenge from my Windows PC. Clicking This device closed the dropdown without changing the action. I opened the local install with `steam steam://install/1361510` inside Ace and Steam installed the game to my VM's Steam disk.
+
+I enabled **Steam → Settings → Interface → Advanced → Enable context menu focus compatibility mode** in the VM. I then switched another title from Stream to Install using the dropdown and opened its Properties through the library's right-click menu. [Valve's Linux issue tracker](https://github.com/ValveSoftware/steam-for-linux/issues/9273)
