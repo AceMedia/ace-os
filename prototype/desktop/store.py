@@ -173,7 +173,7 @@ def open_store(parent):
     def add_card(key, name, description):
         row = tk.Frame(rows, bg=t.PANEL, padx=12, pady=8)
         cards[key] = row
-        button = tk.Button(row, bg=t.ORANGE, fg=t.BG, width=8,
+        button = t.primary_button(row, width=8,
                            command=lambda item=key: action(item))
         remove_button = tk.Button(row, text="Remove", bg=t.BG, fg=t.INK,
                                   command=lambda item=key: action(item, removing=True))

@@ -81,7 +81,7 @@ def open_diagnostics(parent, boot=False):
         threading.Thread(target=lambda: response.put(report()), daemon=True).start()
         window.after(120, receive)
 
-    run = tk.Button(actions, text="Run checks", command=refresh, bg=t.ORANGE, fg=t.BG,
+    run = t.primary_button(actions, text="Run checks", command=refresh, bg=t.ORANGE, fg=t.BG,
                     padx=12, pady=4, font=(t.BODY, 13))
     run.pack(side="left")
     if boot:

@@ -16,6 +16,12 @@ PIXEL = "Press Start 2P"
 mode = "dark"
 
 
+
+def primary_button(parent, **options):
+    return tk.Button(parent, bg=ORANGE, fg="#211722", disabledforeground="#493221",
+                     activebackground="#ffb34d", activeforeground="#211722",
+                     relief="flat", borderwidth=1, **options)
+
 def defaults(root):
     for pattern, value in {
         "*background": BG, "*foreground": INK, "*activeBackground": PANEL,

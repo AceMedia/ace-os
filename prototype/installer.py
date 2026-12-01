@@ -378,7 +378,7 @@ def main():
             subprocess.Popen(["/usr/bin/python3", "/opt/ace-os/setup.py"])
             root.destroy()
 
-    install = tk.Button(actions, text="Install", bg=t.ORANGE, fg=t.BG, command=confirm,
+    install = t.primary_button(actions, text="Install", command=confirm,
                         padx=28, pady=10, font=(t.PIXEL, 11), relief="flat",
                         activebackground="#ffb742", activeforeground="#1c1a20",
                         highlightbackground=t.PANEL, highlightthickness=2)

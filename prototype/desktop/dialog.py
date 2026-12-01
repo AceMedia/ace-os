@@ -26,8 +26,8 @@ def confirm(parent, heading, message, action):
         accepted = value
         window.destroy()
 
-    yes = tk.Button(buttons, text=action, command=lambda: close(True),
-                    bg=t.ORANGE, fg=t.BG, font=(t.BODY, 13), padx=12, pady=4)
+    yes = t.primary_button(buttons, text=action, command=lambda: close(True),
+                    font=(t.BODY, 13), padx=12, pady=4)
     yes.pack(side="right")
     no = tk.Button(buttons, text="Cancel", command=close, bg=t.BG, fg=t.INK,
                    font=(t.BODY, 13), padx=12, pady=4)

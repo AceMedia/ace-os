@@ -153,7 +153,7 @@ def open_settings(parent, persistent=False):
 
     row = tk.Frame(content, bg=t.BG)
     row.pack(anchor="w", pady=10)
-    apply = tk.Button(row, text="Apply", command=change, state="disabled", bg=t.ORANGE, fg=t.BG, padx=12)
+    apply = t.primary_button(row, text="Apply", command=change, state="disabled", padx=12)
     keep_button = tk.Button(row, text="Keep", command=lambda: finish(True), state="disabled")
     revert_button = tk.Button(row, text="Revert", command=lambda: finish(False), state="disabled")
     for button in (apply, keep_button, revert_button):
