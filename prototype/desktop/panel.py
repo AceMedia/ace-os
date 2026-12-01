@@ -1,11 +1,15 @@
+"""Ace taskbar, app menu placement and edge docking."""
+from collections import deque
 from datetime import datetime
 import re
-from collections import deque
 import shutil
 import subprocess
 import tkinter as tk
+
 from . import theme as t
 from .windows import switcher, taskbar
+
+EDGES = ("bottom", "top", "left", "right")
 
 
 def dock(root):
@@ -19,116 +23,231 @@ def dock(root):
     return window
 
 
-def build(root, logo, toggle, show_desktop, workspace):
-    if show_desktop is not None:
-        tk.Frame(root, height=2, bg=t.ORANGE).pack(fill="x")
-    panel = tk.Frame(root, bg=t.PANEL, padx=22, pady=9)
-    panel.pack(fill="x")
-    tk.Button(panel, image=logo, command=toggle, bg=t.BG, activebackground=t.PANEL,
-              highlightthickness=1, padx=9, pady=2).pack(side="left")
-    if show_desktop is not None:
-        tk.Button(panel, text="Desktop", command=show_desktop, bg=t.BG, fg=t.INK,
-                  font=(t.BODY, 13), padx=12, pady=4).pack(side="left", padx=(8, 0))
-        windows = tk.Button(panel, text="Windows", bg=t.BG, fg=t.INK,
-                            font=(t.BODY, 13), padx=12, pady=4)
-        windows.pack(side="left", padx=(8, 0))
-        switcher(root, windows, workspace)
-    clock = tk.Label(panel, font=(t.PIXEL, 9), bg=t.PANEL, fg=t.INK, justify="right")
-    clock.pack(side="right")
+def popup_position(window, edge, width, height):
+    x, y = window.winfo_rootx(), window.winfo_rooty()
+    if edge == "left":
+        x += window.winfo_width() + 5
+    elif edge == "right":
+        x -= width + 5
+    elif edge == "top":
+        y += window.winfo_height() + 5
+    else:
+        y -= height + 5
+    return (max(0, min(x, window.winfo_screenwidth() - width)),
+            max(0, min(y, window.winfo_screenheight() - height)))
+
+
+def start_icon(widget):
+    image = tk.PhotoImage(master=widget, width=24, height=24)
+    sprite = (
+        "..o......o..",
+        "...o....o...",
+        "..oooooooo..",
+        ".oo......oo.",
+        "oo........oo",
+        "o.cc....cc.o",
+        "o.cc....cc.o",
+        "o..........o",
+        ".o...pp...o.",
+        "..oo....oo..",
+        "...oooooo...",
+        "....o..o....",
+    )
+    colours = {"o": t.ORANGE, "c": "#3fd0e8", "p": "#a98bff"}
+    for y, row in enumerate(sprite):
+        for x, pixel in enumerate(row):
+            if pixel in colours:
+                image.put(colours[pixel], to=(2 * x, 2 * y, 2 * x + 2, 2 * y + 2))
+    return image
+
+
+def build(root, toggle, show_desktop, desktop, open_workspace=None):
+    bar = tk.Frame(root, bg=t.PANEL, padx=7, pady=4)
+    bar.pack(fill="both", expand=True)
+    icon = start_icon(bar)
+    start = tk.Button(bar, text="Start", image=icon, command=toggle,
+                      bg=t.LINE, activebackground=t.BG, padx=10, pady=4, relief="flat", takefocus=True)
+    start.image = icon
+
+    preferences = getattr(desktop, "ace_appearance", None)
+    clock_group = tk.Frame(bar, bg=t.PANEL)
+    clock = tk.Label(clock_group, font=(t.BODY, 18), bg=t.PANEL, fg=t.INK, pady=0)
+    date = tk.Label(clock_group, font=(t.PIXEL, 8), bg=t.PANEL, fg=t.MUTED, pady=0)
+    clock.pack(anchor="e")
     notes = deque(maxlen=30)
-    preferences = getattr(workspace, "ace_appearance", None)
-    notification_button = None
+    actions = [start]
+    tasks = None
+    notice = None
     if preferences is not None:
+        grip = tk.Label(bar, text="::", font=(t.PIXEL, 8), bg=t.PANEL, fg=t.MUTED,
+                        cursor="fleur", padx=5, pady=5)
+        bar.ace_grip = grip
+
+        def button(label, action=None):
+            return tk.Button(bar, text=label, command=action, bg=t.BG, fg=t.INK,
+                             padx=7, pady=3, relief="flat")
+
+        desk = button("Desktop", show_desktop)
+        workspace = button("Workspace", open_workspace)
+        windows = button("Windows")
+        actions = [grip, start, workspace, desk, windows]
+        switcher(root, windows, desktop)
+        tasks = tk.Frame(bar, bg=t.PANEL)
+        taskbar(tasks)
+
         def open_notifications():
-            sidebar = getattr(root, "ace_notifications", None)
-            if sidebar is not None and sidebar.winfo_exists():
-                sidebar.destroy()
+            old = getattr(root, "ace_notifications", None)
+            if old is not None and old.winfo_exists():
+                old.destroy()
                 return
-            sidebar = tk.Toplevel(workspace, bg=t.BG)
+            sidebar = tk.Toplevel(desktop, bg=t.BG)
             root.ace_notifications = sidebar
             sidebar.title("Notifications")
-            sidebar.geometry(f"320x380+{max(0, root.winfo_width() - 328)}+32")
+            width = min(335, root.winfo_screenwidth())
+            height = min(390, root.winfo_screenheight())
+            x, y = popup_position(root, preferences.values["taskbar_edge"], width, height)
+            if preferences.values["taskbar_edge"] in {"top", "bottom"}:
+                x = max(0, root.winfo_screenwidth() - width - 8)
+            sidebar.geometry(f"{width}x{height}+{x}+{y}")
             tk.Label(sidebar, text="NOTIFICATIONS", font=(t.PIXEL, 10), fg=t.ORANGE).pack(anchor="w", padx=14, pady=14)
-            contents = tk.Listbox(sidebar)
-            contents.pack(fill="both", expand=True, padx=14, pady=(0, 14))
+            listing = tk.Listbox(sidebar)
+            listing.pack(fill="both", expand=True, padx=14, pady=(0, 14))
             for item in notes or ("No desktop notifications yet.",):
-                contents.insert("end", item)
+                listing.insert("end", item)
 
-        notification_button = tk.Button(panel, text="Notices", command=open_notifications,
-                                        font=(t.PIXEL, 8), padx=6)
-        status = getattr(workspace, "ace_status", None)
-        if status is not None:
-            def record(*_):
-                notes.appendleft(status.get())
-            status.trace_add("write", record)
+        notice = button("Notices", open_notifications)
+        desktop.ace_status.trace_add("write", lambda *_: notes.appendleft(desktop.ace_status.get()))
 
-    if show_desktop is not None:
-        tasks = tk.Frame(panel, bg=t.PANEL)
-        tasks.pack(side="left", fill="x", expand=True, padx=(12, 4))
-        taskbar(tasks)
+    previous = None
+
+    def arrange(edge):
+        nonlocal previous
+        show_notice = preferences is not None and preferences.values["notifications"]
+        show_date = preferences is not None and preferences.values["show_date"]
+        state = (edge, show_notice, show_date)
+        if state == previous:
+            return
+        previous = state
+        vertical = edge in {"left", "right"}
+        for child in bar.winfo_children():
+            child.pack_forget()
+        if show_date:
+            date.pack(anchor="e")
+        else:
+            date.pack_forget()
+        for action in actions:
+            action.pack(side="top" if vertical else "left", fill="x" if vertical else "none", padx=2, pady=1)
+        clock_group.pack(side="bottom" if vertical else "right", padx=5)
+        if show_notice:
+            notice.pack(side="bottom" if vertical else "right", padx=3, pady=2)
+        if tasks is not None:
+            tasks.ace_vertical = vertical
+            tasks.pack(side="top" if vertical else "left", fill="both" if vertical else "x", expand=True, padx=2, pady=2)
 
     def tick():
         now = datetime.now()
-        if notification_button is not None:
-            if preferences.values["notifications"]:
-                notification_button.pack(side="right", padx=8)
-            else:
-                notification_button.pack_forget()
-        pattern = "%H:%M\n%d %b" if preferences is not None and preferences.values["show_date"] else "%H:%M"
-        clock.configure(text=now.strftime(pattern))
+        arrange(preferences.values["taskbar_edge"] if preferences is not None else "bottom")
+        clock.configure(text=now.strftime("%H:%M"))
+        date.configure(text=now.strftime("%d %b").upper())
+        if notice is not None:
+            notice.configure(text=f"Notices · {len(notes)}" if notes else "Notices")
         clock.after(1000, tick)
 
     tick()
-    return panel
+    bar.ace_arrange = arrange
+    return bar
 
-def reserve(window, panel, appearance):
-    """Keep the bottom panel outside the area used by maximized windows."""
+
+def reserve(window, bar, appearance, desktop):
+    """Reserve the selected panel edge and move the panel when its handle is dragged."""
     previous = None
-    edge = 3
-    tick = 0
-    screen = None
+    window_id = None
+    ticks = 0
+    dimensions = (desktop.winfo_screenwidth(), desktop.winfo_screenheight())
+    drag = None
+    grip = bar.ace_grip
 
-    def position():
-        nonlocal previous, tick, screen
+    def distances(x, y):
+        width, height = dimensions
+        return {"left": x, "right": width - x, "top": y, "bottom": height - y}
+
+    def begin(event):
+        nonlocal drag
+        drag = event.x_root, event.y_root
+        event.widget.grab_set()
+
+    def finish(event):
+        nonlocal drag
+        if drag is None:
+            return
+        event.widget.grab_release()
+        distance = abs(event.x_root - drag[0]) + abs(event.y_root - drag[1])
+        drag = None
+        if distance >= 16:
+            gaps = distances(event.x_root, event.y_root)
+            edge = min(gaps, key=gaps.get)
+            if gaps[edge] <= 80:
+                appearance.update("taskbar_edge", edge)
+                position(reschedule=False)
+
+    def position(reschedule=True):
+        nonlocal previous, window_id, ticks, dimensions
         try:
             if window.winfo_ismapped():
-                if tick % 10 == 0:
+                if ticks % 10 == 0:
                     display = subprocess.check_output(["xrandr", "--current"], text=True, timeout=2)
                     size = re.search(r"current (\d+) x (\d+)", display)
-                    if size is not None:
-                        screen = tuple(map(int, size.groups()))
-                tick += 1
-                if screen is not None:
-                    width, screen_height = screen
-                    full_height = 2 + panel.winfo_reqheight()
-                    auto = appearance.values["autohide"]
-                    was_open = previous is not None and previous[2] > edge
-                    threshold = full_height if was_open else edge
-                    menu = getattr(window, "ace_window_menu", None)
-                    menu_open = appearance.keep_taskbar_open() or (menu is not None and menu.winfo_ismapped())
-                    visible = not auto or menu_open or window.winfo_pointery() >= screen_height - threshold
-                    height = full_height if visible else edge
-                    reserved = 0 if auto else full_height
-                    state = (width, screen_height, height, reserved)
-                    if previous != state:
-                        info = subprocess.check_output(
-                            ["xwininfo", "-name", window.title()], text=True, timeout=2)
-                        window_id = re.search(r"Window id: (0x[0-9a-f]+)", info)
-                        if window_id is not None:
-                            if visible:
-                                panel.pack(fill="x")
-                                window.lift()
-                            else:
-                                panel.pack_forget()
-                            window.geometry(f"{width}x{height}+0+{max(0, screen_height - height)}")
-                            subprocess.run(
-                                ["xprop", "-id", window_id[1], "-f", "_NET_WM_STRUT_PARTIAL", "32c",
-                                 "-set", "_NET_WM_STRUT_PARTIAL",
-                                 f"0, 0, 0, {reserved}, 0, 0, 0, 0, 0, 0, 0, {width - 1}"],
-                                check=True, timeout=2)
-                            previous = state
+                    if size:
+                        dimensions = tuple(map(int, size.groups()))
+                        desktop.geometry(f"{dimensions[0]}x{dimensions[1]}+0+0")
+                ticks += 1
+                width, height = dimensions
+                edge = appearance.values["taskbar_edge"]
+                bar.ace_arrange(edge)
+                side = edge in {"left", "right"}
+                full = 140 if side else max(52, bar.winfo_reqheight())
+                auto = appearance.values["autohide"]
+                menu = getattr(window, "ace_window_menu", None)
+                notification = getattr(window, "ace_notifications", None)
+                menu_open = appearance.keep_taskbar_open() or any(
+                    child is not None and child.winfo_exists() and child.winfo_ismapped()
+                    for child in (menu, notification))
+                near = distances(window.winfo_pointerx(), window.winfo_pointery())[edge]
+                open_before = previous is not None and previous[0] == edge and previous[3] > 3
+                visible = not auto or menu_open or drag is not None or near <= (full if open_before else 3)
+                depth = full if visible else 3
+                reserved = 0 if auto else full
+                state = (edge, width, height, depth, reserved)
+                if state != previous:
+                    if window_id is None:
+                        info = subprocess.check_output(["xwininfo", "-name", window.title()], text=True, timeout=2)
+                        match = re.search(r"Window id: (0x[0-9a-f]+)", info)
+                        if match is None:
+                            return
+                        window_id = match[1]
+                    if visible:
+                        bar.pack(fill="both", expand=True)
+                        window.lift()
+                    else:
+                        bar.pack_forget()
+                    x = width - depth if edge == "right" else 0
+                    y = height - depth if edge == "bottom" else 0
+                    window.geometry(f"{depth if side else width}x{height if side else depth}+{x}+{y}")
+                    strut = [0] * 12
+                    index = ("left", "right", "top", "bottom").index(edge)
+                    strut[index] = reserved
+                    strut[5 + 2 * index] = (height if side else width) - 1
+                    subprocess.run(["xprop", "-id", window_id, "-f", "_NET_WM_STRUT_PARTIAL", "32c",
+                                    "-set", "_NET_WM_STRUT_PARTIAL", ", ".join(map(str, strut))],
+                                   check=True, timeout=2)
+                    previous = state
         except (OSError, subprocess.SubprocessError):
             pass
-        window.after(125, position)
+        finally:
+            if reschedule:
+                window.after(150, position)
 
+    for handle in (grip, bar):
+        handle.bind("<ButtonPress-1>", begin)
+        handle.bind("<ButtonRelease-1>", finish)
     position()

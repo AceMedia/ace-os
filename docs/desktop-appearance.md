@@ -19,3 +19,9 @@ I kept appearance, wallpaper and effects in separate modules, following the comp
 I moved the Workspace shortcuts into their own window and added a Places sidebar to Ace Files. I can turn the memory and storage widgets, clock date and Notices button on or off. The full desktop adds a small pointer-reactive layer to the built-in wallpaper. I can switch that off in appearance settings, and the lightweight launcher always uses the still rendering.
 
 I am tracking real window decoration controls, including border colour and width, corner radius, shadows and presets, in [#26](https://github.com/AceMedia/ace-os/issues/26).
+
+## Desktop layer and taskbar
+
+I put the wallpaper and optional desktop widgets on the X11 desktop layer so they stay behind ordinary windows. I moved process and CPU monitoring into Ace Workspace, which opens from its own taskbar button. Start uses a small pixel alien icon of its own. I can click it to search and open apps, then press Escape to close it.
+
+Drag the dotted handle or an empty part of the taskbar to the bottom, top, left or right edge. I can also choose an edge under **Settings → Desktop appearance**. The taskbar remembers its edge in the installed or persistent desktop and reserves space for maximised windows when auto-hide is off. The clock uses the larger Ace body font, with a smaller upper-case pixel date and Notices alongside it.

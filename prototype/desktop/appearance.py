@@ -3,9 +3,9 @@ import json
 import shutil
 import tkinter as tk
 from pathlib import Path
-from tkinter import filedialog
+from tkinter import filedialog, ttk
 
-from . import effects, theme as t
+from . import effects, panel, theme as t
 
 
 class Appearance:
@@ -15,12 +15,14 @@ class Appearance:
         self.preferences = self.folder / "appearance.json"
         self.values = {"picture": False, "autohide": False, "theme": "dark",
                        "animated": True, "system_widget": True, "storage_widget": True,
-                       "show_date": True, "notifications": True}
+                       "show_date": True, "notifications": True, "taskbar_edge": "bottom"}
         try:
             stored = json.loads(self.preferences.read_text())
             for key in self.values:
-                if type(stored.get(key)) is type(self.values[key]) and (key != "theme" or stored[key] in t.PALETTES):
-                    self.values[key] = stored[key]
+                value = stored.get(key)
+                choices = {"theme": t.PALETTES, "taskbar_edge": panel.EDGES}.get(key)
+                if type(value) is type(self.values[key]) and (choices is None or value in choices):
+                    self.values[key] = value
         except (OSError, ValueError, AttributeError):
             pass
         self.refresh = lambda: None
@@ -102,4 +104,9 @@ class Appearance:
                                      command=lambda k=key, v=variable: apply(k, v.get()))
             control.ace_variable = variable
             control.pack(anchor="w")
+        tk.Label(frame, text="Taskbar edge", bg=t.BG, fg=t.INK).pack(anchor="w", pady=(10, 0))
+        edge = ttk.Combobox(frame, values=panel.EDGES, state="readonly", width=14)
+        edge.set(self.values["taskbar_edge"])
+        edge.bind("<<ComboboxSelected>>", lambda _: apply("taskbar_edge", edge.get()))
+        edge.pack(anchor="w", pady=(0, 6))
         tk.Label(frame, textvariable=status, bg=t.BG, fg=t.CYAN, wraplength=320).pack(anchor="w")

@@ -26,12 +26,13 @@ def process_snapshot():
     return rows
 
 
-def open_monitor(window):
-    window.title("Ace System Monitor")
-    window.configure(bg=t.BG)
-    window.geometry(f"{min(790, window.winfo_screenwidth() - 26)}x"
-                    f"{min(535, window.winfo_screenheight() - 95)}")
-    frame = tk.Frame(window, bg=t.BG, padx=20, pady=16)
+def open_monitor(window, parent=None):
+    if parent is None:
+        window.title("Ace System Monitor")
+        window.configure(bg=t.BG)
+        window.geometry(f"{min(790, window.winfo_screenwidth() - 26)}x"
+                        f"{min(535, window.winfo_screenheight() - 95)}")
+    frame = tk.Frame(parent or window, bg=t.BG, padx=20, pady=16)
     frame.pack(fill="both", expand=True)
     tk.Label(frame, text="SYSTEM MONITOR", bg=t.BG, fg=t.ORANGE,
              font=(t.PIXEL, 12)).pack(anchor="w")

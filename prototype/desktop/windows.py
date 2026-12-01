@@ -14,7 +14,7 @@ def query():
         properties = subprocess.run(
             ["xprop", "-id", window_id, "-notype", "_NET_WM_NAME", "WM_NAME", "_NET_WM_WINDOW_TYPE"],
             capture_output=True, text=True, timeout=2, check=False).stdout
-        if "_NET_WM_WINDOW_TYPE_DOCK" in properties:
+        if any(kind in properties for kind in ("_NET_WM_WINDOW_TYPE_DOCK", "_NET_WM_WINDOW_TYPE_DESKTOP")):
             continue
         titles = re.findall(r'^(?:_NET_WM_NAME|WM_NAME) = "(.*)"$', properties, re.MULTILINE)
         if titles and titles[0] not in {"Applications", "Ace AIO OS Desktop"}:
@@ -42,9 +42,11 @@ def taskbar(frame):
             return
 
         # Keep room for the system controls. The Windows menu lists overflow.
-        visible = items[:min(6, frame.winfo_width() // 132)]
+        vertical = getattr(frame, "ace_vertical", False)
+        capacity = frame.winfo_height() // 32 if vertical else frame.winfo_width() // 132
+        visible = items[:min(6, capacity)]
         focused = active_id[0] if active_id else None
-        state = (visible, focused)
+        state = (visible, focused, vertical)
         if state != shown:
             for button in frame.winfo_children():
                 button.destroy()
@@ -54,7 +56,7 @@ def taskbar(frame):
                 tk.Button(frame, text=label, width=12, font=(t.BODY, 12),
                           bg=t.ORANGE if selected else t.BG,
                           fg=t.BG if selected else t.INK,
-                          command=lambda key=window_id: activate(key)).pack(side="left", padx=(0, 4))
+                          command=lambda key=window_id: activate(key)).pack(side="top" if vertical else "left", fill="x" if vertical else "none", padx=2, pady=2)
             shown = state
         frame.after(1500, refresh)
 
@@ -79,7 +81,12 @@ def switcher(parent, button, workspace):
         if not items:
             menu.add_command(label="No windows available", state="disabled")
         menu.update_idletasks()
-        menu.tk_popup(button.winfo_rootx(), max(0, button.winfo_rooty() - menu.winfo_reqheight() - 4))
+        from .panel import popup_position
+
+        preferences = getattr(workspace, "ace_appearance", None)
+        edge = preferences.values["taskbar_edge"] if preferences is not None else "bottom"
+        x, y = popup_position(parent, edge, menu.winfo_reqwidth(), menu.winfo_reqheight())
+        menu.tk_popup(x, y)
         return "break"
 
     button.configure(command=show, state="normal" if shutil.which("wmctrl") else "disabled")
