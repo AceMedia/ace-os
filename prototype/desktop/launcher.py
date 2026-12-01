@@ -21,6 +21,8 @@ def available_apps():
                  ([app[2][0], app[2][-1]] if "-e" in app[2] else [app[2][0]]))]
     known = {app[0].casefold() for app in available}
     for app in applications():
+        if app[0].casefold() == "install steam" and "steam" in known:
+            continue
         if app[0].casefold() not in known:
             available.append(app)
             known.add(app[0].casefold())

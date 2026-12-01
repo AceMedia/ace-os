@@ -3,7 +3,7 @@ import json
 import shutil
 import tkinter as tk
 from pathlib import Path
-from tkinter import filedialog, ttk
+from tkinter import colorchooser, filedialog, ttk
 
 from . import effects, panel, theme as t
 
@@ -16,7 +16,7 @@ class Appearance:
         self.values = {"picture": False, "autohide": False, "theme": "dark",
                        "animated": True, "system_widget": True, "storage_widget": True,
                        "show_date": True, "notifications": True, "taskbar_edge": "bottom", "taskbar_layout": "Left",
-                       "taskbar_icons_only": False}
+                       "taskbar_icons_only": False, "taskbar_colour": ""}
         try:
             stored = json.loads(self.preferences.read_text())
             for key in self.values:
@@ -24,6 +24,9 @@ class Appearance:
                 choices = {"theme": t.PALETTES, "taskbar_edge": panel.EDGES,
                            "taskbar_layout": panel.LAYOUTS}.get(key)
                 if type(value) is type(self.values[key]) and (choices is None or value in choices):
+                    if key == "taskbar_colour" and value:
+                        if len(value) != 7 or not value.startswith("#") or any(c not in "0123456789abcdefABCDEF" for c in value[1:]):
+                            continue
                     self.values[key] = value
         except (OSError, ValueError, AttributeError):
             pass
@@ -117,4 +120,14 @@ class Appearance:
         layout.set(self.values["taskbar_layout"])
         layout.bind("<<ComboboxSelected>>", lambda _: apply("taskbar_layout", layout.get()))
         layout.pack(anchor="w", pady=(0, 6))
+        colours = tk.Frame(frame, bg=t.BG)
+        colours.pack(anchor="w", pady=4)
+
+        def choose_panel_colour():
+            _, colour = colorchooser.askcolor(self.values["taskbar_colour"] or t.PANEL, parent=window)
+            if colour:
+                apply("taskbar_colour", colour)
+
+        tk.Button(colours, text="Taskbar colour", command=choose_panel_colour).pack(side="left")
+        tk.Button(colours, text="Use theme colour", command=lambda: apply("taskbar_colour", "")).pack(side="left", padx=5)
         tk.Label(frame, textvariable=status, bg=t.BG, fg=t.CYAN, wraplength=320).pack(anchor="w")

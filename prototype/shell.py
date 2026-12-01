@@ -46,8 +46,7 @@ def show_apps(event=None):
         popup.destroy()
         return
     popup = tk.Toplevel(root, bg=t.BG, highlightbackground=t.ORANGE, highlightthickness=1)
-    popup.title("Applications")
-    popup.attributes("-type", "dialog")
+    popup.overrideredirect(True)
     popup.attributes("-topmost", True)
     width = min(680, root.winfo_screenwidth())
     height = min(510, root.winfo_screenheight())
@@ -62,6 +61,16 @@ def show_apps(event=None):
     menu = launcher.TileLauncher(popup, status, on_launch=popup.destroy, shortcuts=shortcuts)
     menu.pack(fill="both", expand=True)
     popup.bind("<Escape>", lambda _: popup.destroy())
+
+    current = popup
+
+    def dismiss_if_unfocused():
+        if current.winfo_exists():
+            focused = current.focus_displayof()
+            if focused is None or focused.winfo_toplevel() is not current:
+                current.destroy()
+
+    current.bind("<FocusOut>", lambda _: current.after_idle(dismiss_if_unfocused))
     popup.after(90, menu.entry.focus_force)
 
 

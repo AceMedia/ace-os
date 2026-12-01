@@ -7,7 +7,7 @@ import subprocess
 import tkinter as tk
 
 from . import theme as t
-from .windows import switcher, taskbar
+from .windows import activate, switcher, taskbar
 
 EDGES = ("bottom", "top", "left", "right")
 LAYOUTS = ("Left", "Centred", "Dashboard")
@@ -63,7 +63,7 @@ def start_icon(widget):
 
 
 def build(root, toggle, show_desktop, desktop, open_task_manager=None):
-    bar = tk.Frame(root, bg=t.LINE)
+    bar = tk.Frame(root, bg=t.PANEL)
     bar.pack(fill="both", expand=True)
     icon = start_icon(bar)
     start = tk.Button(bar, text="Start", image=icon, command=toggle,
@@ -71,6 +71,27 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
     start.image = icon
 
     preferences = getattr(desktop, "ace_appearance", None)
+    pixels = tk.Canvas(bar, bd=0, highlightthickness=0)
+    menu = tk.Menu(bar, tearoff=False)
+    root.ace_panel_context = menu
+
+    def context(event, window_id=None):
+        menu.delete(0, "end")
+        if window_id is not None:
+            menu.add_command(label="Switch to window", command=lambda: activate(window_id))
+            menu.add_command(label="Close window", command=lambda: subprocess.Popen(["wmctrl", "-ic", window_id]))
+            menu.add_separator()
+        menu.add_command(label="Taskbar settings", command=lambda: preferences.open(desktop))
+        menu.add_checkbutton(label="Auto-hide taskbar", variable=auto_hide,
+                             command=lambda: preferences.update("autohide", auto_hide.get()))
+        auto_hide.set(preferences.values["autohide"])
+        menu.tk_popup(event.x_root, event.y_root)
+
+    auto_hide = tk.BooleanVar(master=bar)
+    if preferences is not None:
+        bar.bind("<Button-3>", context)
+        pixels.bind("<Button-3>", context)
+        start.bind("<Button-3>", context)
     clock_group = tk.Frame(bar, bg=t.PANEL)
     clock = tk.Label(clock_group, font=(t.BODY, 16), bg=t.PANEL, fg=t.INK, pady=0)
     date = tk.Label(clock_group, font=(t.PIXEL, 8), bg=t.PANEL, fg=t.MUTED, pady=0)
@@ -80,13 +101,17 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
     tasks = None
     notice = grip = None
     if preferences is not None:
-        grip = tk.Label(bar, text="::", font=(t.PIXEL, 8), bg=t.PANEL, fg=t.MUTED,
-                        cursor="fleur", padx=5, pady=0)
+        grip = tk.Label(bar, text="⠿", font=(t.BODY, 12), bg=t.PANEL, fg=t.MUTED,
+                        cursor="fleur", padx=9, pady=0)
+        grip.bind("<Button-3>", context)
+        clock_group.bind("<Button-3>", context)
+        for label in (clock, date):
+            label.bind("<Button-3>", context)
         bar.ace_grip = grip
 
         def button(label, action=None):
             return tk.Button(bar, text=label, command=action, bg=t.BG, fg=t.INK,
-                             padx=6, pady=0, relief="flat", borderwidth=0, highlightthickness=0)
+                             padx=10, pady=0, relief="flat", borderwidth=0, highlightthickness=0)
 
         def shortcut(label, pixels, action=None):
             control = button(label, action)
@@ -94,8 +119,9 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
             for y, row in enumerate(pixels):
                 for x, pixel in enumerate(row):
                     if pixel == "#":
-                        image.put(t.CYAN, to=(2 * x + 1, 2 * y + 1, 2 * x + 3, 2 * y + 3))
+                        image.put(t.INK, to=(2 * x + 1, 2 * y + 1, 2 * x + 3, 2 * y + 3))
             control.configure(image=image)
+            control.bind("<Button-3>", context)
             control.image = image
             return control
 
@@ -111,7 +137,8 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
         actions = [start, monitor, desk, windows]
         switcher(root, windows, desktop)
         tasks = tk.Frame(bar, bg=t.PANEL)
-        taskbar(tasks)
+        taskbar(tasks, context)
+        tasks.bind("<Button-3>", context)
 
         def open_notifications():
             old = getattr(root, "ace_notifications", None)
@@ -133,7 +160,10 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
             for item in notes or ("No desktop notifications yet.",):
                 listing.insert("end", item)
 
-        notice = button("Notices", open_notifications)
+        notice = shortcut("Notices", (
+            "...##...", "..#..#..", "..#..#..", "..#..#..",
+            ".#....#.", "########", "...##...", "........"), open_notifications)
+        notice.configure(compound="left")
         desktop.ace_status.trace_add("write", lambda *_: notes.appendleft(desktop.ace_status.get()))
 
     previous = None
@@ -144,7 +174,12 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
         show_date = preferences is not None and preferences.values["show_date"]
         layout = preferences.values["taskbar_layout"] if preferences is not None else "Left"
         icon_only = preferences is not None and preferences.values["taskbar_icons_only"]
-        state = (edge, show_notice, show_date, layout, icon_only)
+        colour = preferences.values["taskbar_colour"] if preferences is not None else ""
+        surface = colour or t.PANEL
+        red, green, blue = bar.winfo_rgb(surface)
+        ink = "#211d25" if (299 * red + 587 * green + 114 * blue) > 39000000 else "#f2edf4"
+        hover = "#ddd3e1" if ink == "#211d25" else "#433948"
+        state = (edge, show_notice, show_date, layout, icon_only, surface, t.mode)
         if state == previous:
             return
         previous = state
@@ -157,10 +192,36 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
             date.pack_forget()
         leading, trailing = ("top", "bottom") if vertical else ("left", "right")
         cross = "x" if vertical else "y"
-        gap = {"pady" if vertical else "padx": (0, 1)}
+        gap = {}
+        bar.configure(bg=surface)
+        clock_group.configure(bg=surface)
+        for label in (clock, date):
+            label.configure(bg=surface, fg=ink)
+        pixels.configure(bg=surface, width=3 if vertical else 1, height=1 if vertical else 3)
+        pixels.pack(side=("left" if edge == "right" else "right") if vertical else ("bottom" if edge == "top" else "top"),
+                    fill="y" if vertical else "x")
+
+        def dither(_=None):
+            pixels.delete("all")
+            for position in range(0, pixels.winfo_height() if vertical else pixels.winfo_width(), 8):
+                row = (position // 8) % 2
+                x, y = (row, position) if vertical else (position, row)
+                pixels.create_rectangle(x, y, x + 1, y + 1, fill=t.ORANGE, outline="")
+
+        pixels.bind("<Configure>", dither)
+        dither()
+        for control in actions + ([notice] if notice is not None else []):
+            control.configure(bg=surface, fg=ink, activebackground=hover, activeforeground=ink)
+            if control is not start:
+                source = control.image
+                for y in range(source.height()):
+                    for x in range(source.width()):
+                        if not source.transparency_get(x, y):
+                            source.put(ink, to=(x, y))
         for action in actions:
             action.pack(side=leading, fill=cross, **gap)
         if grip is not None:
+            grip.configure(bg=surface, fg=ink)
             grip.pack(side=trailing, fill=cross, **gap)
         clock_group.pack(side=trailing, padx=5)
         if show_notice:
@@ -168,6 +229,8 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
         if tasks is not None:
             tasks.ace_vertical = vertical
             tasks.ace_layout = layout
+            tasks.ace_colours = (surface, ink, hover)
+            tasks.configure(bg=surface)
             tasks.ace_icon_only = icon_only or layout == "Dashboard"
             tasks.pack(side=leading, fill="both", expand=True)
 
@@ -177,7 +240,7 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
         clock.configure(text=now.strftime("%H:%M"))
         date.configure(text=now.strftime("%d %b").upper())
         if notice is not None:
-            notice.configure(text=f"Notices · {len(notes)}" if notes else "Notices")
+            notice.configure(text=str(len(notes)) if notes else "")
         clock.after(1000, tick)
 
     tick()
@@ -238,7 +301,7 @@ def reserve(window, bar, appearance, desktop):
                 notification = getattr(window, "ace_notifications", None)
                 menu_open = appearance.keep_taskbar_open() or any(
                     child is not None and child.winfo_exists() and child.winfo_ismapped()
-                    for child in (menu, notification))
+                    for child in (menu, notification, getattr(window, "ace_panel_context", None)))
                 near = distances(window.winfo_pointerx(), window.winfo_pointery())[edge]
                 open_before = previous is not None and previous[0] == edge and previous[3] > 3
                 visible = not auto or menu_open or drag is not None or near <= (full if open_before else 3)

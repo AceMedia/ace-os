@@ -27,7 +27,7 @@ def activate(window_id):
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
-def window_icon(frame, window_id):
+def window_icon(frame, window_id, ink):
     """Read a small EWMH icon, falling back to a title initial."""
     try:
         result = subprocess.check_output(
@@ -55,14 +55,17 @@ def window_icon(frame, window_id):
         for y in range(scaled_height):
             for x in range(scaled_width):
                 colour = values[offset + (y * height // scaled_height) * width + x * width // scaled_width]
-                if (colour >> 24) >= 128:
-                    icon.put(f"#{colour & 0xffffff:06x}", ((16 - scaled_width) // 2 + x, (16 - scaled_height) // 2 + y))
+                alpha = colour >> 24
+                luminance = ((colour >> 16 & 255) * 3 + (colour >> 8 & 255) * 6 + (colour & 255)) // 10
+                threshold = (0, 128, 192, 64)[(y % 2) * 2 + x % 2]
+                if alpha >= 128 and luminance + 64 > threshold:
+                    icon.put(ink, ((16 - scaled_width) // 2 + x, (16 - scaled_height) // 2 + y))
         return icon
     except (OSError, ValueError, subprocess.SubprocessError):
         return None
 
 
-def taskbar(frame):
+def taskbar(frame, context):
     shown = None
     icons = {}
 
@@ -83,30 +86,35 @@ def taskbar(frame):
         capacity = frame.winfo_height() // 30 if vertical else frame.winfo_width() // (36 if icon_only else 128)
         visible = items[:min(12, capacity)]
         focused = active_id[0] if active_id else None
-        state = (visible, focused, vertical, layout, icon_only)
+        surface, ink, hover = getattr(frame, "ace_colours", (t.PANEL, t.INK, t.LINE))
+        state = (visible, focused, vertical, layout, icon_only, surface, ink, hover)
         if state != shown:
             for child in frame.winfo_children():
                 child.destroy()
-            for window_id in icons.keys() - {key for key, _ in items}:
-                del icons[window_id]
-            group = tk.Frame(frame, bg=t.PANEL)
+            for key in list(icons):
+                if key[0] not in {window_id for window_id, _ in items}:
+                    del icons[key]
+            group = tk.Frame(frame, bg=surface)
+            group.bind("<Button-3>", context)
             group.pack(expand=True, fill="x" if vertical else "y",
                        anchor="center" if layout != "Left" else ("n" if vertical else "w"))
             gap = {"pady" if vertical else "padx": (0, 1)}
             for window_id, title in visible:
-                if window_id not in icons:
-                    icons[window_id] = window_icon(frame, window_id)
-                icon = icons[window_id]
+                selected = window_id == focused
+                foreground = "#211d25" if selected else ink
+                key = (window_id, foreground)
+                if key not in icons:
+                    icons[key] = window_icon(frame, window_id, foreground)
+                icon = icons[key]
                 label = title if len(title) <= 14 else title[:13] + "…"
                 if icon_only:
                     label = "" if icon else title[:1].upper()
-                selected = window_id == focused
-                background = t.PANEL if layout == "Dashboard" else t.BG
                 button = tk.Button(group, text=label, image=icon or "", compound="left",
-                                   font=(t.BODY, 11), padx=8 if icon_only else 4, pady=2,
+                                   font=(t.BODY, 11), padx=10, pady=2, activebackground=hover, activeforeground=ink,
                                    borderwidth=0, highlightthickness=0, relief="flat",
-                                   bg=t.ORANGE if selected else background, fg=t.BG if selected else t.INK,
+                                   bg=t.ORANGE if selected else surface, fg=foreground,
                                    command=lambda key=window_id: activate(key))
+                button.bind("<Button-3>", lambda event, key=window_id: context(event, key))
                 button.pack(side="top" if vertical else "left", fill="x" if vertical else "y", **gap)
             shown = state
         frame.after(1500, refresh)
