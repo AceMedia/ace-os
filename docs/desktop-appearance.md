@@ -55,3 +55,11 @@ Ace Updates checks GitHub development activity separately and notices a new revi
 ## Skully and the theme ripple
 
 I used [my Skully character](https://acemedia.ninja/skully/) for the square pixel Start icon. The system shortcuts and running app icons are larger to match. The theme switch now carries a moving band of coloured dither across the full X11 desktop, including open windows and the panel. An app that controls its own palette can keep it after the ripple passes.
+
+## Optional creative and media apps
+
+I can pick Blender, FreeCAD, Kdenlive and Audacity in the Full installer. VLC and mpv are available in both Lightweight and Full. I can install and remove those same packages from Ace Store after setup. The installer offers offline installation when the image carries the app bundle. I verified all six dependency sets with APT against the Ace image.
+
+I put the official Vivaldi Browser download in Ace Store. The uConsole Ops GUI also has its own Qt Media tab, with a local music library and dither visualisers. I want to reuse that tab as a standalone Ace app alongside the existing IGA browser port.
+
+Skully's button is a 40 by 40 square on each taskbar edge. I set the default window radius to seven pixels, removed the separate lower window handle and added a final one-pixel divider to the open-app group. Ace Files puts the navigation, actions, Places and list directly against the window frame.

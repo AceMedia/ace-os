@@ -36,3 +36,5 @@ The amd64 preview archive is served from `https://acemedia.ninja/ace-os-updates`
 I trust the hosted key through image provisioning. The older VM-only key cannot authenticate this archive. I verified the hosted signature and package bytes over TLS and checked the offered 0.1.2 version with APT. To publish again, I build and sign in a new staging directory and switch the origin only after the files are in place. I renew the signed metadata before its seven-day validity runs out.
 
 I rebooted the VM to confirm 0.1.1 was still installed, provisioned the hosted public key in the preview image, then installed 0.1.2 from Notifications and Ace Updates. After another reboot, Ace Updates reported 0.1.2 current. I opened Ace Files from the Skully Start button and checked the theme transition in both directions with Files open.
+
+The hosted archive advertises APT by-hash indexes. I publish the compressed and uncompressed package indexes under their signed SHA-256 and SHA-512 paths so a cached fixed-path index cannot be confused with the new release.
