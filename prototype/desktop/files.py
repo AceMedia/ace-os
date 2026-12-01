@@ -368,14 +368,14 @@ def open_files(parent, directory=None):
     tk.Frame(window, bg=t.LINE, height=1).pack(side="bottom", fill="x")
     scroll = tk.Frame(window, bg=t.BG)
     scroll.pack(fill="both", expand=True)
-    places = tk.Frame(scroll, bg=t.PANEL, pady=8)
+    places = tk.Frame(scroll, bg=t.PANEL, pady=5)
     places.pack(side="left", fill="y")
     tk.Frame(scroll, width=1, bg=t.LINE).pack(side="left", fill="y")
     tk.Label(places, text="PLACES", fg=t.MUTED, bg=t.PANEL,
-             font=(t.PIXEL, 8)).pack(anchor="w", padx=8, pady=(0, 8))
+             font=(t.PIXEL, 8)).pack(anchor="w", padx=8, pady=(0, 5))
     def place_button(frame, label, path):
         control = tk.Button(frame, text=label, anchor="w", bg=t.PANEL, fg=t.INK,
-                            relief="flat", padx=8, pady=5, command=lambda: browse(path))
+                            relief="flat", padx=8, pady=3, command=lambda: browse(path))
         control.pack(fill="x")
         place_controls[path] = control
 
@@ -386,7 +386,7 @@ def open_files(parent, directory=None):
         if path.is_dir():
             place_button(places, label, path)
     tk.Label(places, text="DEVICES", fg=t.MUTED, bg=t.PANEL,
-             font=(t.PIXEL, 8)).pack(anchor="w", padx=5, pady=(18, 6))
+             font=(t.PIXEL, 8)).pack(anchor="w", padx=8, pady=(10, 5))
     place_button(places, "Filesystem", Path("/"))
     for media in (Path("/media"), Path("/run/media") / home.name):
         if media.is_dir():
