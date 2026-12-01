@@ -11,6 +11,10 @@ for item in "$@"; do
     [[ $(dpkg-deb -f "$item" Package) == ace-os-desktop ]]
     packages+=("$item")
 done
+previous=${ACE_PREVIOUS_CHANNEL:-}
+if [[ -n "$previous" ]]; then
+    previous=$(realpath -e "$previous")
+fi
 mkdir -- "$out"
 cd "$out"
 mkdir -p pool/main dists/preview/main/binary-amd64
@@ -36,6 +40,16 @@ apt-ftparchive -o APT::FTPArchive::Release::Origin=AceMedia \
 for algorithm in SHA256 SHA512; do
     paths="$(dirname "$index")/by-hash/$algorithm"
     mkdir -p "$paths"
+    prior="$previous/$(dirname "$index")/by-hash/$algorithm"
+    if [[ -n "$previous" && -d "$prior" ]]; then
+        for source in "$prior"/*; do
+            [[ -f "$source" && ! -L "$source" ]] || continue
+            name=$(basename "$source")
+            digest=$("${algorithm,,}sum" "$source")
+            [[ "$name" == "${digest%% *}" ]] || continue
+            install -m644 "$source" "$paths/$name"
+        done
+    fi
     for source in "$index" "$index.gz"; do
         checksum=$("${algorithm,,}sum" "$source")
         install -m644 "$source" "$paths/${checksum%% *}"
