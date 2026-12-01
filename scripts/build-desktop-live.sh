@@ -92,6 +92,13 @@ if [[ -n ${ACE_STEAM_DISK_UUID:-} ]]; then
     printf '\nUUID=%s /var/lib/ace-steam ext4 nofail,nodev,nosuid,x-systemd.automount,x-systemd.device-timeout=4s 0 0\n' \
         "$ACE_STEAM_DISK_UUID" >>root/etc/fstab
 fi
+if [[ ! -x root/usr/bin/pdftoppm ]]; then
+    cp -L /etc/resolv.conf root/etc/resolv.conf
+    chroot root apt-get -o APT::Update::Error-Mode=any update
+    chroot root env DEBIAN_FRONTEND=noninteractive apt-get -y --no-install-recommends install poppler-utils
+    chroot root apt-get clean
+    : >root/etc/resolv.conf
+fi
 if [[ ${ACE_STORE:-0} == 1 ]]; then
     install -Dm644 "$repo/prototype/store-appstream.conf" root/etc/apt/apt.conf.d/90ace-store-appstream
     cp -L /etc/resolv.conf root/etc/resolv.conf
