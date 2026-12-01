@@ -4,11 +4,13 @@ import os
 from pathlib import Path
 import queue
 import subprocess
+import stat
 import threading
 import tkinter as tk
 from tkinter import simpledialog, ttk
+import zipfile
 
-from . import dialog, theme as t
+from . import dialog, file_preview, theme as t
 
 
 def copy_file(source, destination, cancelled, report):
@@ -144,6 +146,32 @@ def open_files(parent, directory=None):
     def selected():
         return [entries[int(index)] for index in listing.selection()]
 
+    def preview_selected(event=None):
+        choice = selected()
+        if len(choice) != 1:
+            return "break"
+        item = choice[0]
+        try:
+            details = item.lstat()
+        except OSError as error:
+            status.set(str(error))
+            return "break"
+
+        def read(limit):
+            descriptor = os.open(item, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW)
+            with os.fdopen(descriptor, "rb") as stream:
+                if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+                    raise ValueError("This item has no built-in preview.")
+                return stream.read(limit)
+
+        if stat.S_ISREG(details.st_mode) and item.suffix.casefold() == ".zip":
+            open_selected()
+        else:
+            kind = "Folder" if stat.S_ISDIR(details.st_mode) else "Link" if item.is_symlink() else "File"
+            file_preview.preview(window, item.name, details.st_size,
+                                 read if stat.S_ISREG(details.st_mode) else None, kind)
+        return "break"
+
     def open_selected(event=None):
         if event is not None and event.type == tk.EventType.ButtonPress:
             row = listing.identify_row(event.y)
@@ -156,6 +184,12 @@ def open_files(parent, directory=None):
         if item.is_dir():
             browse(item)
         elif item.is_file():
+            if item.suffix.casefold() == ".zip":
+                try:
+                    file_preview.browse_zip(window, item)
+                except (OSError, ValueError, zipfile.BadZipFile) as error:
+                    status.set(str(error))
+                return "break"
             try:
                 process = subprocess.Popen(["xdg-open", str(item)], stdout=subprocess.DEVNULL,
                                            stderr=subprocess.DEVNULL)
@@ -323,6 +357,8 @@ def open_files(parent, directory=None):
         menu.delete(0, "end")
         if row:
             menu.add_command(label="Open", command=open_selected)
+            menu.add_command(label="Quick preview", accelerator="Space", command=preview_selected,
+                             state="normal" if len(selected()) == 1 else "disabled")
             menu.add_command(label="Rename", command=rename, state="normal" if len(selected()) == 1 else "disabled")
             menu.add_command(label="Copy files", command=copy,
                              state="normal" if all(item.is_file() and not item.is_symlink() for item in selected()) else "disabled")
@@ -470,6 +506,7 @@ def open_files(parent, directory=None):
     listing.bind("<<TreeviewSelect>>", selection_changed)
     listing.bind("<Button-3>", context)
     listing.bind("<Return>", open_selected)
+    listing.bind("<space>", preview_selected)
     listing.bind("<Double-Button-1>", open_selected)
     listing.bind("<Control-c>", copy)
     listing.bind("<Control-v>", paste)
