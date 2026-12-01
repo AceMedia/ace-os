@@ -26,10 +26,13 @@ def install(packages, use_piwheels):
         raise SystemExit("Run this command inside a Python virtual environment.")
     if use_piwheels and not piwheels_eligible():
         raise SystemExit("piwheels requires a supported 32-bit Raspberry Pi OS and Python ABI.")
-    command = [sys.executable, "-m", "pip", "--isolated", "install"]
+    command = [sys.executable, "-m", "pip", "--isolated", "install",
+               "--index-url", "https://pypi.org/simple"]
     if use_piwheels:
         command += ["--extra-index-url", "https://www.piwheels.org/simple", "--only-binary=:all:"]
-    os.execv(sys.executable, command + ["--"] + packages)
+    # Host pip config must not opt in to additional indexes for this environment.
+    os.execve(sys.executable, command + ["--"] + packages,
+              {**os.environ, "PIP_CONFIG_FILE": os.devnull})
 
 
 def open_status(parent):
@@ -44,6 +47,7 @@ def open_status(parent):
     render = list(Path("/dev/dri").glob("renderD*"))
     rows = [
         ("Platform", f"{arch}  /  Python {platform.python_version()}"),
+        ("PyPI", "Available in a project virtual environment on all profiles with Python and pip."),
         ("piwheels", "Eligible for opt-in installs in a virtual environment" if piwheels_eligible()
          else "Unavailable for this OS, architecture or Python version"),
         ("Steam", "Client found" if shutil.which("steam") else "Client absent from this live image"),
