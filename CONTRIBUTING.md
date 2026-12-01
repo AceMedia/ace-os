@@ -23,7 +23,7 @@ Use an AMD64 UEFI preview image from a maintainer, checking it against its suppl
 
 ```sh
 sudo apt install live-build debootstrap squashfs-tools xorriso grub-common grub-efi-amd64-bin \
-  mtools gdisk dosfstools cpio initramfs-tools-core
+  mtools gdisk dosfstools cpio initramfs-tools-core dpkg-dev imagemagick
 sudo bash scripts/build-preview-release.sh "$HOME/ace-dev-preview"
 ```
 

@@ -10,6 +10,13 @@ lb config --mode debian --distribution trixie --architectures amd64 --binary-ima
 mkdir -p config/package-lists config/includes.chroot/etc/lightdm/lightdm.conf.d config/includes.chroot/etc/skel config/includes.chroot/opt/ace-os
 cat >config/package-lists/ace.list.chroot <<'EOF'
 linux-image-amd64
+btm
+ripgrep
+jq
+tmux
+curl
+less
+nano
 live-boot
 live-config
 user-setup

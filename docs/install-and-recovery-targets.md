@@ -14,4 +14,25 @@ The boot medium should offer four routes: Start live, Install to drive, Recovery
 
 ## VM installation profiles
 
-I can choose Command line, Desktop / Lightweight or Desktop / Full when I install to the disposable VM disk. Each choice explains what it is best suited to. Command line boots to the console, Lightweight boots to the compact launcher and Full uses the desktop setup flow. The profiles currently share the same image contents. I am tracking dependency-aware component selection and a smaller base-only payload in [#27](https://github.com/AceMedia/ace-os/issues/27).
+I build the Command line profile from a separate Debian console filesystem. It has its own kernel, networking, package manager and shell tools, with no graphical session in that payload. The console starts with my ASCII Ace mark and a compact system overview. Run `ace-info` to show it again. I included `btm`, `rg`, `jq`, `tmux`, `curl`, `less` and `nano` in the defaults.
+
+On Desktop / Lightweight and Desktop / Full, the installer shows compatible optional apps and recommendations below the selected profile. The table estimates fit using architecture, available memory and a render-device check. It does not benchmark games or guarantee performance. Full can include Steam or IGA. The installer bundles the selected apps and dependency packages for offline installation. Network status shows local routing readiness and can pick up a wired link while a connection comes up. The Python row shows whether piwheels is eligible on the platform.
+
+I want later work to extend the catalogue beyond bundled apps, include package size and support app discovery from approved sources. The AMD64 preview does not qualify for the existing piwheels path. The VM installer still only accepts a designated empty QEMU fixture disk. [Installer issue #27](https://github.com/AceMedia/ace-os/issues/27)
+
+## Boot from a USB drive
+
+Check the preview ISO against its SHA-256 file. Use a boot-image writer with a spare USB drive and select that drive in the PC UEFI boot menu. Check the device before flashing because the writer replaces the USB contents. See the Surface preparation guide for the device-specific checks.
+
+| Ace boot menu | Use it to |
+| --- | --- |
+| **Live - full desktop** | Try the desktop and tools directly from the USB. |
+| **Live - lightweight launcher** | Start the lower-memory session. |
+| **Live - persistent desktop** | Keep changes with a configured Ace persistence volume. |
+| **Recovery - back up Windows files** | Open a plain NTFS source read-only, copy to a separate writable drive and verify the backup. |
+| **Ace AIO OS utilities** | Run a read-only system report or check the boot media. |
+| **Install to a drive (VM test)** | Install onto the designated empty test disk in QEMU. |
+
+I start with a verified backup before attempting repairs. Windows boot repair, BitLocker access and repair writes to real drives need dedicated validation.
+
+On my Windows QEMU preview I installed Command line and Full desktop onto separate disposable disks and booted each with the ISO detached. The console booted to `multi-user.target`, reported a network route and ran `btm -V`. LightDM, Xorg and Openbox were absent. Full installed Calculator Plus, IGA and Steam from the selected plan, then reached the desktop. I opened the corrected standalone IGA build on that installed VM. I also booted the image as an emulated USB drive and opened graphical Recovery from the Ace menu.

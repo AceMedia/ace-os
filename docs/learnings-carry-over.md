@@ -86,3 +86,9 @@ The Ace Pi has its own separate private backup repo so its setup can be rolled o
 ## How to use this doc
 
 When I lift a pattern from one of these islands into Ace OS, I note it here with a line on what I took and why. When I hit a trap, I add it to the traps list so the next layer does not walk into it. This doc should grow as the build does.
+
+## IGA and optional hardware
+
+I pulled the IGA address handling, WebEngine helpers and local start page into a standalone **IGA** browser. I pinned the reused uConsole source and ship its MIT licence alongside the optional Full desktop app. The start page links to my sites. [uConsole Ops App](https://github.com/AceMedia/aiov2_ctl/tree/1a94d7352d34fd4d79d328919f9f5ec9ff40fdde)
+
+I want the rails and antenna adapters as a separate, optional service. The UI should expose controls only after identifying compatible hardware. The x64 VM is useful for proving that missing hardware stays absent. Real rails and antenna validation still needs the uConsole. [Radio services #7](https://github.com/AceMedia/ace-os/issues/7)

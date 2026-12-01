@@ -16,15 +16,7 @@ release=$(basename "$kernel")
 release=${release#vmlinuz-}
 install -d root/usr/share/plymouth/themes/ace root/etc/initramfs-tools/conf.d
 theme=root/usr/share/plymouth/themes/ace
-install -m644 "$repo"/prototype/brand/{ace.plymouth,ace.script,logo.png} "$theme/"
-convert -background none -fill '#eeeef0' -font "$repo/prototype/brand/press-start-2p.ttf" \
-    -pointsize 17 label:'ACE AIO OS' PNG32:"$theme/title.png"
-colors=('#584120' '#3a5228' '#294f55' '#413352')
-for index in "${!colors[@]}"; do
-    convert -size 7x121 xc:none -fill "${colors[index]}" \
-        -draw 'rectangle 0,9 1,10 rectangle 4,27 6,29 rectangle 2,41 3,42 rectangle 1,76 3,78 rectangle 0,96 1,97 rectangle 4,118 6,120' \
-        PNG32:"$theme/drop-$index.png"
-done
+bash "$repo/scripts/ace-splash-assets.sh" "$theme"
 cp -L /etc/resolv.conf root/etc/resolv.conf
 printf '#!/bin/sh\nexit 101\n' >root/usr/sbin/policy-rc.d
 chmod 755 root/usr/sbin/policy-rc.d

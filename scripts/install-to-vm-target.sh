@@ -2,17 +2,42 @@
 # Invoked by the live installer's validated, root-owned socket service.
 set -euo pipefail
 device=$1
-profile=${2:-full}
+profile=$2
+shift 2
 [[ "$profile" == console || "$profile" == light || "$profile" == full ]]
 [[ $EUID == 0 && "$device" =~ ^/dev/vd[a-z]$ && -b "$device" ]]
 medium=/run/live/medium
 [[ $(findmnt -nro FSTYPE --mountpoint "$medium") == iso9660 ]]
-[[ -f "$medium/live/filesystem.squashfs" ]]
+payload="$medium/live/filesystem.squashfs"
+if [[ "$profile" == console ]]; then
+    [[ $# == 0 ]]
+    payload="$medium/install/console.squashfs"
+fi
+[[ -s "$payload" ]]
+steam=0
+for app in "$@"; do
+    if [[ "$profile:$app" == full:steam ]]; then
+        [[ -f "$medium/install/steam-component" ]]
+        steam=1
+        continue
+    fi
+    case "$profile:$app" in
+        light:galculator|light:mousepad|full:galculator|full:mousepad|full:ristretto|full:firefox-esr|full:iga) ;;
+        *) exit 2 ;;
+    esac
+    packages=("$medium/install/apps/$app/"*.deb)
+    [[ -f "${packages[0]}" && -f "$medium/install/apps/$app/Packages" ]]
+    if [[ $app == iga ]]; then
+        for file in iga.py browser.py iga.desktop LICENSE; do
+            [[ -f "$medium/install/apps/iga/$file" ]]
+        done
+    fi
+done
 scratch=$(mktemp -d)
 target="$scratch/root"
 esp="$scratch/efi"
 mkdir "$target" "$esp"
-trap 'mountpoint -q "$esp" && umount "$esp"; mountpoint -q "$target" && umount "$target"; rmdir "$esp" "$target" "$scratch"' EXIT
+trap 'if mountpoint -q "$target/proc"; then umount "$target/proc"; fi; if mountpoint -q "$esp"; then umount "$esp"; fi; if mountpoint -q "$target"; then umount "$target"; fi; rmdir "$esp" "$target" "$scratch"' EXIT
 
 printf 'ACE_PHASE Partitioning the VM disk…\n'
 sgdisk --clear --align-end --new=1:0:+128M --typecode=1:ef00 --change-name=1:'Ace EFI' \
@@ -27,7 +52,57 @@ mkfs.ext4 -q -L ACE_OS_ROOT "$root_partition"
 printf 'ACE_PHASE Copying the Ace system…\n'
 mount -t ext4 "$root_partition" "$target"
 mount -t vfat -o umask=0077 "$efi_partition" "$esp"
-unsquashfs -f -no-progress -processors 2 -d "$target" "$medium/live/filesystem.squashfs"
+unsquashfs -f -no-progress -processors 2 -d "$target" "$payload"
+
+if [[ "$profile" != console && $steam == 0 ]] && [[ -f "$medium/install/steam-component" ]]; then
+    printf 'ACE_PHASE Preparing the desktop without Steam…\n'
+    chroot "$target" env DEBIAN_FRONTEND=noninteractive dpkg --purge steam-installer
+fi
+
+if (( $# )); then
+    printf 'ACE_PHASE Installing the selected desktop apps…\n'
+    app_root=/tmp/ace-install-apps
+    install -dm755 "$target$app_root/lists"
+    sources="$target$app_root/sources.list"
+    : >"$sources"
+    packages=()
+    for app in "$@"; do
+        [[ $app == steam ]] && continue
+        mkdir "$target$app_root/$app"
+        cp -- "$medium/install/apps/$app/"{*.deb,Packages} "$target$app_root/$app/"
+        printf 'deb [trusted=yes] file:%s/%s ./\n' "$app_root" "$app" >>"$sources"
+        packages+=("$app")
+        if [[ $app == iga ]]; then
+            packages[-1]=python3-pyqt6.qtwebengine
+        fi
+    done
+    if (( ${#packages[@]} )); then
+        apt_options=(-o "Dir::Etc::sourcelist=$app_root/sources.list" -o Dir::Etc::sourceparts=-
+            -o "Dir::State::lists=$app_root/lists" -o Dpkg::Use-Pty=0)
+        mount -t proc proc "$target/proc"
+        printf '#!/bin/sh\nexit 101\n' >"$target/usr/sbin/policy-rc.d"
+        chmod 755 "$target/usr/sbin/policy-rc.d"
+        chroot "$target" apt-get "${apt_options[@]}" update
+        chroot "$target" env DEBIAN_FRONTEND=noninteractive apt-get "${apt_options[@]}" \
+            -y --no-install-recommends install "${packages[@]}"
+        rm -f "$target/usr/sbin/policy-rc.d"
+        umount "$target/proc"
+    fi
+    rm -r -- "$target$app_root"
+    for app in "$@"; do
+        if [[ $app == iga ]]; then
+            iga="$medium/install/apps/iga"
+            install -d "$target/opt/ace-os/iga"
+            install -m644 "$iga/"{iga.py,browser.py,LICENSE} "$target/opt/ace-os/iga/"
+            install -Dm644 "$iga/iga.desktop" "$target/usr/share/applications/iga.desktop"
+        fi
+    done
+fi
+install -d "$target/etc/ace-os"
+: >"$target/etc/ace-os/install-apps"
+if (( $# )); then
+    printf '%s\n' "$@" >"$target/etc/ace-os/install-apps"
+fi
 
 printf 'ACE_PHASE Setting up UEFI boot…\n'
 root_uuid=$(blkid -s UUID -o value "$root_partition")

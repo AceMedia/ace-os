@@ -10,6 +10,8 @@ import stat
 import struct
 import subprocess
 
+from install_profiles import valid_selection
+
 MARKER = Path("/sys/firmware/qemu_fw_cfg/by_name/opt/ace/installer/raw")
 SERIAL = "ACE-INSTALL-VM"
 
@@ -42,12 +44,12 @@ def eligible_disks():
     return candidates
 
 
-def install(target, profile):
+def install(target, profile, apps):
     if target not in {entry["path"] for entry in eligible_disks()}:
         report("error", "The selected disk is no longer an empty Ace VM target.")
         return
     tail = collections.deque(maxlen=6)
-    command = ["/bin/bash", "/opt/ace-os/install-to-vm-target.sh", target, profile]
+    command = ["/bin/bash", "/opt/ace-os/install-to-vm-target.sh", target, profile, *apps]
     with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) as proc:
         for line in proc.stdout:
             if line.startswith("ACE_PHASE "):
@@ -68,15 +70,16 @@ def main():
             return
         with peer.makefile("rb") as reader:
             request = json.loads(reader.readline(512))
-    if not isinstance(request, list) or len(request) not in (2, 3):
+    if not isinstance(request, list) or len(request) not in (2, 3, 4):
         report("error", "Invalid installer request.")
         return
     action, target = request[:2]
-    profile = request[2] if len(request) == 3 else "full"
+    profile = request[2] if len(request) >= 3 else "full"
+    apps = request[3] if len(request) == 4 else []
     if action == "disks":
         report("disks", eligible_disks())
-    elif action == "install" and isinstance(target, str) and profile in ("console", "light", "full"):
-        install(target, profile)
+    elif action == "install" and isinstance(target, str) and valid_selection(profile, apps):
+        install(target, profile, apps)
     else:
         report("error", "Invalid installer request.")
 

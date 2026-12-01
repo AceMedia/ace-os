@@ -11,19 +11,42 @@ efi=$6
 profile=${7:-full}
 [[ "$profile" == console || "$profile" == light || "$profile" == full ]]
 install -d "$target/boot/grub" "$target/boot/efi" "$target/etc/ace-os" "$(dirname "$efi")"
-install -m644 "$live"/vmlinuz-* "$target/boot/ace-vmlinuz"
-install -m644 "$live"/initrd.img-* "$target/boot/ace-initrd.img"
+if [[ "$profile" == console ]]; then
+    install -m644 "$target"/boot/vmlinuz-* "$target/boot/ace-vmlinuz"
+    install -m644 "$target"/boot/initrd.img-* "$target/boot/ace-initrd.img"
+else
+    install -m644 "$live"/vmlinuz-* "$target/boot/ace-vmlinuz"
+    install -m644 "$live"/initrd.img-* "$target/boot/ace-initrd.img"
+fi
 install -m644 "$brand"/{ace-theme.txt,ace.pf2,ace.png} "$target/boot/grub/"
 touch "$target/etc/ace-os/installed-vm"
 printf 'ace-os\n' >"$target/etc/hostname"
 printf '127.0.0.1 localhost\n127.0.1.1 ace-os\n::1 localhost ip6-localhost\n' >"$target/etc/hosts"
-chroot "$target" useradd --create-home --user-group --shell /bin/bash \
-    --groups audio,video,input,render,netdev ace
+groups=()
+if [[ "$profile" != console ]]; then
+    groups=(--groups audio,video,input,render,netdev)
+fi
+chroot "$target" useradd --create-home --user-group --shell /bin/bash "${groups[@]}" ace
 systemctl --root="$target" mask ssh.service ssh.socket
 printf '%s\n' "$profile" >"$target/etc/ace-os/install-profile"
 if [[ "$profile" == console ]]; then
     systemctl --root="$target" set-default multi-user.target
-    systemctl --root="$target" mask lightdm.service
+    info="$(dirname "$0")/ace-info"
+    if [[ ! -f "$info" ]]; then
+        info="$(dirname "$0")/../prototype/ace-info"
+    fi
+    install -Dm755 "$info" "$target/usr/bin/ace-info"
+    printf 'ACE AIO OS  /  COMMAND LINE\n\n' >"$target/etc/issue"
+    if [[ -f "$target/etc/update-motd.d/10-uname" ]]; then
+        chmod -x "$target/etc/update-motd.d/10-uname"
+    fi
+    printf 'Ace AIO OS console. Run ace-info to show system details.\n' >"$target/etc/motd"
+    install -d "$target/etc/profile.d"
+    cat >"$target/etc/profile.d/ace-console.sh" <<'EOF'
+case $- in
+    *i*) [ -t 1 ] && /usr/bin/ace-info --animate ;;
+esac
+EOF
     install -d "$target/etc/systemd/system/getty@tty1.service.d"
     cat >"$target/etc/systemd/system/getty@tty1.service.d/ace-vm.conf" <<'EOF'
 [Service]
@@ -39,7 +62,7 @@ cat >"$target/etc/fstab" <<EOF
 UUID=$root_uuid / ext4 defaults 0 1
 UUID=$esp_uuid /boot/efi vfat umask=0077 0 2
 EOF
-if [[ ! -f "$target/opt/ace-os/ace-session.sh" ]]; then
+if [[ "$profile" != console && ! -f "$target/opt/ace-os/ace-session.sh" ]]; then
     cat >"$target/etc/xdg/openbox/autostart" <<'EOF'
 if [ -f "$HOME/.config/ace-os/layout" ]; then
     python3 /opt/ace-os/shell.py &

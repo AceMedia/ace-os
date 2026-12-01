@@ -55,3 +55,9 @@ I went back into Isaac on the same GE-Proton 11-16 setup and played several shor
 I checked sound at the Windows output boundary. QEMU had an unmuted stereo playback stream, and a 24-second capture from that stream contained non-silent 44.1 kHz stereo audio during the playtest. I checked that the VM was sending audio to Windows. I did not judge speaker playback or measure frame rate.
 
 I left a fresh run paused in the starting room with full health, ready to resume.
+
+## Fresh desktop installations
+
+I can tick **Steam** under **Desktop / Full**. I recommend starting with the Valve Proton Steam provides, then selecting it per game under **Properties → Compatibility** if needed. Steam owns the default and per-game settings. GE-Proton is an optional alternative. My previous Isaac test used GE-Proton 11-16. I use the upstream release and its checksum when adding it to Steam, then restart the client. [Valve Proton](https://github.com/ValveSoftware/Proton#introduction) · [GE-Proton](https://github.com/GloriousEggroll/proton-ge-custom#native)
+
+I also want to offer Nexus Launcher for supported Xbox PC, Microsoft Store and PC Game Pass titles. The upstream AMD64 Linux AppImage is available as a separate download. Nexus uses its own runtime and Microsoft sign-in, so I want to verify the install and a game in Ace before bundling it. [Nexus Launcher](https://github.com/domsvoboda/nexus-launcher) · [Nexus Runtime](https://github.com/domsvoboda/nexus-runtime/releases)

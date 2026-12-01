@@ -6,6 +6,10 @@ I'm building Ace AIO OS as a modular Linux system for my PCs and smaller devices
 
 [Start here](CONTRIBUTING.md) to work from Windows, Linux or a Mac, run Ace in a browser preview, and use coding agents or MCP with the repo.
 
+## Boot, recover or diagnose from USB
+
+Use the first Ace menu to choose Live, Recovery, Utilities or Install. For personal files, start with Recovery and use a separate drive for the verified backup. [USB boot and recovery guide](docs/install-and-recovery-targets.md#boot-from-a-usb-drive)
+
 ## Try the x64 preview
 
 - Use the full desktop for the panel, search, widgets, App Store and working windows. The persistent live mode keeps desktop settings and installed apps on a separate virtual disk.

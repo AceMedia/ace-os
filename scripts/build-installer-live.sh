@@ -11,14 +11,21 @@ xorriso -osirrox on -indev "$base" -extract /live/filesystem.squashfs base.sqfs 
     -extract /sha256sum.txt manifest -extract /boot/grub/grub.cfg grub.cfg \
     -extract /boot/grub/ace-theme.txt ace-theme.txt
 unsquashfs -processors 8 -d root base.sqfs
-install -m644 "$repo"/prototype/{installer,installer_backend}.py root/opt/ace-os/
+install -m644 "$repo"/prototype/{installer,installer_backend,install_profiles}.py root/opt/ace-os/
 install -m644 "$repo"/scripts/{stage-installed-root,install-to-vm-target}.sh root/opt/ace-os/
+install -m644 "$repo/prototype/ace-info" root/opt/ace-os/ace-info
 cp -L /etc/resolv.conf root/etc/resolv.conf
 printf '#!/bin/sh\nexit 101\n' >root/usr/sbin/policy-rc.d
 chmod 755 root/usr/sbin/policy-rc.d
 chroot root apt-get -o Acquire::Check-Valid-Until=false update
 chroot root env DEBIAN_FRONTEND=noninteractive apt-get -y --no-install-recommends install \
     gdisk dosfstools squashfs-tools grub-common grub-efi-amd64-bin
+mkdir -p install
+if [[ -x root/usr/games/steam || -x root/usr/bin/steam ]]; then
+    touch install/steam-component
+fi
+bash "$repo/scripts/build-console-payload.sh" install/console.squashfs root/usr/share/keyrings/debian-archive-keyring.gpg
+bash "$repo/scripts/bundle-install-apps.sh" root install/apps
 chroot root apt-get clean
 rm -f root/usr/sbin/policy-rc.d
 : >root/etc/resolv.conf
@@ -66,8 +73,9 @@ grub-script-check boot/grub/grub.cfg
 mksquashfs root live/filesystem.squashfs -comp zstd -Xcompression-level 5 -processors 8 -no-progress
 grep -vE '(live/filesystem\.squashfs|boot/grub/(grub\.cfg|ace-theme\.txt))$' manifest >checksums
 sha256sum ./live/filesystem.squashfs ./boot/grub/{grub.cfg,ace-theme.txt} >>checksums
+find ./install -type f -print0 | sort -z | xargs -0 sha256sum >>checksums
 xorriso -indev "$base" -outdev "$iso" -boot_image any replay \
     -map live/filesystem.squashfs /live/filesystem.squashfs \
     -map boot/grub/grub.cfg /boot/grub/grub.cfg -map boot/grub/ace-theme.txt /boot/grub/ace-theme.txt \
-    -map checksums /sha256sum.txt -commit
+    -map install /install -map checksums /sha256sum.txt -commit
 sha256sum "$iso"
