@@ -66,6 +66,8 @@ def switcher(parent, button, workspace):
     menu = tk.Menu(parent, tearoff=False, bg=t.PANEL, fg=t.INK,
                    activebackground=t.ORANGE, activeforeground=t.BG, font=(t.BODY, 14))
 
+    parent.ace_window_menu = menu
+
     def show(event=None):
         menu.delete(0, "end")
         try:

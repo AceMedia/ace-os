@@ -3,7 +3,7 @@ import shutil
 import subprocess
 import tkinter as tk
 from pathlib import Path
-from desktop import capabilities, diagnostics, files, launcher, panel, settings, store, theme as t, wallpaper, widgets
+from desktop import appearance, capabilities, diagnostics, files, launcher, panel, settings, store, theme as t, wallpaper, widgets
 
 installed = Path("/etc/ace-os/installed-vm").is_file()
 persistent = installed or ("persistence-label=ACE_DESKTOP_RW" in Path("/proc/cmdline").read_text().split()
@@ -32,6 +32,10 @@ status = tk.StringVar(value=session_label)
 body = tk.Frame(root, bg=t.BG, padx=24 if light else 32, pady=18)
 popup = None
 panel_window = root if light else panel.dock(root)
+preferences = None if light else appearance.Appearance()
+if preferences is not None:
+    preferences.keep_taskbar_open = lambda: popup is not None and popup.winfo_exists()
+root.ace_appearance = preferences
 
 
 def show_apps(event=None):
@@ -62,7 +66,7 @@ def show_desktop():
 
 top_panel = panel.build(panel_window, logo, show_apps, None if light else show_desktop, root)
 if panel_window is not root:
-    panel.reserve(panel_window, top_panel)
+    panel.reserve(panel_window, top_panel, preferences)
 body.pack(fill="both", expand=True)
 tk.Label(body, text="LIGHTWEIGHT SESSION" if light else "DESKTOP WORKSPACE",
          bg=t.BG, fg=t.MUTED, font=(t.PIXEL, 10)).pack(anchor="w")
@@ -121,7 +125,8 @@ else:
                       sticky="nsew", padx=4, pady=4)
 
     cards.bind("<Configure>", arrange)
-    wallpaper.build(body).pack(fill="both", expand=True, pady=(12, 0))
+    backdrop, preferences.refresh = wallpaper.build(body, preferences)
+    backdrop.pack(fill="both", expand=True, pady=(12, 0))
 
 tk.Label(root, textvariable=status, bg=t.PANEL, fg=t.MUTED, font=(t.BODY, 12),
          padx=22, pady=6, anchor="w").pack(side="bottom", fill="x")

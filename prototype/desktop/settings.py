@@ -162,6 +162,9 @@ def open_settings(parent, persistent=False):
     tk.Button(session, text="Restart", command=lambda: power("reboot")).pack(side="left", padx=(0, 8))
     tk.Button(session, text="Shut down", command=lambda: power("poweroff")).pack(side="left")
     tk.Button(session, text="Sound", command=lambda: sound.open_sound(window)).pack(side="left", padx=8)
+    appearance = getattr(parent, "ace_appearance", None)
+    if appearance is not None:
+        tk.Button(session, text="Desktop appearance", command=lambda: appearance.open(window)).pack(side="left")
     window.protocol("WM_DELETE_WINDOW", close)
     window.bind("<Escape>", lambda _: close())
     window.bind("<Return>", lambda _: finish(True) if pending is not None else change())

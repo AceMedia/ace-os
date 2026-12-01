@@ -52,33 +52,54 @@ def build(root, logo, toggle, show_desktop, workspace):
     tick()
     return panel
 
-def reserve(window, panel):
+def reserve(window, panel, appearance):
     """Keep the bottom panel outside the area used by maximized windows."""
     previous = None
+    edge = 3
+    tick = 0
+    screen = None
 
     def position():
-        nonlocal previous
+        nonlocal previous, tick, screen
         try:
             if window.winfo_ismapped():
-                display = subprocess.check_output(["xrandr", "--current"], text=True, timeout=2)
-                size = re.search(r"current (\d+) x (\d+)", display)
-                if size is not None:
-                    width, screen_height = map(int, size.groups())
-                    height = panel.winfo_rooty() - window.winfo_rooty() + panel.winfo_reqheight()
-                    if previous != (width, screen_height, height):
+                if tick % 10 == 0:
+                    display = subprocess.check_output(["xrandr", "--current"], text=True, timeout=2)
+                    size = re.search(r"current (\d+) x (\d+)", display)
+                    if size is not None:
+                        screen = tuple(map(int, size.groups()))
+                tick += 1
+                if screen is not None:
+                    width, screen_height = screen
+                    full_height = 2 + panel.winfo_reqheight()
+                    auto = appearance.values["autohide"]
+                    was_open = previous is not None and previous[2] > edge
+                    threshold = full_height if was_open else edge
+                    menu = getattr(window, "ace_window_menu", None)
+                    menu_open = appearance.keep_taskbar_open() or (menu is not None and menu.winfo_ismapped())
+                    visible = not auto or menu_open or window.winfo_pointery() >= screen_height - threshold
+                    height = full_height if visible else edge
+                    reserved = 0 if auto else full_height
+                    state = (width, screen_height, height, reserved)
+                    if previous != state:
                         info = subprocess.check_output(
                             ["xwininfo", "-name", window.title()], text=True, timeout=2)
                         window_id = re.search(r"Window id: (0x[0-9a-f]+)", info)
                         if window_id is not None:
+                            if visible:
+                                panel.pack(fill="x")
+                                window.lift()
+                            else:
+                                panel.pack_forget()
                             window.geometry(f"{width}x{height}+0+{max(0, screen_height - height)}")
                             subprocess.run(
                                 ["xprop", "-id", window_id[1], "-f", "_NET_WM_STRUT_PARTIAL", "32c",
                                  "-set", "_NET_WM_STRUT_PARTIAL",
-                                 f"0, 0, 0, {height}, 0, 0, 0, 0, 0, 0, 0, {width - 1}"],
+                                 f"0, 0, 0, {reserved}, 0, 0, 0, 0, 0, 0, 0, {width - 1}"],
                                 check=True, timeout=2)
-                            previous = (width, screen_height, height)
+                            previous = state
         except (OSError, subprocess.SubprocessError):
             pass
-        window.after(1200, position)
+        window.after(125, position)
 
     position()

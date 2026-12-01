@@ -1,0 +1,74 @@
+"""Wallpaper and taskbar preferences for the full desktop."""
+import json
+import shutil
+import tkinter as tk
+from pathlib import Path
+from tkinter import filedialog
+
+from . import theme as t
+
+
+class Appearance:
+    def __init__(self):
+        self.folder = Path.home() / ".config/ace-os"
+        self.picture = self.folder / "wallpaper.png"
+        self.preferences = self.folder / "appearance.json"
+        self.values = {"picture": False, "autohide": False}
+        try:
+            stored = json.loads(self.preferences.read_text())
+            for key in self.values:
+                if isinstance(stored.get(key), bool):
+                    self.values[key] = stored[key]
+        except (OSError, ValueError, AttributeError):
+            pass
+        self.refresh = lambda: None
+
+    def update(self, key, value):
+        values = {**self.values, key: value}
+        self.folder.mkdir(parents=True, exist_ok=True)
+        temporary = self.preferences.with_suffix(".new")
+        temporary.write_text(json.dumps(values))
+        temporary.replace(self.preferences)
+        self.values = values
+        self.refresh()
+
+    def open(self, parent):
+        window = tk.Toplevel(parent, bg=t.BG)
+        window.title("Desktop appearance")
+        window.resizable(False, False)
+        frame = tk.Frame(window, bg=t.BG, padx=24, pady=22)
+        frame.pack(fill="both", expand=True)
+        tk.Label(frame, text="DESKTOP APPEARANCE", fg=t.ORANGE, bg=t.BG,
+                 font=(t.PIXEL, 11)).pack(anchor="w", pady=(0, 18))
+        status = tk.StringVar()
+        hide = tk.BooleanVar(value=self.values["autohide"])
+
+        def apply(key, value):
+            try:
+                self.update(key, value)
+                status.set("Saved.")
+            except OSError as error:
+                status.set(str(error))
+                hide.set(self.values["autohide"])
+
+        def choose():
+            path = filedialog.askopenfilename(parent=window, title="Choose a wallpaper",
+                                              filetypes=[("Images", "*.png *.gif *.ppm *.pgm")])
+            if not path:
+                return
+            try:
+                tk.PhotoImage(master=window, file=path)
+                self.folder.mkdir(parents=True, exist_ok=True)
+                temporary = self.picture.with_suffix(".new")
+                shutil.copyfile(path, temporary)
+                temporary.replace(self.picture)
+                apply("picture", True)
+            except (OSError, tk.TclError) as error:
+                status.set(str(error))
+
+        tk.Button(frame, text="Choose wallpaper…", command=choose).pack(anchor="w", pady=4)
+        tk.Button(frame, text="Restore Ace dither", command=lambda: apply("picture", False)).pack(anchor="w", pady=4)
+        tk.Checkbutton(frame, text="Automatically hide taskbar", variable=hide,
+                       command=lambda: apply("autohide", hide.get()), bg=t.BG, fg=t.INK,
+                       selectcolor=t.PANEL, activebackground=t.BG, activeforeground=t.INK).pack(anchor="w", pady=8)
+        tk.Label(frame, textvariable=status, bg=t.BG, fg=t.CYAN, wraplength=320).pack(anchor="w")
