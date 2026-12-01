@@ -25,10 +25,15 @@ columns=80
 animate=0
 if [ -t 1 ]; then
     size=$(stty size </dev/tty 2>/dev/null || :)
+    rows=${size%% *}
     columns=${size##* }
     columns=${columns:-80}
     case "$columns" in *[!0-9]*|0) columns=80 ;; esac
-    if [ "${TERM:-dumb}" != dumb ] && [ "${1:-}" != "--static" ]; then
+    case "$rows" in
+        ""|*[!0-9]*) rows=0 ;;
+    esac
+    if [ "${TERM:-dumb}" != dumb ] && [ "${1:-}" != "--static" ] &&
+        [ "$rows" -ge 18 ] && [ "$columns" -ge 49 ]; then
         animate=1
     fi
     if [ -z "${NO_COLOR:-}" ] && [ "${TERM:-dumb}" != dumb ]; then
@@ -56,7 +61,73 @@ printf '\n'
     printf '%s\t%s\n' Processor "${cpu:-$(uname -m)}" Cores "$(getconf _NPROCESSORS_ONLN) logical" \
         Memory "$memory" Storage "$storage" Network "$network"
 } | awk -F '\t' -v logo="$logo" -v columns="$columns" -v accent="$accent" -v muted="$muted" -v lime="$lime" -v violet="$violet" -v reset="$reset" -v animate="$animate" '
-    function reveal() { if (animate) { fflush(); system("sleep 0.03") } }
+    function voxel(x, y, z, glyph, material,    tx, ty, depth, scale, col, row, cell) {
+        tx = x*yaw_cos + z*yaw_sin
+        depth = -x*yaw_sin + z*yaw_cos
+        ty = y*pitch_cos - depth*pitch_sin
+        depth = y*pitch_sin + depth*pitch_cos
+        scale = 85/(85-depth)
+        col = int(24 + tx*scale + 0.5)
+        row = int(8 + ty*scale/2 + 0.5)
+        if (col < 1 || col > 47 || row < 1 || row > height) return
+        cell = row SUBSEP col
+        if (!(cell in depths) || depth > depths[cell]) {
+            depths[cell] = depth
+            glyphs[cell] = glyph
+            materials[cell] = material
+        }
+    }
+
+    function spin(    frame, amount, angle, tilt, row, col, cell, old, output, glyph, material) {
+        for (row=1; row<=height; row++) printf "\n"
+        for (frame=0; frame<45; frame++) {
+            # Smooth acceleration at the start and a gentle settle at the end.
+            amount = frame/44
+            angle = 6.283185307 * (amount*amount*(3-2*amount))
+            tilt = 0.24*sin(3.141592654*amount)
+            yaw_cos = cos(angle)
+            yaw_sin = sin(angle)
+            pitch_cos = cos(tilt)
+            pitch_sin = sin(tilt)
+            for (cell in depths) {
+                delete depths[cell]
+                delete glyphs[cell]
+                delete materials[cell]
+            }
+            for (row=1; row<=height; row++) {
+                for (col=1; col<=length(lines[row]); col++) {
+                    glyph = substr(lines[row], col, 1)
+                    if (glyph == " ") continue
+                    voxel(col-24, 2*(row-8), -3, glyph, muted)
+                    voxel(col-24, 2*(row-8), 0, ":", violet)
+                    voxel(col-24, 2*(row-8), 3, glyph, accent)
+                }
+            }
+            output = sprintf("\033[%dA", height)
+            for (row=1; row<=height; row++) {
+                output = output "\033[K" sprintf("%*s", margin, "")
+                old = ""
+                for (col=1; col<=47; col++) {
+                    cell = row SUBSEP col
+                    if (!(cell in glyphs)) {
+                        output = output " "
+                        continue
+                    }
+                    material = materials[cell]
+                    if (material != old) {
+                        output = output material
+                        old = material
+                    }
+                    output = output glyphs[cell]
+                }
+                output = output reset "\n"
+            }
+            printf "%s", output
+            fflush()
+            system("sleep 0.055")
+        }
+        printf "\033[%dA", height
+    }
     BEGIN {
         height=split(logo, lines, "\n")
         side=columns >= 70
@@ -64,11 +135,13 @@ printf '\n'
         margin=side ? int((columns-105)/4) : 0
         if (margin < 0) margin=0
         if (margin > 18) margin=18
-        if (!side) for (i=1; i<=height; i++) { print accent lines[i] reset; reveal() }
+        if (animate) spin()
+        clear_line=animate ? "\033[K" : ""
+        if (!side) for (i=1; i<=height; i++) print clear_line accent lines[i] reset
     }
     {
         if (side) {
-            printf "%*s%s%-47s%s    ", margin, "", accent, lines[NR], reset
+            printf "%s%*s%s%-47s%s    ", clear_line, margin, "", accent, lines[NR], reset
         }
         if (NF == 2) {
             label=$1
@@ -82,13 +155,11 @@ printf '\n'
         } else {
             printf "%s%s%s\n", NR == 1 ? accent : violet, (side && columns < 90 && NR == 2 ? "  SYSTEM STATUS" : $1), reset
         }
-        reveal()
     }
     END {
         if (side) for (i=NR+1; i<=height; i++) {
-            printf "%*s%s%s%s\n", margin, "", accent, lines[i], reset
-            reveal()
-        }
+            printf "%s%*s%s%s%s\n", clear_line, margin, "", accent, lines[i], reset
+            }
     }
 '
 printf '\n%s\n\n' 'Commands   ace-info  •  btm  •  rg  •  jq  •  tmux'
