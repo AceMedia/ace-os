@@ -363,7 +363,8 @@ def main():
         apps = [key for key in compatible(profile.get()) if selections[key].get()]
         details = ", ".join(APPS[key][0] for key in apps) or "None"
         if dialog.confirm(root, "Confirm VM disk installation",
-                          f"Partition {chosen} and install {PROFILES[profile.get()][0]}?\n\nOptional apps: {details}", "Install"):
+                          f"Partition {chosen} and install {PROFILES[profile.get()][0]}?\n\n"
+                          f"Optional apps: {details}\n{size_summary(apps)}", "Install"):
             state.set("Starting installation…")
             request("install", chosen, apps)
 

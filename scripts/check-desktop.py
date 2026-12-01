@@ -4,6 +4,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+from threading import Event
 import tkinter as tk
 from collections import deque
 from unittest.mock import patch
@@ -13,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "prototype"))
 
 from desktop import appearance, feedback, files, notifications, panel, release_channel, theme, theme_icon, updates, wallpaper, window_style
 from quick_tools import verify
+from install_profiles import bundle_sizes, selected_bundle_sizes
 
 
 def children(widget):
@@ -90,6 +92,33 @@ def main():
             reloaded = appearance.Appearance(workspace / "settings").values
             if reloaded["window_style"] != custom or reloaded["window_presets"] != {"Blue trim": custom}:
                 raise SystemExit("Custom window settings or preset failed to reload")
+
+            bundle = workspace / "bundle"
+            bundle.mkdir()
+            (bundle / "Packages").write_text(
+                "Package: ace-fixture\nVersion: 1\nArchitecture: all\nSize: 42\nInstalled-Size: 8\n"
+            )
+            index = bundle_sizes(bundle)
+            if selected_bundle_sizes(["one", "two", "steam"], {"one": index, "two": index}) != (42, 8192, ["steam"]):
+                raise SystemExit("Installer sizes double-counted a shared package")
+
+            source = workspace / "copy-source"
+            destination = workspace / "copy-destination"
+            source.write_bytes(b"x" * (2 * 1024 * 1024))
+            stopped = Event()
+            try:
+                files.copy_file(source, destination, stopped, lambda _: stopped.set())
+            except InterruptedError:
+                pass
+            else:
+                raise SystemExit("Ace Files did not interrupt a copy")
+            if destination.exists() or source.stat().st_size != 2 * 1024 * 1024:
+                raise SystemExit("Ace Files left a partial file or changed the source")
+            stopped.clear()
+            progress = []
+            files.copy_file(source, destination, stopped, progress.append)
+            if destination.read_bytes() != source.read_bytes() or sum(progress) != source.stat().st_size:
+                raise SystemExit("Ace Files copy progress or retry failed")
 
             payload = workspace / "payload"
             payload.mkdir()
