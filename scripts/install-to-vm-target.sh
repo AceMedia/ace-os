@@ -21,16 +21,17 @@ for app in "$@"; do
         steam=1
         continue
     fi
-    if [[ "$profile:$app" == full:ge-proton || "$profile:$app" == full:nexus ]]; then
+    if [[ "$profile:$app" == full:ge-proton ]]; then
         [[ -f /opt/ace-os/ace-gaming.py ]]
         continue
     fi
     case "$profile:$app" in
-        light:galculator|light:mousepad|full:galculator|full:mousepad|full:ristretto|full:firefox-esr|full:iga) ;;
+        light:galculator|light:mousepad|full:galculator|full:mousepad|full:ristretto|full:firefox-esr|full:iga|full:nexus) ;;
         *) exit 2 ;;
     esac
     packages=("$medium/install/apps/$app/"*.deb)
     [[ -f "${packages[0]}" && -f "$medium/install/apps/$app/Packages" ]]
+    if [[ $app == nexus ]]; then [[ -f /opt/ace-os/ace-gaming.py ]]; fi
     if [[ $app == iga ]]; then
         for file in iga.py browser.py iga.desktop LICENSE; do
             [[ -f "$medium/install/apps/iga/$file" ]]
@@ -74,13 +75,15 @@ if (( $# )); then
     : >"$sources"
     packages=()
     for app in "$@"; do
-        [[ $app == steam || $app == ge-proton || $app == nexus ]] && continue
+        [[ $app == steam || $app == ge-proton ]] && continue
         mkdir "$target$app_root/$app"
         cp -- "$medium/install/apps/$app/"{*.deb,Packages} "$target$app_root/$app/"
         printf 'deb [trusted=yes] file:%s/%s ./\n' "$app_root" "$app" >>"$sources"
         packages+=("$app")
         if [[ $app == iga ]]; then
             packages[-1]=python3-pyqt6.qtwebengine
+        elif [[ $app == nexus ]]; then
+            packages[-1]=libnss3
         fi
     done
     if (( ${#packages[@]} )); then

@@ -67,3 +67,10 @@ I also want to offer Nexus Launcher for supported Xbox PC, Microsoft Store and P
 When I tick **Steam** under **Desktop / Full**, my first Steam launch from Ace Start asks Steam to install Valve Proton Experimental. I can reopen **Valve Proton setup** from Start to retry. Steam handles the download and the choice of compatibility tool.
 
 **GE-Proton** is a separate tick that requires Steam. I open **GE-Proton setup** to download and verify GE-Proton 11-16, then restart Steam and select it under the game properties. **Nexus Launcher** is independent of Steam. Its first launch downloads and verifies the upstream AMD64 AppImage. Nexus handles Xbox PC compatibility, runtime setup and Microsoft sign-in.
+
+
+### December VM checks
+
+I installed the full desktop with all three gaming choices selected and booted from the virtual disk. On my signed-in preview, Steam downloaded Valve Proton Experimental and listed it alongside GE-Proton. I tried The Binding of Isaac with GE-Proton. Steam marked it as running, but I did not get a playable window.
+
+I also installed Nexus on its own and reached the first-run setup screen from Ace Start. I bundled Debian's NSS and NSPR libraries to fix the clean-install launch. Nexus detected that the desktop had no Secret Service keyring, so Microsoft sign-in and Xbox gameplay still need testing.
