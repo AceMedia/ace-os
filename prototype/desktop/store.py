@@ -9,7 +9,7 @@ import threading
 import tkinter as tk
 from tkinter import filedialog, ttk
 import webbrowser
-from . import dialog, theme as t
+from . import capabilities, dialog, files, theme as t
 from .catalogue import APPS
 
 
@@ -34,12 +34,29 @@ def open_store(parent):
     window = t.app_window(parent)
     parent._ace_store = window
     window.title("Ace Store")
-    window.geometry(f"{min(650, window.winfo_screenwidth()-24)}x{min(425, window.winfo_screenheight()-48)}")
+    window.geometry(f"{min(780, window.winfo_screenwidth()-24)}x{min(535, window.winfo_screenheight()-48)}")
     frame = tk.Frame(window, bg=t.BG)
     frame.pack(fill="both", expand=True)
     tk.Label(frame, text="ACE STORE", font=(t.PIXEL, 14), bg=t.BG, fg=t.ORANGE).pack(anchor="w")
-    tk.Label(frame, text="Apps from the signed Debian archive", font=(t.BODY, 15),
+    tk.Label(frame, text="Discover apps and games", font=(t.BODY, 15),
              bg=t.BG, fg=t.MUTED).pack(anchor="w", pady=(8, 14))
+    featured = tk.Frame(frame, bg=t.PANEL, padx=16, pady=12)
+    featured.pack(fill="x", pady=(0, 10))
+    tk.Label(featured, text="BUILT FOR ACE", bg=t.PANEL, fg=t.CYAN,
+             font=(t.PIXEL, 11)).pack(anchor="w")
+    tk.Button(featured, text="Ace Files", command=lambda: files.open_files(parent)).pack(side="left", pady=(6, 0))
+    tk.Button(featured, text="Python & device support",
+              command=lambda: capabilities.open_status(parent)).pack(side="left", padx=8, pady=(6, 0))
+
+    filters = tk.Frame(frame, bg=t.BG, pady=7)
+    filters.pack(fill="x")
+    query = tk.StringVar()
+    category = tk.StringVar(value="All apps")
+    tk.Label(filters, text="Search apps", bg=t.BG, fg=t.INK).pack(side="left", padx=(8, 6))
+    search = tk.Entry(filters, textvariable=query, bg=t.PANEL, fg=t.INK, insertbackground=t.INK)
+    search.pack(side="left", fill="x", expand=True, ipady=4)
+    ttk.Combobox(filters, textvariable=category, values=("All apps", "Games"),
+                 state="readonly", width=11).pack(side="left", padx=8)
     package_service = Path("/run/ace-store.sock").is_socket()
     status = tk.StringVar(value="" if package_service else
                           "Start the persistent desktop or installed VM to manage apps.")
@@ -100,9 +117,12 @@ def open_store(parent):
     rows.bind("<Configure>", lambda _: canvas.configure(scrollregion=canvas.bbox("all")))
     canvas.bind("<Configure>", lambda event: canvas.itemconfigure(rows_id, width=event.width))
 
+    cards = {}
+    empty = tk.Label(rows, text="No apps match your search.", bg=t.BG, fg=t.MUTED, pady=16)
+    games = {"supertuxkart", "wesnoth"}
     for key, (name, description, _) in APPS.items():
         row = tk.Frame(rows, bg=t.PANEL, padx=12, pady=8)
-        row.pack(fill="x", pady=3)
+        cards[key] = row
         tk.Label(row, text=name, bg=t.PANEL, fg=t.INK, font=(t.BODY, 16)).pack(side="left")
         tk.Label(row, text=description, bg=t.PANEL, fg=t.MUTED,
                  font=(t.BODY, 12)).pack(side="left", padx=12)
@@ -115,6 +135,25 @@ def open_store(parent):
         fields[key] = (button, remove_button)
     tk.Label(frame, textvariable=status, wraplength=590, justify="left", bg=t.BG,
              fg=t.CYAN, font=(t.BODY, 12)).pack(anchor="w", pady=10)
+
+    def filter_apps(*_):
+        terms = query.get().casefold().split()
+        empty.pack_forget()
+        count = 0
+        for key, row in cards.items():
+            row.pack_forget()
+            name, description, _ = APPS[key]
+            haystack = f"{key} {name} {description}".casefold()
+            if (category.get() != "Games" or key in games) and all(term in haystack for term in terms):
+                row.pack(fill="x", pady=3)
+                count += 1
+        if not count:
+            empty.pack()
+        canvas.yview_moveto(0)
+
+    query.trace_add("write", filter_apps)
+    category.trace_add("write", filter_apps)
+    filter_apps()
 
     def poll():
         nonlocal active

@@ -10,6 +10,8 @@ APPS = {
     "kdenlive": ("Kdenlive", "Multitrack video editor", "kdenlive"),
     "audacity": ("Audacity", "Audio recording and editing", "audacity"),
     "vlc": ("VLC", "Video, audio and network streams", "vlc"),
+    "supertuxkart": ("SuperTuxKart", "Arcade kart racing", "supertuxkart"),
+    "wesnoth": ("Battle for Wesnoth", "Turn-based fantasy strategy", "wesnoth"),
     "mpv": ("mpv", "Lightweight media player", "mpv"),
 }
 
