@@ -1,4 +1,27 @@
-"""Curated apps from the signed Debian archive."""
+"""Featured apps and search of the configured APT catalogue."""
+import re
+import subprocess
+
+PACKAGE_NAME = re.compile(r"[a-z0-9][a-z0-9+.-]{1,127}", re.ASCII)
+
+
+def search_apt(text, limit=80):
+    terms = text.strip().split()[:8]
+    if not terms:
+        return []
+    result = subprocess.run(
+        ["apt-cache", "search", "--", *(re.escape(term) for term in terms)],
+        capture_output=True, text=True, check=True, timeout=15,
+    )
+    matches = []
+    for line in result.stdout.splitlines():
+        key, separator, description = line.partition(" - ")
+        if separator and PACKAGE_NAME.fullmatch(key):
+            matches.append((key, description))
+    query = " ".join(terms).casefold()
+    matches.sort(key=lambda item: (item[0] != query, not item[0].startswith(query), item[0]))
+    return matches[:limit]
+
 APPS = {
     "galculator": ("Calculator Plus", "Scientific calculator", "galculator"),
     "mousepad": ("Mousepad", "Tabbed plain-text editor", "mousepad"),

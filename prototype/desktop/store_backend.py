@@ -6,10 +6,9 @@ import shutil
 import socket
 import struct
 import subprocess
-import sys
 from pathlib import Path
 from . import release_channel
-from .catalogue import APPS, MODULES
+from .catalogue import APPS, MODULES, PACKAGE_NAME
 
 
 def reply(ok, message):
@@ -49,7 +48,7 @@ def main():
         with peer.makefile("rb") as stream:
             action, key = json.loads(stream.readline(512))
     update_action = action in ("refresh", "upgrade") and key == ""
-    app_action = action in ("install", "remove") and isinstance(key, str) and key in APPS
+    app_action = action in ("install", "remove") and isinstance(key, str) and PACKAGE_NAME.fullmatch(key) and not key.startswith("ace-")
     module_action = action == "remove-module" and isinstance(key, str) and key in MODULES
     release_action = action == "check-ace" and key == "" or (
         action == "install-ace" and isinstance(key, str) and release_channel.VERSION.fullmatch(key)
@@ -67,23 +66,27 @@ def main():
         return update_packages(action)
     if action in ("remove", "remove-module"):
         # dpkg refuses to break reverse dependencies and only removes this package.
-        package = key if module_action else key + ":amd64"
-        result = subprocess.run(["dpkg", "--remove", package], capture_output=True,
+        metadata = subprocess.run(["dpkg-query", "-W", "-f=${Essential} ${Protected} ${Priority}", "--", key],
+                                  capture_output=True, text=True, timeout=10)
+        if metadata.returncode or set(metadata.stdout.split()) & {"yes", "required", "important"}:
+            return reply(False, "Ace Store cannot remove a protected or missing package.")
+        result = subprocess.run(["dpkg", "--remove", "--", key], capture_output=True,
                                 text=True, timeout=200)
         if result.returncode:
             return reply(False, (result.stderr or result.stdout).strip()[-450:])
-        name = MODULES[key] if module_action else APPS[key][0]
+        name = MODULES[key] if module_action else APPS.get(key, (key,))[0]
         return reply(True, f"{name} removed.")
+    architecture = subprocess.check_output(["dpkg", "--print-architecture"], text=True, timeout=10).strip()
     commands = [
-        ["apt-get", "-o", "Acquire::Check-Valid-Until=false", "update"],
-        ["apt-get", "-y", "--no-remove", "--no-install-recommends", "install", key + ":amd64"],
+        ["apt-get", "-o", "APT::Update::Error-Mode=any", "update"],
+        ["apt-get", "-y", "--no-remove", "--no-install-recommends", "install", "--", f"{key}:{architecture}"],
     ]
     for command in commands:
         result = subprocess.run(command, capture_output=True, text=True, timeout=200,
                                 env={**os.environ, "DEBIAN_FRONTEND": "noninteractive"})
         if result.returncode:
             return reply(False, (result.stderr or result.stdout).strip()[-450:])
-    reply(True, f"{APPS[key][0]} installed.")
+    reply(True, f"{APPS.get(key, (key,))[0]} installed.")
 
 
 if __name__ == "__main__":

@@ -9,8 +9,8 @@ import threading
 import tkinter as tk
 from tkinter import filedialog, ttk
 import webbrowser
-from . import capabilities, dialog, files, theme as t
-from .catalogue import APPS
+from . import capabilities, dialog, files, theme as t, xdg_apps
+from .catalogue import APPS, search_apt
 
 
 def request(action, key):
@@ -64,19 +64,37 @@ def open_store(parent):
     responses = queue.Queue()
     active = None
 
+    def package_states():
+        result = subprocess.run(["dpkg-query", "-W", "-f=${Package} ${db:Status-Abbrev}\n"],
+                                capture_output=True, text=True, check=False)
+        return {line.split()[0] for line in result.stdout.splitlines() if line.endswith(" ii ")}
+
+    def launch_command(key):
+        if key in APPS:
+            return [APPS[key][2]] if shutil.which(APPS[key][2]) else []
+        result = subprocess.run(["dpkg-query", "-L", key], capture_output=True, text=True, check=False)
+        owned = set(result.stdout.splitlines())
+        return next((list(args) for _, _, args in xdg_apps.applications() if args[-1] in owned), [])
+
+    installed_packages = package_states()
+
     def refresh():
         for key, (button, remove_button) in fields.items():
-            installed = bool(shutil.which(APPS[key][2]))
+            installed = key in installed_packages
+            managed = package_service and not key.startswith("ace-")
             button.configure(text="Open" if installed else "Install",
-                             state="normal" if active is None and (installed or package_service) else "disabled")
-            remove_button.configure(state="normal" if installed and package_service and active is None else "disabled")
+                             state="normal" if active is None and (installed or managed) else "disabled")
+            remove_button.configure(state="normal" if installed and managed and active is None else "disabled")
 
     def action(key, removing=False):
         nonlocal active
-        name, _, program = APPS[key]
-        if shutil.which(program) and not removing:
+        name = APPS.get(key, (key,))[0]
+        if key in installed_packages and not removing:
             try:
-                args = [program]
+                args = launch_command(key)
+                if not args:
+                    status.set(f"{name} is installed. It has no desktop launcher.")
+                    return
                 if key == "mpv":
                     path = filedialog.askopenfilename(parent=window, title="Open media in mpv")
                     if not path:
@@ -120,11 +138,11 @@ def open_store(parent):
     cards = {}
     empty = tk.Label(rows, text="No apps match your search.", bg=t.BG, fg=t.MUTED, pady=16)
     games = {"supertuxkart", "wesnoth"}
-    for key, (name, description, _) in APPS.items():
+    def add_card(key, name, description):
         row = tk.Frame(rows, bg=t.PANEL, padx=12, pady=8)
         cards[key] = row
         tk.Label(row, text=name, bg=t.PANEL, fg=t.INK, font=(t.BODY, 16)).pack(side="left")
-        tk.Label(row, text=description, bg=t.PANEL, fg=t.MUTED,
+        tk.Label(row, text=description, bg=t.PANEL, fg=t.MUTED, wraplength=340, justify="left",
                  font=(t.BODY, 12)).pack(side="left", padx=12)
         button = tk.Button(row, bg=t.ORANGE, fg=t.BG, width=8,
                            command=lambda item=key: action(item))
@@ -133,33 +151,89 @@ def open_store(parent):
         remove_button.pack(side="right", padx=(7, 0))
         button.pack(side="right")
         fields[key] = (button, remove_button)
+    for key, (name, description, _) in APPS.items():
+        add_card(key, name, description)
     tk.Label(frame, textvariable=status, wraplength=590, justify="left", bg=t.BG,
              fg=t.CYAN, font=(t.BODY, 12)).pack(anchor="w", pady=10)
 
+    catalogue_results = queue.Queue()
+    catalogue_thread = None
+    pending = None
+    generation = 0
+    curated_count = 0
+
     def filter_apps(*_):
+        nonlocal pending, generation, curated_count
+        generation += 1
+        if pending is not None:
+            window.after_cancel(pending)
+            pending = None
         terms = query.get().casefold().split()
         empty.pack_forget()
-        count = 0
-        for key, row in cards.items():
+        curated_count = 0
+        for key in tuple(cards):
+            row = cards[key]
             row.pack_forget()
+            if key not in APPS:
+                row.destroy()
+                del cards[key], fields[key]
+                continue
             name, description, _ = APPS[key]
             haystack = f"{key} {name} {description}".casefold()
             if (category.get() != "Games" or key in games) and all(term in haystack for term in terms):
                 row.pack(fill="x", pady=3)
-                count += 1
-        if not count:
+                curated_count += 1
+        if terms and category.get() == "All apps":
+            empty.configure(text="Searching the APT catalogue…")
+            empty.pack()
+            pending = window.after(280, lookup, generation, query.get()[:120])
+        elif not curated_count:
+            empty.configure(text="No apps match your search.")
             empty.pack()
         canvas.yview_moveto(0)
+
+    def lookup(token, text):
+        nonlocal pending, catalogue_thread
+        pending = None
+        if catalogue_thread is not None and catalogue_thread.is_alive():
+            pending = window.after(150, lookup, token, text)
+            return
+
+        def worker():
+            try:
+                catalogue_results.put((token, search_apt(text), ""))
+            except (OSError, subprocess.SubprocessError):
+                catalogue_results.put((token, [], "Could not read the local APT catalogue."))
+
+        catalogue_thread = threading.Thread(target=worker, daemon=True)
+        catalogue_thread.start()
 
     query.trace_add("write", filter_apps)
     category.trace_add("write", filter_apps)
     filter_apps()
 
     def poll():
-        nonlocal active
+        nonlocal active, installed_packages
         if not responses.empty():
             status.set(responses.get())
             active = None
+            installed_packages = package_states()
+            refresh()
+        while not catalogue_results.empty():
+            token, results, error = catalogue_results.get()
+            if token != generation:
+                continue
+            empty.pack_forget()
+            displayed = 0
+            for key, description in results:
+                if key in APPS:
+                    continue
+                add_card(key, key, description)
+                cards[key].pack(fill="x", pady=3)
+                displayed += 1
+            if error or not (curated_count or displayed):
+                empty.configure(text=error or "No apps match your search.")
+                empty.pack()
             refresh()
         window.after(150, poll)
 
