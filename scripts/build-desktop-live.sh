@@ -126,6 +126,7 @@ if [[ -n ${ACE_CHANNEL_URL:-}${ACE_CHANNEL_KEYRING:-}${ACE_CHANNEL_BASELINE:-} ]
        "$ACE_CHANNEL_URL" =~ ^http://10\.0\.2\.2:[0-9]+(/[a-zA-Z0-9./_-]*)?$ ]]
     [[ -s "$ACE_CHANNEL_KEYRING" && -s "$ACE_CHANNEL_BASELINE" ]]
     [[ $(dpkg-deb -f "$ACE_CHANNEL_BASELINE" Package) == ace-os-desktop ]]
+    dpkg-deb -f "$ACE_CHANNEL_BASELINE" Version >root/etc/ace-os/update-baseline-version
     install -Dm644 "$ACE_CHANNEL_KEYRING" root/usr/share/keyrings/ace-os-archive.gpg
     printf 'deb [signed-by=/usr/share/keyrings/ace-os-archive.gpg] %s preview main\n' "${ACE_CHANNEL_URL%/}" \
         >root/etc/ace-os/update-channel.list

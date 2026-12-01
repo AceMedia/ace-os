@@ -16,6 +16,7 @@ cd "$out"
 mkdir -p pool/main dists/preview/main/binary-amd64
 for item in "${packages[@]}"; do
     version=$(dpkg-deb -f "$item" Version)
+    dpkg --validate-version "$version"
     install -m644 "$item" "pool/main/ace-os-desktop_${version}_all.deb"
 done
 index=dists/preview/main/binary-amd64/Packages

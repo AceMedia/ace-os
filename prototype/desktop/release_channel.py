@@ -6,6 +6,7 @@ import subprocess
 
 PACKAGE = "ace-os-desktop"
 SOURCE = Path("/etc/ace-os/update-channel.list")
+BASELINE = Path("/etc/ace-os/update-baseline-version")
 LISTS = Path("/var/lib/ace-os/update-lists")
 VERSION = re.compile(r"[0-9][A-Za-z0-9.+:~\-]{0,63}")
 APT = ["-o", f"Dir::Etc::sourcelist={SOURCE}", "-o", "Dir::Etc::sourceparts=-",
@@ -18,18 +19,29 @@ def command(*args, timeout=120):
                           env={**os.environ, "LC_ALL": "C", "DEBIAN_FRONTEND": "noninteractive"}).stdout
 
 
-def installed():
-    status = command("dpkg-query", "-W", "-f=\x24{db:Status-Status} \x24{Version}", PACKAGE).split()
-    if len(status) != 2 or status[0] != "installed" or not VERSION.fullmatch(status[1]):
-        raise ValueError("The Ace desktop update package needs to be installed first.")
-    return status[1]
+def installed(*, allow_baseline=False):
+    try:
+        status = command("dpkg-query", "-W", "-f=${db:Status-Status} ${Version}", PACKAGE).split()
+    except subprocess.CalledProcessError as error:
+        if error.returncode != 1 or not allow_baseline:
+            raise
+        status = []
+    if len(status) == 2 and status[0] == "installed" and VERSION.fullmatch(status[1]):
+        return status[1]
+    # A persistent live disc from an older image may mask the image's dpkg database.
+    # Read the build-time baseline, kept outside the database, only if the package is absent.
+    if allow_baseline and (not status or status[0] in {"not-installed", "config-files"}):
+        baseline = BASELINE.read_text().strip()
+        if VERSION.fullmatch(baseline):
+            return baseline
+    raise ValueError("The Ace desktop package is missing or only partially installed.")
 
 
 def check(expected=""):
     if not SOURCE.is_file():
         return False, "This image has no Ace release channel configured."
     try:
-        current = installed()
+        current = installed(allow_baseline=True)
         LISTS.mkdir(parents=True, exist_ok=True)
         command("apt-get", *APT, "update")
         policy = command("apt-cache", *APT, "policy", PACKAGE)
