@@ -55,8 +55,8 @@ def open_store(parent):
     tk.Label(filters, text="Search apps", bg=t.BG, fg=t.INK).pack(side="left", padx=(8, 6))
     search = tk.Entry(filters, textvariable=query, bg=t.PANEL, fg=t.INK, insertbackground=t.INK)
     search.pack(side="left", fill="x", expand=True, ipady=4)
-    ttk.Combobox(filters, textvariable=category, values=("All apps", "Games"),
-                 state="readonly", width=11).pack(side="left", padx=8)
+    ttk.Combobox(filters, textvariable=category, values=("All apps", "Featured games"),
+                 state="readonly", width=15).pack(side="left", padx=8)
     package_service = Path("/run/ace-store.sock").is_socket()
     status = tk.StringVar(value="" if package_service else
                           "Start the persistent desktop or installed VM to manage apps.")
@@ -180,7 +180,7 @@ def open_store(parent):
                 continue
             name, description, _ = APPS[key]
             haystack = f"{key} {name} {description}".casefold()
-            if (category.get() != "Games" or key in games) and all(term in haystack for term in terms):
+            if (category.get() != "Featured games" or key in games) and all(term in haystack for term in terms):
                 row.pack(fill="x", pady=3)
                 curated_count += 1
         if terms and category.get() == "All apps":
@@ -226,9 +226,11 @@ def open_store(parent):
             empty.pack_forget()
             displayed = 0
             for key, description in results:
-                if key in APPS:
-                    continue
-                add_card(key, key, description)
+                if key in cards:
+                    if cards[key].winfo_manager():
+                        continue
+                else:
+                    add_card(key, key, description)
                 cards[key].pack(fill="x", pady=3)
                 displayed += 1
             if error or not (curated_count or displayed):
