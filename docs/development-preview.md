@@ -5,3 +5,15 @@ I've got the x64 build booting in a VM on Windows. I can start the full desktop,
 I grew the desktop disk to 64 GiB. The VM sees around 62 GiB free there and around 89 GiB free on its separate Steam disk. Steam has reached sign-in and I've run a small Windows test app through GE-Proton. I still need to sign in and test a game. The VM uses software rendering.
 
 I've tested read-only backup from a dummy Windows drive and booted from a separate virtual disk after installation. The Surface is the next physical machine I want to try, starting with a live USB. The Pi, uConsole and Mac builds are still separate pieces of work.
+
+## My fast WSL development loop
+
+I use WSL 2 with WSLg for a quick check of the desktop widgets and recovery plumbing. From my checkout in the Linux filesystem, I run the check with Python 3.11 or newer and the distro's Tk bindings installed.
+
+```sh
+python3 scripts/check-desktop.py
+```
+
+The check opens short-lived windows and uses a temporary folder. It exercises the Ace Files details view, light and dark colours, all three wallpaper pixel sizes, settings persistence and SHA-256 verification of a fixture. I ran it on Ubuntu 24.04 under WSLg. I use the same command on Linux with an X11 display.
+
+For boot, login, panel docking, the installer and block-device recovery, I build and boot the x64 image in QEMU. WSLg can show the widgets directly, but its window manager and display are different from Ace's. I use physical hardware for touch, tablet rotation, real displays and the Pi and uConsole radio and device-tree checks. [Image build and VM validation](vm-build-results.md)
