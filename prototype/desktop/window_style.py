@@ -43,6 +43,23 @@ def replace_file(path, contents):
     temporary.replace(path)
 
 
+
+def enlarge_titlebar_controls():
+    # Openbox derives the hit targets from the title-label font height.
+    config_dir = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+    config = config_dir / "openbox/rc.xml"
+    source = config if config.is_file() else Path("/etc/xdg/openbox/rc.xml")
+    original = source.read_text()
+
+    def enlarge(match):
+        return re.sub(r"(<size>)(\d+)(</size>)",
+                      lambda size: f"{size[1]}{max(13, int(size[2]))}{size[3]}", match[0])
+
+    contents = re.sub(r'<font\s+place="(?:ActiveWindow|InactiveWindow)"[^>]*>.*?</font>',
+                      enlarge, original, flags=re.S)
+    if contents != original:
+        replace_file(config, contents)
+
 def decoration(base, settings, mode):
     palette = {
         "dark": ("#3a3b42", "#24212a", "#1a1b1e", "#eeeef0", "#a9aab2"),
@@ -119,6 +136,7 @@ class WindowStyle:
             old.get(key) != settings[key] for key in ("width", "colour")
         ):
             replace_file(self.theme_file, decoration(BASE_THEME.read_text(), settings, mode))
+            enlarge_titlebar_controls()
             for bitmap in BASE_THEME.parent.glob("*.xbm"):
                 replace_file(self.theme_file.with_name(bitmap.name), bitmap.read_text())
             subprocess.run(["openbox", "--reconfigure"], check=True, timeout=3)
