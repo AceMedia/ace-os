@@ -14,7 +14,8 @@ Package: ace-os-desktop
 Version: $version
 Architecture: all
 Maintainer: AceMedia
-Depends: python3-tk, python3-yaml
+Depends: python3-tk
+Suggests: python3-yaml
 Description: Ace AIO OS desktop applications and settings
 EOF
 dpkg-deb --build --root-owner-group "$scratch" "$out"
