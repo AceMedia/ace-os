@@ -359,6 +359,13 @@ def open_files(parent, directory=None):
                    bg=t.BG, activebackground=t.BG, fg=t.INK, activeforeground=t.INK,
                    selectcolor=t.PANEL).pack(side="right", padx=(8, 0))
     tk.Frame(window, bg=t.LINE, height=1).pack(fill="x")
+    footer = tk.Frame(window, bg=t.PANEL)
+    footer.pack(side="bottom", fill="x")
+    tk.Label(footer, textvariable=status, bg=t.PANEL, fg=t.MUTED,
+             justify="left", padx=12, pady=5).pack(side="left")
+    tk.Label(footer, textvariable=selection_info, bg=t.PANEL, fg=t.CYAN,
+             padx=12, pady=5).pack(side="right")
+    tk.Frame(window, bg=t.LINE, height=1).pack(side="bottom", fill="x")
     scroll = tk.Frame(window, bg=t.BG)
     scroll.pack(fill="both", expand=True)
     places = tk.Frame(scroll, bg=t.PANEL, pady=8)
@@ -424,13 +431,6 @@ def open_files(parent, directory=None):
     window.bind("<Alt-Right>", lambda _: move_in_history(1))
     window.bind("<Control-l>", lambda _: edit_path())
     window.bind("<Control-Shift-N>", create_folder)
-    tk.Frame(window, bg=t.LINE, height=1).pack(fill="x")
-    footer = tk.Frame(window, bg=t.PANEL)
-    footer.pack(fill="x")
-    tk.Label(footer, textvariable=status, bg=t.PANEL, fg=t.MUTED,
-             justify="left", padx=12, pady=5).pack(side="left")
-    tk.Label(footer, textvariable=selection_info, bg=t.PANEL, fg=t.CYAN,
-             padx=12, pady=5).pack(side="right")
     search.trace_add("write", lambda *_: show(current, remember=False))
     window.bind("<Control-f>", lambda _: filter_box.focus_set())
     window.bind("<F5>", lambda _: show(current, remember=False))
