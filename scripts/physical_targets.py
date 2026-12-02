@@ -12,7 +12,7 @@ import sys
 def candidates():
     rows = json.loads(subprocess.check_output([
         "lsblk", "--bytes", "--json", "--paths", "--output",
-        "NAME,TYPE,MAJ:MIN,SIZE,MODEL,SERIAL,WWN,TRAN,RM,RO,MOUNTPOINTS,FSTYPE,PARTTYPE,PARTUUID,START",
+        "NAME,TYPE,MAJ:MIN,SIZE,MODEL,SERIAL,WWN,TRAN,RM,RO,MOUNTPOINTS,FSTYPE,PARTTYPE,PARTUUID,START,LABEL",
     ]))["blockdevices"]
     swaps = {line.split()[0] for line in Path("/proc/swaps").read_text().splitlines()[1:]}
     result = []
@@ -44,6 +44,8 @@ def candidates():
         identity = hashlib.sha256(json.dumps(stable).encode()).hexdigest()[:24]
         result.append(dict(device=path, identity=identity, size_bytes=size, model=(disk["model"] or "").strip(),
                            serial=disk["serial"] or "", has_partitions=bool(parts), eligible=True,
+                           partitions=[dict(device=p["name"], size_bytes=int(p["size"]), fstype=p["fstype"] or "",
+                                            label=p.get("label") or "") for p in parts],
                            windows_possible=any(p["fstype"] in {"ntfs","ntfs3","BitLocker"} or
                                                 (p["parttype"] or "").lower().startswith(("ebd0a0a2","e3c9e316","de94bba4"))
                                                 for p in parts)))
