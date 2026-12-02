@@ -23,6 +23,7 @@ def search_apt(text, limit=80):
     return matches[:limit]
 
 APPS = {
+    "steam-installer": ("Steam", "Install Steam to manage games and Valve Proton. GE-Proton is an optional extra.", "steam"),
     "galculator": ("Calculator Plus", "Scientific calculator", "galculator"),
     "mousepad": ("Mousepad", "Tabbed plain-text editor", "mousepad"),
     "ristretto": ("Ristretto", "Image viewer", "ristretto"),
@@ -37,6 +38,8 @@ APPS = {
     "wesnoth": ("Battle for Wesnoth", "Turn-based fantasy strategy", "wesnoth"),
     "mpv": ("mpv", "Lightweight media player", "mpv"),
 }
+
+GAMES = ("steam-installer", "supertuxkart", "wesnoth")
 
 MODULES = {
     "ace-iga": "IGA browser",

@@ -11,7 +11,6 @@ APPS = (
     ("System Monitor", "Processes and resource usage", ("ace-system-monitor",)),
     ("Calculator", "Basic arithmetic", ("xcalc",)),
     ("Text Editor", "Plain text editor", ("xedit",)),
-    ("Steam", "Games and Steam Play", ("steam",)),
 )
 
 

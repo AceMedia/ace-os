@@ -11,7 +11,7 @@ import tkinter as tk
 from tkinter import filedialog, ttk
 import webbrowser
 from . import capabilities, dialog, files, theme as t, xdg_apps
-from .catalogue import APPS, search_apt
+from .catalogue import APPS, GAMES, search_apt
 from .store_metadata import App, BROWSE, app_details, browse_apps, download_plan, size_label
 
 
@@ -25,6 +25,20 @@ def request(action, key):
                 return json.load(stream)
     except (OSError, ValueError) as error:
         return False, str(error)
+
+
+def steam_install_constraint():
+    try:
+        arch = subprocess.check_output(["dpkg", "--print-architecture"], text=True, timeout=5).strip()
+        if arch != "amd64":
+            return "This Steam package requires an AMD64 desktop."
+        foreign = subprocess.check_output(["dpkg", "--print-foreign-architectures"],
+                                          text=True, timeout=5).split()
+    except (OSError, subprocess.SubprocessError):
+        return "Could not check this desktop for Steam requirements."
+    if "i386" not in foreign:
+        return "Steam installation needs i386 packages. The Full installer can prepare this."
+    return ""
 
 
 def open_store(parent):
@@ -82,13 +96,16 @@ def open_store(parent):
         return next((list(args) for _, _, args in xdg_apps.applications() if args[-1] in owned), [])
 
     installed_packages = package_states()
+    steam_constraint = steam_install_constraint()
 
     def refresh():
         for key, (button, remove_button) in fields.items():
             installed = key in installed_packages
             managed = package_service and not key.startswith("ace-")
+            unavailable = key == "steam-installer" and not installed and steam_constraint
             button.configure(text="Open" if installed else "Preview",
-                             state="normal" if active is None and (installed or managed) else "disabled")
+                             state="normal" if active is None and (installed or managed) and not unavailable
+                             else "disabled")
             remove_button.configure(state="normal" if installed and managed and active is None else "disabled")
 
     def action(key, removing=False):
@@ -206,7 +223,10 @@ def open_store(parent):
         icon, title, size = card_metadata[key]
         if app.name and key not in APPS:
             title.configure(text=app.name)
-        size.configure(text=f"APT · {size_label(app.size)}")
+        label = f"APT · {size_label(app.size)}"
+        if key == "steam-installer" and key not in installed_packages and steam_constraint:
+            label = f"{label} · {steam_constraint}"
+        size.configure(text=label)
         if app.icon and not getattr(icon, "store_artwork", None):
             try:
                 picture = tk.PhotoImage(master=window, data=b64encode(app.icon))
@@ -244,7 +264,8 @@ def open_store(parent):
                 continue
             name, description, _ = APPS[key]
             haystack = f"{key} {name} {description}".casefold()
-            if category.get() == "All apps" and all(term in haystack for term in terms):
+            featured_here = category.get() == "All apps" or (category.get() == "Games" and key in GAMES)
+            if featured_here and all(term in haystack for term in terms):
                 row.pack(fill="x", pady=3)
                 curated_count += 1
         if terms or category.get() in BROWSE:
@@ -287,6 +308,9 @@ def open_store(parent):
                 total = size_label(size).removesuffix(" package")
                 message = (f"{total} total download across {count} packages, including dependencies. "
                            "APT checks the download again when installation starts.")
+                if key == "steam-installer":
+                    message += (" This installs the Steam launcher. Sign into Steam to download games and choose "
+                                "Valve Proton under a game’s Properties → Compatibility.")
                 status.set(message)
                 if dialog.confirm(window, f"Install {name}?", message, "Install"):
                     transact(key, name, "install")
