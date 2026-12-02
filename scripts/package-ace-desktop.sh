@@ -7,7 +7,7 @@ dpkg --validate-version "$version"
 scratch=$(mktemp -d)
 trap 'rm -rf -- "$scratch"' EXIT
 install -d "$scratch/DEBIAN" "$scratch/opt/ace-os/desktop"
-install -m644 "$repo/prototype/shell.py" "$scratch/opt/ace-os/shell.py"
+install -m644 "$repo"/prototype/{shell,ace-gaming}.py "$scratch/opt/ace-os/"
 install -Dm755 "$repo/prototype/ace-terminal-gui" "$scratch/usr/bin/ace-terminal"
 install -Dm755 "$repo/prototype/ace-info" "$scratch/usr/bin/ace-info"
 install -Dm755 "$repo/prototype/python_packages.py" "$scratch/opt/ace-os/python_packages.py"

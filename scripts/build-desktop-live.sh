@@ -10,7 +10,7 @@ cd "$scratch"
 xorriso -osirrox on -indev "$base" -extract /live/filesystem.squashfs base.sqfs -extract /sha256sum.txt manifest -extract /boot/grub/grub.cfg grub.cfg
 unsquashfs -processors 8 -d root base.sqfs
 systemctl --root=root enable getty@tty3.service
-install -m644 "$repo"/prototype/{shell,setup}.py root/opt/ace-os/
+install -m644 "$repo"/prototype/{shell,setup,ace-gaming}.py root/opt/ace-os/
 install -d root/opt/ace-os/desktop
 install -m644 "$repo"/prototype/desktop/*.py root/opt/ace-os/desktop/
 install -m644 "$repo"/prototype/desktop/browser-graphics.html root/opt/ace-os/desktop/
@@ -29,7 +29,7 @@ fi
 if [[ -f root/opt/ace-os/installer.py ]]; then
     install -m644 "$repo"/prototype/{installer,installer_backend,install_profiles}.py root/opt/ace-os/
     install -m644 "$repo"/scripts/{install-to-vm-target,stage-installed-root,provision-local-user,package-installed-module}.sh root/opt/ace-os/
-    install -m644 "$repo/prototype/"{ace-info,ace-gaming.py} root/opt/ace-os/
+    install -m644 "$repo/prototype/ace-info" root/opt/ace-os/
 fi
 install -m644 "$repo/scripts/ace-session.sh" root/opt/ace-os/
 install -m755 "$repo/scripts/ace-openbox-autostart.sh" root/etc/xdg/openbox/autostart

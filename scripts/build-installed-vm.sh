@@ -25,7 +25,7 @@ if [[ "$profile" == console ]]; then
     unsquashfs -processors 8 -d root console.squashfs
 else
     unsquashfs -processors 8 -d root live/filesystem.squashfs
-    install -m644 "$repo"/prototype/{shell,setup}.py root/opt/ace-os/
+    install -m644 "$repo"/prototype/{shell,setup,ace-gaming}.py root/opt/ace-os/
     install -d root/opt/ace-os/desktop
     install -m644 "$repo"/prototype/desktop/*.py root/opt/ace-os/desktop/
     install -m644 "$repo"/prototype/desktop/browser-graphics.html root/opt/ace-os/desktop/
