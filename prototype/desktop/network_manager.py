@@ -52,6 +52,8 @@ class Network:
                       name="", carrier=False, wired_connected=False,
                       enabled=bool(manager["WirelessEnabled"]), hardware=bool(manager["WirelessHardwareEnabled"]))
         for path, d in self.devices():
+            if not d["Managed"]:
+                continue
             connected = int(d["State"]) == 100
             if int(d["DeviceType"]) == 1:
                 carrier = bool(self.props(path, DEVICE + ".Wired")["Carrier"])

@@ -35,6 +35,9 @@ python3-pil.imagetk
 python3-venv
 xterm
 network-manager
+wpasupplicant
+python3-dbus
+polkitd
 openssh-server
 EOF
 cat >config/includes.chroot/etc/lightdm/lightdm.conf.d/50-ace.conf <<'EOF'
@@ -46,6 +49,7 @@ EOF
 mkdir -p config/includes.chroot/etc/xdg/openbox
 install -m755 "$repo/scripts/ace-openbox-autostart.sh" config/includes.chroot/etc/xdg/openbox/autostart
 root=config/includes.chroot
+install -Dm644 "$repo/scripts/55-ace-network.rules" "$root/usr/share/polkit-1/rules.d/55-ace-network.rules"
 sh "$repo/prototype/ace-info" --login-banner >"$root/etc/issue"
 install -m644 "$repo"/prototype/{shell,setup,ace-gaming}.py "$root/opt/ace-os/"
 install -m644 "$repo/scripts/ace-session.sh" "$root/opt/ace-os/"
