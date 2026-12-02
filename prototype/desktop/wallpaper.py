@@ -20,10 +20,21 @@ def build(parent, appearance, allow_animation=True):
     canvas = tk.Canvas(parent, bg=t.BG, borderwidth=0, highlightthickness=0, height=1)
     pending = None
     image = None
+    rendered = None
 
     def draw():
-        nonlocal pending, image
+        nonlocal pending, image, rendered
         pending = None
+        picture = appearance.values["picture"]
+        try:
+            modified = appearance.picture.stat().st_mtime_ns if picture else None
+        except OSError:
+            modified = None
+        key = (canvas.winfo_width(), canvas.winfo_height(), t.mode,
+               appearance.values["dither_density"], picture, modified)
+        if rendered == key:
+            return
+        rendered = key
         canvas.delete("wallpaper")
         if appearance.values["picture"]:
             try:
@@ -70,10 +81,11 @@ def build(parent, appearance, allow_animation=True):
         pending = canvas.after(130, draw)
 
     phase = 0
+    sparks = []
+    last_colours = None
 
     def animate():
-        nonlocal phase
-        canvas.delete("spark")
+        nonlocal phase, last_colours
         if canvas.winfo_viewable() and appearance.values["animated"] and not appearance.values["picture"]:
             width, height = canvas.winfo_width(), canvas.winfo_height()
             px = canvas.winfo_pointerx() - canvas.winfo_rootx()
@@ -88,8 +100,19 @@ def build(parent, appearance, allow_animation=True):
                 if active:
                     distance = math.hypot(x - px, y - py)
                     y += int(20 * math.sin(distance / 34 - phase / 3) * max(0, 1 - distance / 300))
-                canvas.create_rectangle(x, y, x + step, y + step, fill=colours[index % 4],
-                                        outline="", tags="spark")
+                if index == len(sparks):
+                    sparks.append(canvas.create_rectangle(0, 0, 0, 0, fill=colours[index % 4],
+                                                          outline="", tags="spark"))
+                elif colours != last_colours:
+                    canvas.itemconfigure(sparks[index], fill=colours[index % 4])
+                canvas.coords(sparks[index], x, y, x + step, y + step)
+            last_colours = colours
+        else:
+            if sparks:
+                canvas.delete("spark")
+                sparks.clear()
+            canvas.after(500, animate)
+            return
         canvas.after(110, animate)
 
     if allow_animation:

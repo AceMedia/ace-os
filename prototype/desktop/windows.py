@@ -1,4 +1,5 @@
 """Window listing and activation through the EWMH window manager."""
+import os
 import re
 import shutil
 import subprocess
@@ -66,19 +67,66 @@ def window_icon(frame, window_id, ink):
         return None
 
 
+
+def watch_root(widget, properties, callback):
+    """Watch EWMH changes on one X11 connection, with no polling subprocesses."""
+    try:
+        process = subprocess.Popen(["stdbuf", "-oL", "xprop", "-root", "-spy", *properties],
+                                   stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    except OSError:
+        return False
+    stream = process.stdout
+    os.set_blocking(stream.fileno(), False)
+
+    def ready(source, _):
+        try:
+            data = os.read(source.fileno(), 16384)
+        except BlockingIOError:
+            return
+        if data:
+            callback()
+        else:
+            widget.tk.deletefilehandler(source)
+            source.close()
+            process.poll()
+
+    def close(event):
+        if event.widget is widget and not stream.closed:
+            widget.tk.deletefilehandler(stream)
+            stream.close()
+            if process.poll() is None:
+                process.terminate()
+                try:
+                    process.wait(timeout=1)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    process.wait()
+
+    widget.tk.createfilehandler(stream, tk.READABLE, ready)
+    widget.bind("<Destroy>", close, add="+")
+    return True
+
 def taskbar(frame, context):
     shown = None
     icons = {}
+    pending = None
+    interval = 1500
+
+    def request(_=None):
+        nonlocal pending
+        if pending is not None:
+            frame.after_cancel(pending)
+        pending = frame.after(85, refresh)
 
     def refresh():
-        nonlocal shown
+        nonlocal shown, pending
+        pending = frame.after(interval, refresh)
         try:
             items = query()
             active = subprocess.check_output(
                 ["xprop", "-root", "-notype", "_NET_ACTIVE_WINDOW"], text=True, timeout=2)
             active_id = re.search(r"0x[0-9a-f]+", active)
         except (OSError, subprocess.SubprocessError):
-            frame.after(1500, refresh)
             return
 
         vertical = getattr(frame, "ace_vertical", False)
@@ -122,10 +170,17 @@ def taskbar(frame, context):
                 rule.bind("<ButtonRelease-3>", context)
                 rule.pack(side="top" if vertical else "left", fill="x" if vertical else "y")
             shown = state
-        frame.after(1500, refresh)
+    def stop(event):
+        if event.widget is frame and pending is not None:
+            frame.after_cancel(pending)
 
     if shutil.which("wmctrl"):
-        frame.after_idle(refresh)
+        frame.bind("<Destroy>", stop, add="+")
+        if watch_root(frame, ("_NET_CLIENT_LIST", "_NET_ACTIVE_WINDOW"), request):
+            interval = 5000
+        frame.bind("<Configure>", request, add="+")
+        frame.bind("<<AceTaskbarLayout>>", request, add="+")
+        request()
 
 
 def switcher(parent, button, workspace):

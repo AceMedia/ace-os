@@ -9,7 +9,7 @@ from tkinter import font as tkfont
 
 from . import capture, feedback, notifications, panel_colours, settings, theme as t
 from .theme_icon import ThemeIcon
-from .windows import activate, switcher, taskbar
+from .windows import activate, switcher, taskbar, watch_root
 
 EDGES = ("bottom", "top", "left", "right")
 LAYOUTS = ("Left", "Centred", "Dashboard")
@@ -220,13 +220,13 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
         icon_only = preferences is not None and preferences.values["taskbar_icons_only"]
         colour = preferences.values["taskbar_colour"] if preferences is not None else ""
         surface = colour or t.PANEL
-        colours = panel_colours.palette(surface)
-        _, ink, hover, divider_colour, accent, _ = colours
-        hover_ink = panel_colours.readable(hover, ink, 4.5)
         state = (edge, show_notice, show_feedback, show_date, layout, icon_only, surface, t.mode)
         if state == previous:
             return
         previous = state
+        colours = panel_colours.palette(surface)
+        _, ink, hover, divider_colour, accent, _ = colours
+        hover_ink = panel_colours.readable(hover, ink, 4.5)
         vertical = edge in {"left", "right"}
         for child in bar.winfo_children():
             child.pack_forget()
@@ -291,6 +291,7 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
             tasks.configure(bg=surface)
             tasks.ace_icon_only = icon_only or layout == "Dashboard"
             tasks.pack(side=leading, fill="both", expand=True)
+            tasks.event_generate("<<AceTaskbarLayout>>")
 
     def tick():
         now = datetime.now()
@@ -311,7 +312,6 @@ def reserve(window, bar, appearance, desktop):
     """Reserve the selected panel edge and move the panel when its handle is dragged."""
     previous = None
     window_id = None
-    ticks = 0
     dimensions = (desktop.winfo_screenwidth(), desktop.winfo_screenheight())
     drag = None
     grip = bar.ace_grip
@@ -339,17 +339,26 @@ def reserve(window, bar, appearance, desktop):
                 appearance.update("taskbar_edge", edge)
                 position(reschedule=False)
 
+    def update_screen():
+        nonlocal dimensions
+        try:
+            display = subprocess.check_output(["xrandr", "--current"], text=True, timeout=2)
+            size = re.search(r"current (\d+) x (\d+)", display)
+            if size and (current := tuple(map(int, size.groups()))) != dimensions:
+                dimensions = current
+                desktop.geometry(f"{current[0]}x{current[1]}+0+0")
+                position(reschedule=False)
+        except (OSError, subprocess.SubprocessError):
+            pass
+
+    def reconcile_screen():
+        update_screen()
+        window.after(12000, reconcile_screen)
+
     def position(reschedule=True):
-        nonlocal previous, window_id, ticks, dimensions
+        nonlocal previous, window_id
         try:
             if window.winfo_ismapped():
-                if ticks % 10 == 0:
-                    display = subprocess.check_output(["xrandr", "--current"], text=True, timeout=2)
-                    size = re.search(r"current (\d+) x (\d+)", display)
-                    if size:
-                        dimensions = tuple(map(int, size.groups()))
-                        desktop.geometry(f"{dimensions[0]}x{dimensions[1]}+0+0")
-                ticks += 1
                 width, height = dimensions
                 edge = appearance.values["taskbar_edge"]
                 bar.ace_arrange(edge)
@@ -402,4 +411,6 @@ def reserve(window, bar, appearance, desktop):
     for handle in (grip, bar):
         handle.bind("<ButtonPress-1>", begin)
         handle.bind("<ButtonRelease-1>", finish)
+    watch_root(window, ("_NET_DESKTOP_GEOMETRY",), update_screen)
+    reconcile_screen()
     position()
