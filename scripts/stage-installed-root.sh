@@ -87,9 +87,11 @@ ExecStart=
 ExecStart=-/sbin/agetty --autologin ace --noclear %I $TERM
 EOF
     fi
-elif [[ "$profile" == light ]]; then
+elif [[ "$profile" == light || -n "$physical" ]]; then
+    layout=Desktop
+    [[ $profile != light ]] || layout=Lightweight
     chroot "$target" runuser -u "$account" -- mkdir -p "/home/$account/.config/ace-os"
-    printf 'Lightweight\n' | chroot "$target" runuser -u "$account" -- tee "/home/$account/.config/ace-os/layout" >/dev/null
+    printf '%s\n' "$layout" | chroot "$target" runuser -u "$account" -- tee "/home/$account/.config/ace-os/layout" >/dev/null
 fi
 if [[ "$profile" != console ]]; then
     systemctl --root="$target" enable getty@tty3.service
