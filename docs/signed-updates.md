@@ -66,9 +66,13 @@ I connect the installed system to Wi-Fi from the taskbar and check its date with
 If the original Surface install says **Connection reset by peer** in Ace Updates, its local package service only recognises the preview account. I open **Ace Terminal** from my installed administrator account and paste this one line:
 
 ```bash
-cd /opt/ace-os && sudo python3 -c 'from desktop.release_channel import check; print(check("0.1.8"))'
+cd /opt/ace-os && sudo python3 -c 'from desktop.release_channel import check; print(check("0.1.9"))'
 ```
 
-This invokes the updater shipped in the image directly, verifies its configured signed archive, and installs 0.1.8 with its dependencies. I enter my own administrator password. Once the result says `True` and shows `'installed': '0.1.8'`, I restart. I can then open **Notifications → Ace Updates → Check Ace channel** as my own user. If it returns `False`, the accompanying message explains why the update did not install. The Ace archive supplies the desktop package. Kernel and distribution security updates use Debian’s configured sources. A desktop update cannot recover a Wi-Fi password that was only held in memory before the original installation rebooted.
+This invokes the updater shipped in the image directly, verifies its configured signed archive, and installs 0.1.9 with its dependencies. I enter my own administrator password. Once the result says `True` and shows `'installed': '0.1.9'`, I restart. I can then open **Notifications → Ace Updates → Check Ace channel** as my own user. If it returns `False`, the accompanying message explains why the update did not install. The Ace archive supplies the desktop package. Kernel and distribution security updates use Debian’s configured sources. A desktop update cannot recover a Wi-Fi password that was only held in memory before the original installation rebooted.
 
 I installed the public 0.1.8 update from the original 0.1.1 Surface image in a disposable UEFI guest. APT verified my channel using the key shipped on the image and added the matching Debian timesyncd package. After a Secure Boot restart I opened Notifications and Ace Updates from the new administrator account. It reported 0.1.8 current. The clock synchronised and Valve’s bootstrap downloaded over verified HTTPS. I still need to confirm Steam on the physical Surface.
+
+## Wi-Fi taskbar update
+
+From desktop 0.1.8 I use **Check Ace channel**, then **Install Ace update** to install 0.1.9. I restart to load the new panel. Tapping the network icon shows the connection and its IPv4 address. I can tap an address to copy it, or open **Network settings** for the full connection controls.
