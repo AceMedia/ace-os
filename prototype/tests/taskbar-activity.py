@@ -15,6 +15,8 @@ frame.pack(fill="both", expand=True)
 prefs = SimpleNamespace(values={"taskbar_pins": []})
 go, entered, finished = Event(), Event(), Event()
 callbacks = []
+watchers = []
+focused = ['0x1']
 root.report_callback_exception = lambda *args: callbacks.append(args)
 
 def query():
@@ -22,7 +24,7 @@ def query():
     if not go.wait(2):
         raise AssertionError("UI did not let the background query proceed")
     finished.set()
-    return [("0x1", "Test window")], "0x1"
+    return [("0x1", "Test window"), ("0x2", "Next window")], focused[0]
 
 def wait_for(check, timeout=2200):
     result = tk.BooleanVar(root)
@@ -39,14 +41,22 @@ def wait_for(check, timeout=2200):
     assert check(), callbacks
 
 with patch.object(windows, "query_activity", side_effect=query), \
-     patch.object(windows, "watch_root", return_value=False), \
+     patch.object(windows, "watch_root", side_effect=lambda _, __, callback: not watchers.append(callback)), \
      patch.object(windows, "window_icon", return_value=None):
     windows.taskbar(frame, lambda _: None, prefs, tk.StringVar(root))
     wait_for(entered.is_set)
     assert not finished.is_set()
     go.set()
-    wait_for(lambda: any(isinstance(child, tk.Button) and child["text"] == "Test window"
-                         for group in frame.winfo_children() for child in group.winfo_children()))
+    def buttons():
+        return {child["text"]: child for group in frame.winfo_children()
+                for child in group.winfo_children() if isinstance(child, tk.Button)}
+    wait_for(lambda: len(buttons()) == 2)
+    before = buttons()
+    colours = {name: item["bg"] for name, item in before.items()}
+    focused[0] = "0x2"
+    watchers[0]()
+    wait_for(lambda: buttons()["Next window"]["bg"] == colours["Test window"])
+    assert buttons() == before
     frame.destroy()
     root.update()
     assert not callbacks

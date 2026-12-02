@@ -120,6 +120,8 @@ def watch_root(widget, properties, callback):
 def taskbar(frame, context, preferences, status):
     shown = None
     icons = {}
+    window_buttons = {}
+    last_focus = None
     pending = poll = None
     active = None
     items = []
@@ -161,7 +163,7 @@ def taskbar(frame, context, preferences, status):
         requested = False
 
     def render(_=None):
-        nonlocal shown
+        nonlocal shown, last_focus
         vertical = getattr(frame, "ace_vertical", False)
         layout = getattr(frame, "ace_layout", "Left")
         icon_only = getattr(frame, "ace_icon_only", False)
@@ -170,8 +172,30 @@ def taskbar(frame, context, preferences, status):
         visible = items[:min(12, capacity - len(pins))]
         focused = active
         surface, ink, hover, divider, accent, accent_ink = getattr(frame, "ace_colours", None) or panel_colours.palette(t.PANEL)
-        state = (pins, visible, focused, vertical, layout, icon_only, surface, ink, hover, divider, accent, accent_ink)
+        state = (pins, visible, vertical, layout, icon_only, surface, ink, hover, divider, accent, accent_ink)
+
+        def paint(button, window_id, title):
+            selected = window_id == focused
+            foreground = accent_ink if selected else ink
+            key = (window_id, foreground)
+            if key not in icons:
+                icons[key] = window_icon(frame, window_id, foreground)
+            icon = icons[key]
+            label = title if len(title) <= 14 else title[:13] + "…"
+            if icon_only:
+                label = "" if icon else title[:1].upper()
+            button.configure(text=label, image=icon or "", bg=accent if selected else surface, fg=foreground)
+            if icon_only and icon:
+                button.configure(width=36)
+
+        if state == shown and focused != last_focus:
+            for window_id in {last_focus, focused} & window_buttons.keys():
+                button, title = window_buttons[window_id]
+                paint(button, window_id, title)
+            last_focus = focused
+            return
         if state != shown:
+            window_buttons.clear()
             for child in frame.winfo_children():
                 child.destroy()
             for key in list(icons):
@@ -206,26 +230,18 @@ def taskbar(frame, context, preferences, status):
                 button.pack(side="top" if vertical else "left", fill="x" if vertical else "y")
                 separator()
             for window_id, title in visible:
-                selected = window_id == focused
-                foreground = accent_ink if selected else ink
-                key = (window_id, foreground)
-                if key not in icons:
-                    icons[key] = window_icon(frame, window_id, foreground)
-                icon = icons[key]
-                label = title if len(title) <= 14 else title[:13] + "…"
-                if icon_only:
-                    label = "" if icon else title[:1].upper()
-                button = tk.Button(group, text=label, image=icon or "", compound="left",
-                                   font=(t.BODY, 11), padx=10, pady=2, activebackground=hover, activeforeground=panel_colours.readable(hover, ink, 4.5),
+                button = tk.Button(group, compound="left", font=(t.BODY, 11), padx=10, pady=2,
+                                   activebackground=hover, activeforeground=panel_colours.readable(hover, ink, 4.5),
                                    borderwidth=0, highlightthickness=0, relief="flat",
-                                   bg=accent if selected else surface, fg=foreground,
                                    command=lambda key=window_id: activate(key))
-                if icon_only and icon:
-                    button.configure(width=36)
+                window_buttons[window_id] = button, title
+                paint(button, window_id, title)
                 button.bind("<ButtonRelease-3>", lambda event, key=window_id: context(event, key))
                 button.pack(side="top" if vertical else "left", fill="x" if vertical else "y")
                 separator()
             shown = state
+            last_focus = focused
+
     def stop(event):
         if event.widget is frame:
             for timer in (pending, poll):
