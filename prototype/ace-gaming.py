@@ -3,6 +3,8 @@ import fcntl
 import hashlib
 import os
 from pathlib import Path
+import platform
+import re
 import shutil
 import subprocess
 import sys
@@ -61,6 +63,41 @@ def install_nexus(data):
     return target
 
 
+GAMESCOPE_EXTENSIONS = (
+    "VK_EXT_physical_device_drm", "VK_EXT_image_drm_format_modifier", "VK_EXT_queue_family_foreign",
+)
+
+
+def gamescope_devices(report):
+    for section in re.split(r"(?m)^GPU[0-9]+:\s*$", report)[1:]:
+        name = re.search(r"(?m)^\s*deviceName\s*=\s*(.+)$", section)
+        if name:
+            missing = [extension for extension in GAMESCOPE_EXTENSIONS
+                       if not re.search(rf"(?m)^\s*{extension}\s*:", section)]
+            yield name[1].strip(), missing
+
+
+def gamescope_check():
+    arch = platform.machine()
+    print(f"Architecture: {arch}")
+    if arch != "x86_64":
+        print("The Ace Steam/Proton package targets x86-64.")
+    for program in ("gamescope", "steam"):
+        print(f"{program}: {shutil.which(program) or 'unavailable'}")
+    if not shutil.which("vulkaninfo"):
+        raise ValueError("Install vulkan-tools to check Vulkan devices.")
+    report = subprocess.run(["vulkaninfo"], capture_output=True, text=True, timeout=12,
+                            env={**os.environ, "LC_ALL": "C"})
+    if report.returncode:
+        raise ValueError("vulkaninfo could not enumerate devices.")
+    devices = list(gamescope_devices(report.stdout))
+    if not devices:
+        raise ValueError("No Vulkan devices were reported.")
+    for name, missing in devices:
+        detail = ", ".join(missing) if missing else "Vulkan DRM and foreign-queue extensions present"
+        print(f"{name}: {'missing ' if missing else ''}{detail}")
+
+
 def start_session(data):
     if not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
         raise ValueError("Open a graphical Ace desktop before starting Gaming Mode.")
@@ -91,6 +128,9 @@ def start_big_picture():
 
 
 def main(action):
+    if action == "check":
+        gamescope_check()
+        return
     if os.geteuid() == 0:
         raise ValueError("Run gaming setup as your desktop user.")
     if action == "big-picture":
@@ -125,8 +165,8 @@ def main(action):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2 or sys.argv[1] not in {"steam", "valve", "ge-proton", "nexus", "session", "big-picture"}:
-        raise SystemExit("Usage: ace-gaming.py {steam|valve|ge-proton|nexus|session|big-picture}")
+    if len(sys.argv) != 2 or sys.argv[1] not in {"steam", "valve", "ge-proton", "nexus", "session", "big-picture", "check"}:
+        raise SystemExit("Usage: ace-gaming.py {steam|valve|ge-proton|nexus|session|big-picture|check}")
     try:
         main(sys.argv[1])
     except (OSError, ValueError, tarfile.TarError, subprocess.SubprocessError) as error:
