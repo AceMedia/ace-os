@@ -1,0 +1,12 @@
+[Unit]
+Description=Carry the live installer Wi-Fi connection into the desktop
+Before=NetworkManager.service
+ConditionPathExists=/run/ace-netboot/desktop.conf
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/ace-os/import-live-wifi
+UMask=0077
+
+[Install]
+WantedBy=NetworkManager.service

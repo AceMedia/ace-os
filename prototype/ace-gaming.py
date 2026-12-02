@@ -173,6 +173,16 @@ def main(action):
     if action == "big-picture":
         start_big_picture()
         return
+    if action in {"steam", "valve"}:
+        from desktop.steam_setup import client_ready, first_launch
+        steam = shutil.which("steam") or "/usr/games/steam"
+        if not os.access(steam, os.X_OK):
+            raise ValueError("Install the Steam launcher in Ace Store first.")
+        args = ["steam://install/1493710"] if action == "valve" else []
+        if client_ready():
+            os.execv(steam, [steam, *args])
+        first_launch(steam, args)
+        return
     data = Path.home() / ".local/share/ace-os/gaming"
     data.mkdir(parents=True, exist_ok=True)
     if action == "session":
@@ -186,18 +196,6 @@ def main(action):
             return
         if action == "nexus":
             nexus = install_nexus(data)
-        else:
-            steam = shutil.which("steam")
-            if steam is None:
-                raise ValueError("Steam is unavailable.")
-            args = [steam]
-            marker = data / "valve-requested"
-            if action == "valve" or not marker.exists():
-                subprocess.Popen([*args, "steam://install/1493710"], start_new_session=True)
-                marker.touch()
-                return
-            subprocess.Popen(args, start_new_session=True)
-            return
     subprocess.run([nexus, "--appimage-extract-and-run"], check=True)
 
 

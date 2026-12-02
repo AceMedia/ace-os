@@ -89,6 +89,8 @@ def open_store(parent):
         return {line.split()[0] for line in result.stdout.splitlines() if line.endswith(" ii ")}
 
     def launch_command(key):
+        if key == "steam-installer" and Path("/opt/ace-os/ace-gaming.py").is_file() and shutil.which("steam"):
+            return ["/usr/bin/python3", "/opt/ace-os/ace-gaming.py", "steam"]
         if key in APPS:
             return [APPS[key][2]] if shutil.which(APPS[key][2]) else []
         result = subprocess.run(["dpkg-query", "-L", key], capture_output=True, text=True, check=False)

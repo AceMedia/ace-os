@@ -1,8 +1,10 @@
 [Desktop Entry]
 Type=Application
 Name=IGA
-Comment=Ace web browser
+Comment=Browse the web with IGA
 Exec=/usr/bin/python3 /opt/ace-os/iga/browser.py %u
 Icon=/opt/ace-os/iga/logo.png
 Terminal=false
 Categories=Network;WebBrowser;
+MimeType=text/html;x-scheme-handler/http;x-scheme-handler/https;
+Keywords=Browser;Web;Internet;Ace;

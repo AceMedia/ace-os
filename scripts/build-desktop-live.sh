@@ -10,6 +10,9 @@ cd "$scratch"
 xorriso -osirrox on -indev "$base" -extract /live/filesystem.squashfs base.sqfs -extract /sha256sum.txt manifest -extract /boot/grub/grub.cfg grub.cfg
 unsquashfs -processors 8 -d root base.sqfs
 systemctl --root=root enable getty@tty3.service
+install -Dm755 "$repo/scripts/import-live-wifi.py" root/usr/lib/ace-os/import-live-wifi
+install -Dm644 "$repo/scripts/ace-live-wifi.service" root/etc/systemd/system/ace-live-wifi.service
+systemctl --root=root enable ace-live-wifi.service
 install -m644 "$repo"/prototype/{shell,setup,ace-gaming}.py root/opt/ace-os/
 install -Dm644 "$repo/scripts/70-ace-type-cover.conf" root/etc/X11/xorg.conf.d/70-ace-type-cover.conf
 install -d root/opt/ace-os/desktop

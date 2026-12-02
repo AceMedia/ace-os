@@ -408,7 +408,14 @@ while :; do
         elif ethernet; then connected=yes; fi
     fi
     if [ "$connected" = yes ]; then
-        if fetch_release "$medium" "$path"; then exit 0; fi
+        if fetch_release "$medium" "$path"; then
+            if [ "$transport" = wifi ] && [ -s "$state/saved.conf" ]; then
+                # /run moves into the live root. NetworkManager consumes this
+                # private RAM file before starting and never writes it to disk.
+                cp "$state/saved.conf" "$state/desktop.conf"
+            fi
+            exit 0
+        fi
         say 'The current network connection is being kept for retry.'
     fi
     ask 'Retry download [r], set UTC [t], Wi-Fi [w], forget Wi-Fi [f], firmware [u], Ethernet [e] or cancel [q]: ' || exit 1

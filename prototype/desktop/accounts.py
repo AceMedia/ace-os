@@ -1,0 +1,71 @@
+"""Local account controls for Ace Settings. Authentication uses the system PAM tools."""
+import os
+import pwd
+import re
+import subprocess
+import tkinter as tk
+from tkinter import ttk
+
+from . import theme as t
+
+
+def controls(window, page):
+    body = tk.Frame(page, bg=t.BG)
+    body.pack(fill="both", expand=True, padx=16, pady=12)
+    body.columnconfigure(1, weight=1)
+    current = pwd.getpwuid(os.getuid()).pw_name
+    local = tk.StringVar()
+    name = tk.StringVar()
+    role = tk.StringVar(value="Standard")
+    status = tk.StringVar()
+
+    def row(index, title, widget):
+        tk.Label(body, text=title, bg=t.BG, fg=t.INK).grid(row=index, column=0, sticky="w", padx=(0, 8))
+        widget.grid(row=index, column=1, sticky="ew", pady=5)
+    users = ttk.Combobox(body, textvariable=local, state="readonly")
+    row(0, "Local account", users)
+    def refresh():
+        accounts = sorted(p.pw_name for p in pwd.getpwall() if 1000 <= p.pw_uid < 60000)
+        users.configure(values=accounts)
+        if local.get() not in accounts:
+            local.set(current if current in accounts else next(iter(accounts), ""))
+    refresh()
+
+    def run(title, argv):
+        try:
+            child = subprocess.Popen(["xterm", "-T", title, "-e", *argv])
+        except OSError as error:
+            status.set(str(error))
+            return
+        status.set("Complete the password prompts in the account window.")
+        def finished():
+            if not window.winfo_exists():
+                return
+            if child.poll() is None:
+                window.after(500, finished)
+                return
+            refresh()
+            status.set("Account change completed." if child.returncode == 0 else
+                       "The change was cancelled or the system declined it.")
+        window.after(400, finished)
+
+    def password():
+        selected = local.get()
+        if selected:
+            args = ["/usr/bin/passwd"] if selected == current else ["sudo", "--", "/usr/bin/passwd", selected]
+            run("Change account password", args)
+    t.primary_button(body, text="Change password", command=password).grid(row=1, column=1, sticky="w")
+    ttk.Separator(body).grid(row=2, columnspan=2, sticky="ew", pady=12)
+    row(3, "New username", ttk.Entry(body, textvariable=name))
+    row(4, "Account type", ttk.Combobox(body, textvariable=role, state="readonly",
+                                        values=("Standard", "Administrator")))
+    def create():
+        login = name.get()
+        if not re.fullmatch(r"[a-z][a-z0-9_-]{0,30}", login):
+            status.set("Use a lower-case username beginning with a letter.")
+            return
+        run("Create an Ace OS account", ["sudo", "--", "/usr/bin/python3", "-I",
+            "/opt/ace-os/desktop/create_account.py", login, role.get().lower()])
+    t.primary_button(body, text="Create account", command=create).grid(row=5, column=1, sticky="w")
+    tk.Label(body, textvariable=status, fg=t.MUTED, bg=t.BG, wraplength=410, justify="left").grid(
+        row=6, columnspan=2, sticky="w", pady=9)

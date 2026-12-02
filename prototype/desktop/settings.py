@@ -71,6 +71,9 @@ def open_settings(parent, persistent=False, page="System"):
 
     system = add_tab("System")
     content = add_tab("Display")
+    if Path("/etc/ace-os/install-profile").is_file() or not Path("/run/live/medium").is_mount():
+        from . import accounts
+        accounts.controls(window, add_tab("Accounts"))
     appearance = getattr(parent, "ace_appearance", None)
     if appearance is not None:
         appearance.populate(window, add_tab("Desktop"), add_tab("Taskbar"))

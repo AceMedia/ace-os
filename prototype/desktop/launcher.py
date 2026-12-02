@@ -154,7 +154,7 @@ class Launcher(tk.Frame):
 
 def launch_app(app, status, on_launch):
     name, _, command = app
-    if name == "Steam" and Path("/etc/ace-os/steam-proton-setup").is_file():
+    if name.casefold() in {"steam", "install steam"} and GAMING_HELPER.is_file():
         command = ("/usr/bin/python3", "/opt/ace-os/ace-gaming.py", "steam")
     try:
         if callable(command):
@@ -200,8 +200,10 @@ class TileLauncher(tk.Frame):
         self.status = status
         self.on_launch = on_launch
         self.preferences = preferences
+        pinned = {app[0] for app in shortcuts}
         self.groups = (("QUICK TOOLS", shortcuts), ("FOLDERS", folders),
-                       ("APPS", sorted(available_apps(), key=lambda app: app[0].casefold())))
+                       ("APPS", sorted((app for app in available_apps() if app[0] not in pinned),
+                                       key=lambda app: app[0].casefold())))
         self.search = tk.StringVar()
         tk.Label(self, text="ACE START", bg=t.PANEL, fg=t.ORANGE,
                  font=(t.PIXEL, 11)).pack(anchor="w", pady=(0, 8))

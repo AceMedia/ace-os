@@ -72,6 +72,12 @@ def show_apps(event=None):
         ("App Store", "Browse and install applications", lambda: store.open_store(root)),
         ("Updates", "Check Debian packages and Ace development activity", root.ace_open_updates),
     )
+    if Path("/run/live/medium/live/filesystem.squashfs").is_file():
+        shortcuts += (("Install Ace OS", "Choose a drive, applications and accounts",
+                       ("/usr/bin/python3", "/opt/ace-os/installer.py")),)
+    if Path("/usr/share/applications/ninja.acemedia.iga.desktop").is_file():
+        shortcuts += (("IGA", "Browse the web",
+                       ("gio", "launch", "/usr/share/applications/ninja.acemedia.iga.desktop")),)
     if launcher.gaming_session_available():
         shortcuts += (("Gaming Mode", "Open Steam Big Picture fullscreen",
                        lambda: launcher.start_gaming_session(root, status)),)
