@@ -4,6 +4,12 @@ Run Boot Studio on Windows, Linux or macOS to assemble an image for another comp
 
 For an x64 build I use `Ace-Surface-Installer.img` for the Wi-Fi Mini, `Ace-installer-preview.iso` for offline modes, or both for a combined menu. Boot Studio recognises these release files and checks their pinned SHA-256 digests. For a board build I need the matching board release manifest and media. [Download the release files](https://github.com/AceMedia/ace-os/releases/tag/surface-installer-preview-2)
 
+## One USB drive for network and offline boot
+
+I choose **Auto-detect**, then **Everything**, supply both release files and write the verified result to a spare USB drive using the Imager handoff. The UEFI menu offers Wi-Fi and Ethernet network boot alongside the offline desktops, installation, Recovery and diagnostics. **Custom selection** lets me keep just the entries I want. A persistent desktop also needs a configured persistence volume.
+
+The network mini in this release keeps its original Surface filename. It boots on compatible x86-64 UEFI hardware from ordinary USB storage. Flipper Mass Storage can present the same image. I use a board-specific release for a different boot architecture. The combined image shares one boot menu and its files across the selected modes.
+
 ## Run from source
 
 Use Python 3.11 or newer with Tk. On Debian or Ubuntu, install the distribution's `python3-tk` and `python3-venv` packages. From the repository root, create a virtual environment, activate it and run:

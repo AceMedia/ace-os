@@ -62,13 +62,13 @@ TARGETS = {
 BOARD_TARGETS = {"raspberry-pi", "uconsole-cm4", "apple-silicon"}
 FLAVOURS = {
     "mini": (
-        "Wi-Fi mini installer",
-        "Fetch the live system after joining a network.",
+        "Network installer",
+        "Download Ace OS over Wi-Fi or Ethernet on an x64 UEFI PC.",
         "radio",
     ),
     "full": (
         "Full desktop",
-        "Full and light desktops, persistence and the VM installer.",
+        "Full and Light live desktops, persistence and the drive installer.",
         "desktop",
     ),
     "recovery": (
@@ -88,11 +88,11 @@ FLAVOURS = {
     ),
 }
 MODE_NAMES = {
-    "mini": "Wi-Fi mini installer",
+    "mini": "Network installer",
     "full": "Full live desktop",
     "light": "Light desktop",
     "persistent": "Persistent desktop",
-    "installer": "Drive installer (VM preview)",
+    "installer": "Install to an internal drive",
     "recovery": "File recovery",
     "diagnostics": "Read-only diagnostics",
 }
