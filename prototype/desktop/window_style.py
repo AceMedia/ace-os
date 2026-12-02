@@ -6,6 +6,8 @@ import re
 import shutil
 import subprocess
 
+from . import theme
+
 BASE_THEME = Path("/usr/share/themes/Ace/openbox-3/themerc")
 PRESETS = {
     "Ace Kit": {"radius": 7, "width": 1, "colour": "#60505e", "shadow": 35},
@@ -61,11 +63,8 @@ def enlarge_titlebar_controls():
         replace_file(config, contents)
 
 def decoration(base, settings, mode):
-    palette = {
-        "dark": ("#3a3b42", "#24212a", "#1a1b1e", "#eeeef0", "#a9aab2"),
-        "light": ("#cfc7d1", "#e9e4eb", "#f3f0f4", "#2a252e", "#625b68"),
-    }[mode]
-    line, panel, background, ink, muted = palette
+    palette = dict(zip(theme.TOKEN_NAMES, theme.PALETTES[mode]))
+    background, panel, line, ink, muted = (palette[key] for key in ("BG", "PANEL", "LINE", "INK", "MUTED"))
     values = {
         "border.width": settings["width"],
         "window.handle.width": 0,
@@ -78,7 +77,17 @@ def decoration(base, settings, mode):
         "window.active.label.text.color": ink,
         "window.inactive.label.text.color": muted,
         "window.*.button.unpressed.image.color": ink,
+        "window.*.button.hover.bg.color": theme.ORANGE,
+        "window.*.button.pressed.bg.color": line,
         "window.*.button.pressed.image.color": ink,
+        "menu.border.color": line,
+        "menu.items.bg.color": panel,
+        "menu.items.text.color": ink,
+        "menu.items.disabled.text.color": muted,
+        "menu.items.active.bg.color": theme.ORANGE,
+        "menu.title.bg.color": background,
+        "menu.title.text.color": ink,
+        "menu.separator.color": line,
         "window.*.handle.bg.color": panel,
         "window.*.grip.bg.color": line,
     }
