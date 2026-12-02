@@ -34,6 +34,7 @@ if [[ ! -f "$terminal_source/ace-info" ]]; then
     terminal_source="$terminal_source/../prototype"
 fi
 install -Dm755 "$terminal_source/ace-info" "$target/usr/bin/ace-info"
+sh "$terminal_source/ace-info" --login-banner "$profile" >"$target/etc/issue"
 install -Dm755 "$terminal_source/python_packages.py" "$target/opt/ace-os/python_packages.py"
 ln -sfn ../../opt/ace-os/python_packages.py "$target/usr/bin/ace-pip"
 install -Dm644 "$terminal_source/ace-terminal.sh" "$target/etc/profile.d/ace-terminal.sh"
@@ -42,7 +43,6 @@ if ! grep -Fq '/etc/profile.d/ace-terminal.sh' "$target/etc/bash.bashrc"; then
 fi
 if [[ "$profile" == console ]]; then
     systemctl --root="$target" set-default multi-user.target
-    printf 'ACE AIO OS  /  COMMAND LINE\n\n' >"$target/etc/issue"
     if [[ -f "$target/etc/update-motd.d/10-uname" ]]; then
         chmod -x "$target/etc/update-motd.d/10-uname"
     fi

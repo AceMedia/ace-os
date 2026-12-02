@@ -9,6 +9,7 @@ trap 'rm -rf -- "$scratch"' EXIT
 cd "$scratch"
 xorriso -osirrox on -indev "$source_iso" -extract /live/filesystem.squashfs base.sqfs -extract /boot/grub grub -extract /sha256sum.txt original.sha
 unsquashfs -processors 8 -d root base.sqfs
+sh "$repo/prototype/ace-info" --login-banner >root/etc/issue
 install -m644 "$repo"/prototype/{setup,shell}.py root/opt/ace-os/
 install -d root/opt/ace-os/desktop
 install -m644 "$repo"/prototype/desktop/{theme,chrome,pixel_keys}.py root/opt/ace-os/desktop/

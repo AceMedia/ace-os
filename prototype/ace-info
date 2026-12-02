@@ -20,6 +20,15 @@ if [ "${1:-}" = "--ascii-logo" ]; then
     printf '%s\n' "$logo"
     exit
 fi
+if [ "${1:-}" = "--login-banner" ]; then
+    printf '%s\n' "$logo"
+    if [ "${2:-}" = console ]; then
+        printf '\nACE AIO OS  /  COMMAND LINE\n\n'
+    else
+        printf '\nACE AIO OS  /  LOCAL CONSOLE\n\n'
+    fi
+    exit
+fi
 accent=
 muted=
 lime=
