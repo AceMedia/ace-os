@@ -140,3 +140,25 @@ Picture when Gamescope or an accessible DRM render node is unavailable.
 I ran the updated helper against the signed-in Steam client in the VM. It
 opened the fullscreen library and showed Isaac as the current game. I
 verified gameplay in the desktop Steam session separately.
+
+
+### Vulkan preview on a Linux host
+
+The standard Windows/WSL preview uses VGA and software Vulkan. I checked
+the Windows Radeon RX 7800 XT host through WSL. WSL exposed `/dev/dxg` and
+had no Linux DRM render node. Its QEMU 8.2 build also failed to load the
+virtio GPU GL module. I kept the existing preview and Steam disk in place.
+
+On a Linux host with a working QEMU Venus build and an accessible hardware
+render node, the launcher can opt in to the Vulkan path:
+
+```bash
+ACE_VM_GPU=venus ACE_VM_RENDER_NODE=/dev/dri/renderD128 ACE_VM_WEB_PORT=6089 \
+    ACE_VM_DIR=/path/to/separate-test-vm bash scripts/preview-vm.sh /path/to/ace.iso
+```
+
+I use a separate test directory and attach separate writable Steam storage
+for that VM. I check which Vulkan device the guest sees before starting
+Gamescope. The launcher checks the host prerequisites before it opens a
+disk or starts the preview proxy. Actual Gamescope and Isaac on Venus
+still need a compatible host to verify.

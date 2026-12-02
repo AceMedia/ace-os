@@ -4,6 +4,25 @@ export SDL_VIDEODRIVER=${ACE_VM_SDL_DRIVER:-x11}
 export SDL_RENDER_SCALE_QUALITY=0
 export SDL_VIDEO_MINIMIZE_ON_FOCUS_LOSS=0
 display_args=(-display sdl,gl=off)
+gpu=${ACE_VM_GPU:-VGA}
+if [[ "$gpu" == venus ]]; then
+    node=${ACE_VM_RENDER_NODE:-/dev/dri/renderD128}
+    if [[ ! -c "$node" || ! -r "$node" || ! -w "$node" ]]; then
+        echo "Venus needs an accessible host DRM render node: $node" >&2
+        exit 1
+    fi
+    if [[ -z ${ACE_VM_WEB_PORT:-} ]]; then
+        echo "Set ACE_VM_WEB_PORT to preview the Venus VM through noVNC." >&2
+        exit 1
+    fi
+    if ! device_options=$(qemu-system-x86_64 -display egl-headless -device virtio-vga-gl,help 2>&1) ||
+       [[ "$device_options" != *venus=* ]]; then
+        echo "This QEMU build could not provide virtio-vga-gl with Venus support." >&2
+        printf '%s\n' "$device_options" >&2
+        exit 1
+    fi
+    gpu=virtio-vga-gl,hostmem=512M,blob=on,venus=on
+fi
 if [[ ${ACE_VM_FULLSCREEN:-off} == on ]]; then
     display_args+=(-full-screen)
 fi
@@ -72,8 +91,11 @@ if [[ -n ${ACE_VM_WEB_PORT:-} ]]; then
     umask 077
     display_args=(-display none -vnc "unix:$vm_dir/preview.vnc"
         -device qemu-xhci,id=acepointer -device usb-tablet,bus=acepointer.0)
+    if [[ ${ACE_VM_GPU:-VGA} == venus ]]; then
+        display_args[1]="egl-headless,rendernode=$node"
+    fi
 fi
-qemu_args=("${audio_args[@]}" "${disk_args[@]}" -name "$name" -machine q35,accel=kvm -cpu "${ACE_VM_CPU:-qemu64}" -m "${ACE_VM_RAM_MIB:-2048}" -smp 2 -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd -drive if=pflash,format=raw,file="$vm_dir/OVMF_VARS.fd" "${boot_args[@]}" -device "${ACE_VM_GPU:-VGA}" "${display_args[@]}" -monitor unix:"$vm_dir/monitor.sock",server=on,wait=off -parallel none -serial file:"$vm_dir/serial.log" -nic user,model=virtio-net-pci)
+qemu_args=("${audio_args[@]}" "${disk_args[@]}" -name "$name" -machine q35,accel=kvm -cpu "${ACE_VM_CPU:-qemu64}" -m "${ACE_VM_RAM_MIB:-2048}" -smp 2 -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd -drive if=pflash,format=raw,file="$vm_dir/OVMF_VARS.fd" "${boot_args[@]}" -device "$gpu" "${display_args[@]}" -monitor unix:"$vm_dir/monitor.sock",server=on,wait=off -parallel none -serial file:"$vm_dir/serial.log" -nic user,model=virtio-net-pci)
 if [[ -n ${ACE_VM_WEB_PORT:-} ]]; then
     origin="http://127.0.0.1:$ACE_VM_WEB_PORT"
     websockify --web=/usr/share/novnc --unix-target="$vm_dir/preview.vnc" \
