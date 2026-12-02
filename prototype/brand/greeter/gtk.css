@@ -5,7 +5,7 @@
   box-shadow: none;
   color: #f6f1f7;
 }
-#login_box { margin-top: 110px; }
+#login_box { margin: 110px 20px 0 0; }
 #login_window #buttonbox_frame {
   background: transparent;
   border: none;
