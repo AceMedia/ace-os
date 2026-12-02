@@ -1,9 +1,12 @@
 """Run the installed updater in the disposable Surface QA guest."""
+import os
 from pathlib import Path
 import sys
 from urllib.request import urlopen
 
 ORIGIN = "http://10.0.2.2:8088"
+KEYRING = Path("/usr/share/keyrings/ace-qa-preview.gpg")
+SOURCE = Path("/etc/ace-os/update-channel.list")
 sys.path.insert(0, "/opt/ace-os")
 
 
@@ -12,27 +15,52 @@ def report(message):
         print(message, file=serial)
 
 
-try:
-    keyring = Path("/usr/share/keyrings/ace-qa-preview.gpg")
-    with urlopen(f"{ORIGIN}/ace-preview-keyring.gpg", timeout=25) as download:
-        keyring.write_bytes(download.read())
-    keyring.chmod(0o644)
-    Path("/etc/ace-os/update-channel.list").write_text(
-        f"deb [signed-by={keyring}] {ORIGIN}/ preview main\n"
-    )
+def use_channel(channel):
+    with urlopen(f"{ORIGIN}/{channel}/ace-preview-keyring.gpg", timeout=25) as download:
+        KEYRING.write_bytes(download.read())
+    KEYRING.chmod(0o644)
+    SOURCE.write_text(f"deb [signed-by={KEYRING}] {ORIGIN}/{channel}/ preview main\n")
 
+
+def apply_version(updater, expected):
+    ok, details = updater.check()
+    if not ok or details.get("available") != expected:
+        raise RuntimeError(f"Check for {expected} returned {details!r}")
+    ok, details = updater.check(expected)
+    if not ok or updater.installed() != expected:
+        raise RuntimeError(f"Install of {expected} returned {details!r}")
+
+
+def run():
+    baseline, candidate, *mode = sys.argv[1:]
     from desktop import release_channel
 
-    report("ACE QA UPDATE: checking signed preview index")
-    checked, details = release_channel.check()
-    if not checked or details.get("available") != "0.1.12":
-        raise RuntimeError(f"Check returned {details!r}")
+    if mode == ["readback"]:
+        if release_channel.installed() != candidate:
+            raise RuntimeError(f"Expected {candidate} after reboot, got {release_channel.installed()}")
+        report(f"ACE QA POST-REBOOT VERIFIED: {candidate}")
+        return
 
-    report("ACE QA UPDATE: installing 0.1.12")
-    applied, details = release_channel.check("0.1.12")
-    if not applied or release_channel.installed() != "0.1.12":
-        raise RuntimeError(f"Install returned {details!r}")
+    if not mode:
+        use_channel("baseline")
+        if release_channel.installed(allow_baseline=True) != baseline:
+            apply_version(release_channel, baseline)
+        if release_channel.installed() != baseline:
+            raise RuntimeError(f"Baseline package {baseline} was not installed")
+        report(f"ACE QA BASELINE VERIFIED: {baseline}")
+        # Reload the updater from the installed baseline before testing the upgrade.
+        os.execv(sys.executable, [sys.executable, __file__, baseline, candidate, "upgrade"])
+
+    if mode != ["upgrade"] or release_channel.installed() != baseline:
+        raise RuntimeError(f"Expected installed baseline {baseline} before attempting the upgrade")
+    use_channel("candidate")
+    report(f"ACE QA UPDATE: upgrading {baseline} to {candidate}")
+    apply_version(release_channel, candidate)
     report("ACE SIGNED UPDATE VERIFIED")
+
+
+try:
+    run()
 except Exception as error:
     report(f"ACE QA UPDATE FAILED: {error!r}")
     raise

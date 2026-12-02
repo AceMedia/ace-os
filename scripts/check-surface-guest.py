@@ -16,8 +16,11 @@ import time
 parser = argparse.ArgumentParser()
 parser.add_argument("iso", type=Path)
 parser.add_argument("--sha256", default="8c493ec2d196ab75585487599c342f0e8569afa913b68cb6799146967453fd55")
-parser.add_argument("--candidate", action="store_true")
+parser.add_argument("--candidate")
+parser.add_argument("--baseline")
 options = parser.parse_args()
+if bool(options.candidate) != bool(options.baseline):
+    parser.error("--candidate and --baseline must be provided together")
 iso = options.iso.resolve(strict=True)
 with iso.open("rb") as stream:
     assert hashlib.file_digest(stream, "sha256").hexdigest() == options.sha256
@@ -231,7 +234,7 @@ with tempfile.TemporaryDirectory(prefix="ace-install-qa-") as tmp:
         time.sleep(4)
         if options.candidate:
             verifier = ("curl --fail http://10.0.2.2:8088/guest-update.py -o /tmp/ace-qa-update.py && "
-                        "sudo -S /usr/bin/python3 /tmp/ace-qa-update.py")
+                        f"sudo -S /usr/bin/python3 /tmp/ace-qa-update.py {options.baseline} {options.candidate}")
         else:
             verifier = (
                 "cd /opt/ace-os; sudo -S /usr/bin/python3 -c 'from desktop import release_channel as r;"
@@ -276,6 +279,14 @@ with tempfile.TemporaryDirectory(prefix="ace-install-qa-") as tmp:
                 time.sleep(.16)
             subprocess.run(["convert", "-delay", "18", *frames, "-resize", "960x",
                             "-loop", "0", str(trace / "start-menu.gif")], check=True)
+            updated.console_sign_in()
+            updated.wait_screen(f"{username}@ace-os", 45, layout="6")
+            updated.type(f"sudo -S /usr/bin/python3 /tmp/ace-qa-update.py {options.baseline} {options.candidate} readback")
+            updated.key("ret")
+            time.sleep(2)
+            updated.type(password)
+            updated.key("ret")
+            updated.wait_serial(f"ACE QA POST-REBOOT VERIFIED: {options.candidate}", 90)
         finally:
             updated.done()
 

@@ -2,6 +2,9 @@
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/.." && pwd)
 base=$(realpath -e "$1")
+baseline=0.1.12
+candidate=0.1.13
+baseline_digest=7c251055ee1cc7fd06c46dc485987727bee921fb0ff5b18453d1d679723cb2c7
 work=$(mktemp -d)
 trap 'if [[ -n "${server:-}" ]]; then kill "$server" 2>/dev/null || true; fi; sudo rm -rf -- "$work"' EXIT
 cd "$work"
@@ -24,8 +27,14 @@ mkdir -m700 keys
 export GNUPGHOME="$work/keys"
 gpg --batch --passphrase '' --quick-generate-key "Ace guest QA" ed25519 sign 1d
 key=$(gpg --batch --with-colons --list-secret-keys | awk -F: '$1=="fpr" {print $10; exit}')
-bash "$repo/scripts/package-ace-desktop.sh" 0.1.12 "$work/desktop.deb"
-bash "$repo/scripts/publish-ace-channel.sh" "$work/channel" "$key" "$work/desktop.deb"
+curl --fail --location --retry 3 --output "$work/baseline.deb" \
+    "https://acemedia.ninja/ace-os-updates/pool/main/ace-os-desktop_${baseline}_all.deb"
+printf '%s  %s\n' "$baseline_digest" "$work/baseline.deb" | sha256sum -c
+test "$(dpkg-deb -f "$work/baseline.deb" Version)" = "$baseline"
+bash "$repo/scripts/package-ace-desktop.sh" "$candidate" "$work/desktop.deb"
+mkdir "$work/channel"
+bash "$repo/scripts/publish-ace-channel.sh" "$work/channel/baseline" "$key" "$work/baseline.deb"
+bash "$repo/scripts/publish-ace-channel.sh" "$work/channel/candidate" "$key" "$work/desktop.deb"
 install -m644 "$repo/scripts/surface-guest-update.py" "$work/channel/guest-update.py"
 python3 -m http.server 8088 --bind 127.0.0.1 --directory "$work/channel" >server.log 2>&1 &
 server=$!
@@ -34,6 +43,6 @@ cd "$repo"
 mkdir -p surface-vm-evidence
 sha256sum "$work/desktop.deb" >surface-vm-evidence/desktop.sha256
 printf '%s  %s\n' "$digest" candidate.iso >surface-vm-evidence/installer.sha256
-python3 scripts/check-surface-guest.py "$work/candidate.iso" --sha256 "$digest" --candidate
-cp "$work/desktop.deb" surface-vm-evidence/ace-os-desktop_0.1.12_all.deb
+python3 scripts/check-surface-guest.py "$work/candidate.iso" --sha256 "$digest" --candidate "$candidate" --baseline "$baseline"
+cp "$work/desktop.deb" "surface-vm-evidence/ace-os-desktop_${candidate}_all.deb"
 
