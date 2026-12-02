@@ -1,8 +1,6 @@
 #!/usr/bin/env python3
 """Exercise a pinned installer against a fresh, disposable QEMU disk."""
 import argparse
-import csv
-import io
 import hashlib
 import json
 import os
@@ -128,23 +126,15 @@ class Guest:
     def sign_in(self):
         self.wait_screen("log in", layout="6")
         shutil.copyfile(self.screenshot, trace / f"{self.phase}-greeter.png")
-        tsv = subprocess.check_output(
-            ["tesseract", str(self.screenshot), "stdout", "--psm", "11", "tsv"],
-            text=True, stderr=subprocess.DEVNULL)
-        words = [row for row in csv.DictReader(io.StringIO(tsv), delimiter="\t") if row["text"]]
-        for first, second in zip(words, words[1:]):
-            if (first["text"].casefold(), second["text"].casefold()) == ("log", "in"):
-                left, right = int(first["left"]), int(second["left"]) + int(second["width"])
-                x, y = (left + right) // 2, int(first["top"]) + int(first["height"]) // 2
-                break
-        else:
-            x, y = 711, 446
-        self.click(x - 90, y - 87)
+        # LightDM focuses the username on the first manual PAM prompt. Leaving it
+        # starts a new conversation that can clear the password field under TCG.
         self.key("ctrl+a")
         self.type(username)
-        self.key("tab")
+        self.key("ret")
+        time.sleep(3)
+        self.key("ctrl+a")
         self.type(password)
-        self.click(x, y)
+        self.key("ret")
 
     def console_sign_in(self):
         self.key("ctrl+alt+f3")
