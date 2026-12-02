@@ -1,6 +1,7 @@
 """Taskbar screenshot and silent screen recording controls for the X11 desktop."""
 import atexit
 from datetime import datetime
+import errno
 from hashlib import sha256
 import os
 from pathlib import Path
@@ -30,21 +31,45 @@ def install_shortcuts():
     keys = {"Print": "screenshot", "S-Print": "record"}
     additions = []
     active = {}
+    contents = original
     for key, action in keys.items():
         command = f"env PYTHONPATH=/opt/ace-os python3 -m desktop.capture {action}"
         binding = re.search(rf'<keybind\s+key="{key}"[^>]*>.*?</keybind>', original, re.S)
+        replacement = f'<keybind key="{key}"><action name="Execute"><command>{command}</command></action></keybind>'
         if binding is None:
-            additions.append(f'<keybind key="{key}"><action name="Execute"><command>{command}</command></action></keybind>')
-        if binding is None or command in binding[0]:
+            additions.append(replacement)
+            active[action] = key
+        elif command in binding[0]:
+            active[action] = key
+        elif key == "Print" and "<command>scrot</command>" in binding[0] and not shutil.which("scrot"):
+            contents = contents.replace(binding[0], replacement, 1)
             active[action] = key
     if additions:
-        contents = original.replace("</keyboard>", "  " + "\n    ".join(additions) + "\n  </keyboard>", 1)
-        if contents == original:
+        if "</keyboard>" not in contents:
             return {}
+        contents = contents.replace("</keyboard>", "  " + "\n    ".join(additions) + "\n  </keyboard>", 1)
+    if contents != original:
         window_style.replace_file(config, contents)
         subprocess.run(["openbox", "--reconfigure"], check=True, timeout=3)
     return active
 
+
+
+def publish_capture(pending, destination):
+    try:
+        os.link(pending, destination)
+    except OSError as error:
+        if error.errno not in (errno.EOPNOTSUPP, errno.EPERM, errno.EXDEV):
+            raise
+        with destination.open("xb") as output:
+            try:
+                with pending.open("rb") as source:
+                    shutil.copyfileobj(source, output)
+                output.flush()
+                os.fsync(output.fileno())
+            except OSError:
+                destination.unlink(missing_ok=True)
+                raise
 
 
 class Capture:
@@ -203,7 +228,7 @@ class Capture:
             if code != 0 or not pending.is_file() or pending.stat().st_size == 0:
                 raise OSError(message.splitlines()[-1] if message else "No capture data was written.")
             # Publish only complete files, without replacing an existing capture.
-            os.link(pending, destination)
+            publish_capture(pending, destination)
             self.desktop.ace_status.set(f"Saved {destination}")
         except OSError as error:
             self.desktop.ace_status.set(f"Could not save screen capture. {error}")
