@@ -51,7 +51,7 @@ for record in (workspace / "Packages").read_text().strip().split("\n\n"):
     fields = dict(line.split(": ", 1) for line in record.splitlines()
                   if line.startswith(("Filename: ", "SHA256: ")))
     name = fields.get("Filename", "")
-    if not re.fullmatch(r"pool/main/ace-os-desktop_[a-zA-Z0-9.:+~_-]+_all\.deb", name) or name in seen:
+    if not re.fullmatch(r"pool/main/(?:ace-os-desktop_[a-zA-Z0-9.:+~_-]+_all|systemd-timesyncd_[a-zA-Z0-9.:+~_-]+_amd64)\.deb", name) or name in seen:
         raise SystemExit("Invalid or duplicate package path in the signed index")
     seen.add(name)
     staged = workspace / "packages" / Path(name).name

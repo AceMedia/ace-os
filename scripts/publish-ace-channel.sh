@@ -8,7 +8,12 @@ shift 2
 packages=()
 for item in "$@"; do
     item=$(realpath -e "$item")
-    [[ $(dpkg-deb -f "$item" Package) == ace-os-desktop ]]
+    package=$(dpkg-deb -f "$item" Package)
+    arch=$(dpkg-deb -f "$item" Architecture)
+    case "$package:$arch" in
+        ace-os-desktop:all|systemd-timesyncd:amd64) ;;
+        *) echo "Unexpected package: $package ($arch)" >&2; exit 1 ;;
+    esac
     packages+=("$item")
 done
 previous=${ACE_PREVIOUS_CHANNEL:-}
@@ -21,7 +26,9 @@ mkdir -p pool/main dists/preview/main/binary-amd64
 for item in "${packages[@]}"; do
     version=$(dpkg-deb -f "$item" Version)
     dpkg --validate-version "$version"
-    install -m644 "$item" "pool/main/ace-os-desktop_${version}_all.deb"
+    package=$(dpkg-deb -f "$item" Package)
+    arch=$(dpkg-deb -f "$item" Architecture)
+    install -m644 "$item" "pool/main/${package}_${version}_${arch}.deb"
 done
 index=dists/preview/main/binary-amd64/Packages
 dpkg-scanpackages --multiversion pool/main /dev/null >"$index"
