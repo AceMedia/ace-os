@@ -50,6 +50,7 @@ EOF
 mkdir -p config/includes.chroot/etc/xdg/openbox
 install -m755 "$repo/scripts/ace-openbox-autostart.sh" config/includes.chroot/etc/xdg/openbox/autostart
 root=config/includes.chroot
+bash "$repo/scripts/install-greeter-style.sh" "$root"
 install -Dm644 "$repo/scripts/55-ace-network.rules" "$root/usr/share/polkit-1/rules.d/55-ace-network.rules"
 sh "$repo/prototype/ace-info" --login-banner >"$root/etc/issue"
 install -m644 "$repo"/prototype/{shell,setup,ace-gaming}.py "$root/opt/ace-os/"

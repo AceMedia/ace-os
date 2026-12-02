@@ -19,6 +19,7 @@ install -Dm644 "$repo/scripts/70-ace-type-cover.conf" root/etc/X11/xorg.conf.d/7
 install -d root/opt/ace-os/desktop
 install -m644 "$repo"/prototype/{installer,installer_backend,install_keyboard,install_profiles,setup,shell}.py root/opt/ace-os/
 install -m644 "$repo"/prototype/desktop/{*.py,browser-graphics.html} root/opt/ace-os/desktop/
+bash "$repo/scripts/install-greeter-style.sh" root
 install -m644 "$repo"/scripts/{stage-installed-root,provision-local-user,install-to-vm-target,install-to-uefi-target,package-installed-module}.sh root/opt/ace-os/
 install -m644 "$repo/scripts/physical_targets.py" root/opt/ace-os/
 install -m644 "$repo/prototype/"{ace-info,ace-terminal.sh,ace-gaming.py} root/opt/ace-os/

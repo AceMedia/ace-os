@@ -1,4 +1,5 @@
 """Local account controls for Ace Settings. Authentication uses the system PAM tools."""
+import grp
 import os
 import pwd
 import re
@@ -6,7 +7,7 @@ import subprocess
 import tkinter as tk
 from tkinter import ttk
 
-from . import theme as t
+from . import login_configuration, theme as t
 
 
 def controls(window, page):
@@ -67,5 +68,21 @@ def controls(window, page):
         run("Create an Ace OS account", ["sudo", "--", "/usr/bin/python3", "-I",
             "/opt/ace-os/desktop/create_account.py", login, role.get().lower()])
     t.primary_button(body, text="Create account", command=create).grid(row=5, column=1, sticky="w")
+    try:
+        admin = grp.getgrnam("sudo").gr_gid in os.getgroups()
+    except KeyError:
+        admin = False
+    if admin:
+        choices = {"Type username": "manual", "List users and pictures": "list"}
+        mode = tk.StringVar(value=next(name for name, key in choices.items()
+                                       if key == login_configuration.read_mode()))
+        row(6, "Sign-in screen", ttk.Combobox(body, textvariable=mode, state="readonly",
+                                              values=tuple(choices)))
+
+        def apply_mode():
+            run("Change the Ace sign-in screen", ["sudo", "--", "/usr/bin/python3", "-I",
+                "/opt/ace-os/desktop/login_configuration.py", choices[mode.get()]])
+
+        t.secondary_button(body, text="Apply to next sign-in", command=apply_mode).grid(row=7, column=1, sticky="w")
     tk.Label(body, textvariable=status, fg=t.MUTED, bg=t.BG, wraplength=410, justify="left").grid(
-        row=6, columnspan=2, sticky="w", pady=9)
+        row=8, columnspan=2, sticky="w", pady=9)

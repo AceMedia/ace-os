@@ -11,6 +11,7 @@ xorriso -osirrox on -indev "$base" -extract /live/filesystem.squashfs original.s
 sudo unsquashfs -processors 2 -no-progress -d root original.sqfs
 sudo install -m644 "$repo"/prototype/{installer,install_keyboard,install_profiles,recovery,setup}.py root/opt/ace-os/
 sudo install -m755 "$repo/scripts/install-to-vm-target.sh" root/opt/ace-os/
+sudo bash "$repo/scripts/install-greeter-style.sh" root
 mkdir live
 sudo mksquashfs root live/filesystem.squashfs -comp zstd -Xcompression-level 5 -processors 2 -mem 256M -no-progress
 awk '$2!="./live/filesystem.squashfs"' old.sha256 >sha256sum.txt
