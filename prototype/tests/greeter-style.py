@@ -24,7 +24,8 @@ with tempfile.TemporaryDirectory() as temporary:
     css = root / "usr/share/themes/Ace-Greeter/gtk-3.0/gtk.css"
     wordmark = css.with_name("ace-os-wordmark.svg")
     mark = ElementTree.parse(wordmark).getroot()
-    assert mark.find("{*}text").text == "OS"
+    os_mark = mark.find("{*}g[@id='os']")
+    assert os_mark.attrib["aria-label"] == "OS" and len(os_mark.findall("{*}path")) == 2
     ace = next(line for line in wordmark.read_bytes().splitlines() if line.startswith(b"<path "))
     assert hashlib.sha256(ace).hexdigest() == (
         "f83e31525f64c439626818d3a44788ed169ee95a1770f53c11e7a68f08a2b247"
