@@ -1,6 +1,8 @@
 padding.width: 10
 padding.height: 8
 border.width: 1
+window.client.padding.width: 0
+window.client.padding.height: 0
 window.handle.width: 0
 window.label.text.justify: Left
 window.active.border.color: #60505e

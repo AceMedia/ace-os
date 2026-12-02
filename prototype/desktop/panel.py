@@ -56,9 +56,9 @@ def start_icon(widget):
         "...oSKKSSKKSo...",
         "...oSKRSSRKSo...",
         "....oSSKKSSo....",
-        "....oSkSSkSo....",
-        ".....oSSSSo.....",
-        "......oooo......",
+        "....oSSSSSSo....",
+        ".....oooooo.....",
+        "................",
     )
     colours = {
         "o": "#171018", "y": "#a86414", "Y": "#ffe255", "p": "#d89428",
@@ -69,6 +69,9 @@ def start_icon(widget):
         for x, pixel in enumerate(row):
             if pixel in colours:
                 image.put(colours[pixel], to=(2 * x, 2 * y, 2 * x + 2, 2 * y + 2))
+    # Draw four separate teeth at native pixel resolution.
+    for left in (10, 13, 16, 19):
+        image.put(colours["S"], to=(left, 27, left + 2, 30))
     return image
 
 
@@ -76,8 +79,11 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
     bar = tk.Frame(root, bg=t.PANEL)
     bar.pack(fill="both", expand=True)
     icon = start_icon(bar)
-    start = tk.Button(bar, text="Start", image=icon, width=40, height=40, command=toggle,
+    start_slot = tk.Frame(bar, width=40, height=40, bd=0, highlightthickness=0)
+    start_slot.pack_propagate(False)
+    start = tk.Button(start_slot, text="Start", image=icon, width=40, height=40, command=toggle,
                       bg=t.LINE, activebackground=t.BG, padx=0, pady=0, borderwidth=0, highlightthickness=0, relief="flat", takefocus=True)
+    start.pack(fill="both", expand=True)
     start.image = icon
 
     preferences = getattr(desktop, "ace_appearance", None)
@@ -104,7 +110,7 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
         start.bind("<Button-3>", context)
     clock_group = tk.Frame(bar, bg=t.PANEL)
     clock = tk.Label(clock_group, font=(t.BODY, 16), bg=t.PANEL, fg=t.INK, pady=0)
-    date = tk.Label(clock_group, font=(t.PIXEL, 7), bg=t.PANEL, fg=t.MUTED, pady=0)
+    date = tk.Label(clock_group, font=(t.PIXEL, -8), bg=t.PANEL, fg=t.MUTED, pady=0)
     clock.pack(anchor="e")
     notes = deque(maxlen=30)
     actions = [start]
@@ -207,8 +213,8 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
             divider.configure(bg=divider_colour, width=1, height=1)
         bar.configure(bg=surface)
         clock_group.configure(bg=surface)
-        for label in (clock, date):
-            label.configure(bg=surface, fg=ink)
+        clock.configure(bg=surface, fg="#8a4900" if ink == "#211d25" else t.ORANGE)
+        date.configure(bg=surface, fg=ink)
         pixels.configure(bg=surface, width=3 if vertical else 1, height=1 if vertical else 3)
         pixels.pack(side=("left" if edge == "right" else "right") if vertical else ("bottom" if edge == "top" else "top"),
                     fill="y" if vertical else "x")
@@ -233,7 +239,12 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
                         if not source.transparency_get(x, y):
                             source.put(ink, to=(x, y))
         for action, divider in zip(actions, dividers):
-            action.pack(side=leading, fill="none" if action is start else cross)
+            if action is start:
+                start_slot.configure(bg=divider_colour)
+                start.configure(bg=blend(0.08), activebackground=hover)
+                start_slot.pack(side=leading)
+            else:
+                action.pack(side=leading, fill=cross)
             divider.pack(side=leading, fill=cross)
         if grip is not None:
             grip.configure(bg=surface, fg=blend(0.43))
