@@ -21,10 +21,13 @@ xorriso -osirrox on -indev "$iso" \
     -extract /boot/grub/ace.pf2 ace.pf2 -extract /boot/grub/ace.png ace.png \
     -extract /boot/grub/splash.png splash.png
 if [[ "$profile" == console ]]; then
-    xorriso -osirrox on -indev "$iso" -extract /install/console.squashfs console.squashfs
+    if ! unsquashfs -cat live/filesystem.squashfs opt/ace-os/install/console.squashfs >console.squashfs; then
+        rm -f console.squashfs
+        xorriso -osirrox on -indev "$iso" -extract /install/console.squashfs console.squashfs
+    fi
     unsquashfs -processors 8 -d root console.squashfs
 else
-    unsquashfs -processors 8 -d root live/filesystem.squashfs
+    unsquashfs -processors 8 -excludes -d root live/filesystem.squashfs opt/ace-os/install opt/ace-os/install-efi
     install -m644 "$repo"/prototype/{shell,setup,ace-gaming}.py root/opt/ace-os/
     install -d root/opt/ace-os/desktop
     install -m644 "$repo"/prototype/desktop/*.py root/opt/ace-os/desktop/
