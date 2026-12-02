@@ -24,6 +24,7 @@ def main():
     compact = root.winfo_screenheight() <= 650
     root.grid_columnconfigure(0, weight=1)
     root.grid_rowconfigure(2, weight=1)
+    wide = root.winfo_screenwidth() >= 1000
     margin = 14 if compact else 26
     header = tk.Frame(root, bg=t.PANEL, padx=margin, pady=8 if compact else 14)
     header.grid(row=0, column=0, sticky="ew")
@@ -81,8 +82,11 @@ def main():
     tk.Label(heading, text="Target drive", bg=t.BG, fg=t.INK,
              font=(t.BODY, 16)).pack(anchor="w")
     tk.Label(heading, text="Choose a designated empty VM disk.", bg=t.BG, fg=t.MUTED).pack(anchor="w")
-    status_card = tk.Frame(root, bg=t.PANEL, padx=margin, pady=6)
-    status_card.grid(row=3, column=0, sticky="ew")
+    status_card = tk.Frame(header if wide else root, bg=t.PANEL, padx=0 if wide else margin, pady=4)
+    if wide:
+        status_card.pack(side="right", anchor="e")
+    else:
+        status_card.grid(row=3, column=0, sticky="ew")
     selection = tk.StringVar()
     style.configure("Ace.TCombobox", padding=6, arrowsize=14, bordercolor=t.LINE,
                     fieldbackground=t.PANEL, foreground=t.INK, background=t.PANEL)
@@ -92,12 +96,13 @@ def main():
     picker.pack(fill="x", pady=(4, 0))
     state = tk.StringVar(value="Looking for the Ace VM target…")
     message = tk.Label(status_card, textvariable=state, bg=t.PANEL, fg=t.INK, anchor="w",
-                       justify="left", font=(t.BODY, 13))
+                       justify="left", wraplength=min(380, root.winfo_screenwidth() // 3), font=(t.BODY, 13))
     message.pack(fill="x", pady=(3, 5))
     style.configure("Ace.Horizontal.TProgressbar", background=t.ORANGE, troughcolor=t.PANEL,
                     bordercolor=t.BG, lightcolor=t.ORANGE, darkcolor=t.ORANGE)
     progress = ttk.Progressbar(status_card, mode="indeterminate", style="Ace.Horizontal.TProgressbar")
-    status_card.bind("<Configure>", lambda event: message.configure(wraplength=max(150, event.width - 2 * margin)))
+    if not wide:
+        status_card.bind("<Configure>", lambda event: message.configure(wraplength=max(150, event.width - 2 * margin)))
     environment = tk.StringVar()
     tk.Label(heading, textvariable=environment, bg=t.BG, fg=t.MUTED).pack(anchor="w", pady=(0, 5))
     memory = 0
@@ -304,7 +309,8 @@ def main():
                     or not all(term in haystack for term in terms)):
                 continue
             visible += 1
-            control.configure(text=name)
+            control.configure(text=f"{name}  ·  {detail}" if wide else name,
+                              wraplength=root.winfo_screenwidth() // 3 if wide else 0, justify="left")
             if key in RECOMMENDED[mode]:
                 recommended_icons[key].grid(row=row, column=1, sticky="w", padx=(0, 6))
             control.configure(state="disabled" if unavailable or busy else "normal")
