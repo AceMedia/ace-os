@@ -1,8 +1,11 @@
 """Local platform checks and an opt-in Pi package installer."""
 import os
 import platform
+import queue
+import re
 import shutil
 import subprocess
+import threading
 import tkinter as tk
 from pathlib import Path
 from tkinter import messagebox
@@ -12,7 +15,7 @@ from . import theme as t
 
 def render_devices(drm=Path("/sys/class/drm"), dev=Path("/dev/dri")):
     vendors = {"0x8086": "Intel", "0x10de": "NVIDIA", "0x1002": "AMD",
-               "0x1af4": "Virtio"}
+               "0x1af4": "Virtio", "0x14e4": "Broadcom"}
     devices = []
     for node in sorted(dev.glob("renderD*")):
         device = drm / node.name / "device"
@@ -27,6 +30,49 @@ def render_devices(drm=Path("/sys/class/drm"), dev=Path("/dev/dri")):
         access = "" if os.access(node, os.R_OK | os.W_OK) else " / no session access"
         devices.append(f"{node.name} / {vendors.get(vendor, vendor or 'unknown vendor')} / {driver}{access}")
     return devices
+
+
+def vulkan_status():
+    probe = shutil.which("vulkaninfo")
+    if probe is None:
+        return "Install vulkan-tools to check this session’s Vulkan devices."
+    try:
+        result = subprocess.run([probe, "--summary"], timeout=5, check=True,
+                                capture_output=True, text=True, errors="replace",
+                                env={**os.environ, "LC_ALL": "C"})
+    except subprocess.TimeoutExpired:
+        return "The Vulkan probe timed out."
+    except (OSError, subprocess.CalledProcessError):
+        return "The Vulkan loader could not enumerate devices in this session."
+
+    labels = {"INTEGRATED_GPU": "Integrated GPU", "DISCRETE_GPU": "Discrete GPU",
+              "VIRTUAL_GPU": "Virtual GPU", "CPU": "Software (CPU)"}
+    rows = []
+    for block in re.split(r"^GPU\d+:\s*$", result.stdout, flags=re.M)[1:]:
+        fields = dict(re.findall(r"^\s*(deviceType|deviceName|apiVersion)\s*=\s*(.+)$", block, re.M))
+        if not fields.get("deviceName"):
+            continue
+        kind = fields.get("deviceType", "").removeprefix("PHYSICAL_DEVICE_TYPE_")
+        version = fields.get("apiVersion")
+        api = f" · Vulkan {version}" if version else ""
+        rows.append(f"{labels.get(kind, 'Device type unknown')} · {fields['deviceName']}{api}")
+    if not rows:
+        return "No usable Vulkan device was reported in this session."
+    if len(rows) > 3:
+        rows = [*rows[:3], f"{len(rows) - 3} more Vulkan devices"]
+    return "\n".join(rows)
+
+
+def populate_vulkan(label, window):
+    results = queue.SimpleQueue()
+    threading.Thread(target=lambda: results.put(vulkan_status()), daemon=True).start()
+
+    def check():
+        try:
+            label.configure(text=results.get_nowait())
+        except queue.Empty:
+            window.after(120, check)
+    window.after(120, check)
 
 
 def open_browser_graphics(parent):
@@ -59,15 +105,17 @@ def open_status(parent):
         ("piwheels", "Eligible for opt-in installs in a virtual environment" if piwheels_eligible()
          else "Unavailable for this OS, architecture or Python version"),
         ("Steam", "Client found" if shutil.which("steam") else "Client absent from this live image"),
-        ("Proton graphics", "Render device found. Vulkan compatibility still needs testing." if render
-         else "No DRM render device detected. Proton is unverified on this machine."),
+        ("Vulkan devices", "Checking the Vulkan loader…"),
     ]
     for title, detail in rows:
         card = tk.Frame(frame, bg=t.PANEL, padx=14, pady=10)
         card.pack(fill="x", pady=4)
         tk.Label(card, text=title, bg=t.PANEL, fg=t.CYAN, font=(t.BODY, 15)).pack(anchor="w")
-        tk.Label(card, text=detail, bg=t.PANEL, fg=t.INK, font=(t.BODY, 12),
-                 wraplength=605, justify="left").pack(anchor="w")
+        detail_label = tk.Label(card, text=detail, bg=t.PANEL, fg=t.INK, font=(t.BODY, 12),
+                                wraplength=min(605, window.winfo_screenwidth() - 58), justify="left")
+        detail_label.pack(anchor="w")
+        if title == "Vulkan devices":
+            populate_vulkan(detail_label, window)
 
 
 if __name__ == "__main__":
