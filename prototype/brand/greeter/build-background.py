@@ -36,7 +36,7 @@ assets = Path(__file__).parent
 background = GdkPixbuf.Pixbuf.new_from_bytes(
     GLib.Bytes.new(bytes(rows)), GdkPixbuf.Colorspace.RGB, False, 8, width, height, width * 3
 ).copy()
-mark = GdkPixbuf.Pixbuf.new_from_file_at_scale(str(assets / "ace-os-wordmark.svg"), 228, -1, True)
+mark = GdkPixbuf.Pixbuf.new_from_file_at_scale(str(assets / "ace-os-wordmark.svg"), 266, -1, True)
 x = (width - mark.get_width()) // 2
 y = round(height * .402) - mark.get_height() // 2
 mark.composite(background, x, y, mark.get_width(), mark.get_height(),
