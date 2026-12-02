@@ -6,7 +6,7 @@ Start a live session from USB, install a desktop that suits your hardware, or ke
 
 [Explore Ace OS](https://os.acemedia.ninja/) · [Download boot media](https://os.acemedia.ninja/#downloads) · [Create a USB with Ace Boot Studio](https://os.acemedia.ninja/features/boot-studio/)
 
-![Ace Full desktop and Start menu in the Linux-hosted preview VM](https://os.acemedia.ninja/assets/ace-full-012-start.webp)
+![Ace Full desktop and Start menu in the Linux-hosted preview VM](https://os.acemedia.ninja/assets/ace-full-013-start.webp)
 
 ## Choose your edition
 
