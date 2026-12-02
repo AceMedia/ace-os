@@ -112,6 +112,15 @@ class Guest:
             key = keyboard.get(char, char.lower())
             self.key(f"shift+{key}" if char.isupper() else key)
 
+    def wait_serial(self, marker, seconds):
+        until = time.monotonic() + seconds
+        while time.monotonic() < until:
+            if marker in self.serial.read_text(errors="replace"):
+                print(f"{self.phase}: {marker}", flush=True)
+                return
+            time.sleep(2)
+        raise RuntimeError(f"{self.phase}: no signed-update success marker")
+
     def done(self):
         if self.proc.poll() is None:
             try:
@@ -177,14 +186,14 @@ with tempfile.TemporaryDirectory(prefix="ace-install-qa-") as tmp:
             " result=check(); candidate=result[1].get(\"available\") if result[0] else None;"
             " applied=check(candidate) if candidate else result;"
             " assert applied[0] and installed()==\"0.1.11\",applied;"
-            " print(\"ACE SIGNED UPDATE VERIFIED\")'"
+            " print(\"ACE SIGNED UPDATE VERIFIED\",file=open(\"/dev/ttyS0\",\"w\"))'"
         )
         guest.type(verifier)
         guest.key("ret")
         time.sleep(2)
         guest.type(password)
         guest.key("ret")
-        guest.wait_screen("ace signed update verified", 420)
+        guest.wait_serial("ACE SIGNED UPDATE VERIFIED", 420)
     finally:
         guest.done()
 
