@@ -87,11 +87,11 @@ class Guest:
         self.send("screendump", filename=str(self.screenshot), format="png")
         return struct.unpack(">II", self.screenshot.read_bytes()[16:24])
 
-    def wait_screen(self, phrase, timeout=420):
+    def wait_screen(self, phrase, timeout=420, *, layout="11"):
         until = time.monotonic() + timeout
         while time.monotonic() < until:
             self.snap()
-            text = subprocess.check_output(["tesseract", str(self.screenshot), "stdout", "--psm", "11"],
+            text = subprocess.check_output(["tesseract", str(self.screenshot), "stdout", "--psm", layout],
                                            text=True, stderr=subprocess.DEVNULL)
             if phrase.casefold() in " ".join(text.casefold().split()):
                 print(f"{self.phase}: visible {phrase}", flush=True)
@@ -176,7 +176,7 @@ with tempfile.TemporaryDirectory(prefix="ace-install-qa-") as tmp:
     subprocess.run(["qemu-img", "check", "-q", str(folder / "disk.qcow2")], check=True)
     guest = Guest(folder, "installed")
     try:
-        guest.wait_screen("enter your password")
+        guest.wait_screen("log in", layout="6")
         guest.type(username)
         guest.key("tab")
         guest.type(password)
@@ -228,7 +228,7 @@ with tempfile.TemporaryDirectory(prefix="ace-install-qa-") as tmp:
     if options.candidate:
         updated = Guest(folder, "updated")
         try:
-            updated.wait_screen("enter your password")
+            updated.wait_screen("log in", layout="6")
             updated.type(username)
             updated.key("tab")
             updated.type(password)
