@@ -8,6 +8,7 @@ from time import monotonic
 import tkinter as tk
 from tkinter import font as tkfont
 
+from .calendar_applet import open_calendar
 from . import capture, feedback, launcher, notifications, panel_colours, settings, theme as t
 from .battery import Battery
 from .network_panel import Indicator
@@ -122,7 +123,7 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
     clock_group = tk.Frame(bar, bg=t.PANEL)
     clock_font = tkfont.Font(root=clock_group, family=t.BODY, size=-23)
     date_font = tkfont.Font(root=clock_group, family=t.PIXEL, size=-8)
-    clock = tk.Canvas(clock_group, bg=t.PANEL, borderwidth=0, highlightthickness=0)
+    clock = tk.Canvas(clock_group, bg=t.PANEL, borderwidth=0, highlightthickness=0, takefocus=True)
     clock.pack()
     clock_ink, date_ink = t.ORANGE, t.INK
     show_date = False
@@ -130,7 +131,8 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
 
     def draw_clock(now):
         nonlocal stamp
-        time = now.strftime("%H:%M")
+        twelve = preferences is not None and preferences.values.get("clock_12h", False)
+        time = now.strftime("%I:%M %p").lstrip("0") if twelve else now.strftime("%H:%M")
         label = now.strftime("%d %b").upper() if show_date else ""
         state = time, label, clock_ink, date_ink
         if state == stamp:
@@ -150,6 +152,13 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
                 clock.create_text(x, time_height - 1, anchor="nw", text=char, fill=date_ink, font=date_font)
                 x += glyph_width + gap
 
+    def calendar_clicked(_):
+        edge = preferences.values["taskbar_edge"] if preferences is not None else "bottom"
+        open_calendar(root, desktop, clock, edge, popup_position)
+        return "break"
+
+    for sequence in ("<ButtonRelease-1>", "<Return>", "<space>"):
+        clock.bind(sequence, calendar_clicked)
     network = Indicator(bar, desktop, preferences)
     volume = Volume(bar, desktop, preferences)
     battery = Battery(bar, volume.button, preferences)
@@ -313,12 +322,16 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
             tasks.pack(side=leading, fill="both", expand=True)
             tasks.event_generate("<<AceTaskbarLayout>>")
 
+    notice_count = None
+
     def tick():
+        nonlocal notice_count
         now = datetime.now()
         arrange(preferences.values["taskbar_edge"] if preferences is not None else "bottom")
         draw_clock(now)
-        if notice is not None:
-            notice.configure(text=str(len(notes)) if notes else "")
+        if notice is not None and notice_count != len(notes):
+            notice_count = len(notes)
+            notice.configure(text=str(notice_count) if notice_count else "")
         clock.after(1000, tick)
 
     if preferences is not None:
@@ -398,6 +411,7 @@ def reserve(window, bar, appearance, desktop):
                     popup is not None and popup.winfo_exists() and popup.winfo_ismapped()
                     for popup in (getattr(window, "ace_window_menu", None),
                                   getattr(window, "ace_notifications", None),
+                                  getattr(window, "ace_calendar", None),
                                   getattr(window, "ace_volume_popup", None),
                                   getattr(window, "ace_battery_menu", None),
                                   getattr(window, "ace_network_menu", None),

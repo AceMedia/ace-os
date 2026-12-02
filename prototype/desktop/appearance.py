@@ -19,7 +19,7 @@ class Appearance:
                        "wallpaper_status_contrast": False, "wallpaper_status_position": "Centre",
                        "desktop_widgets": list(desktop_widgets.DEFAULTS),
                        "system_widget": True, "storage_widget": True,
-                       "show_date": True, "notifications": True, "taskbar_theme": True, "taskbar_capture": True, "taskbar_edge": "bottom", "taskbar_layout": "Left",
+                       "show_date": True, "clock_12h": False, "notifications": True, "taskbar_theme": True, "taskbar_capture": True, "taskbar_edge": "bottom", "taskbar_layout": "Left",
                        "taskbar_icons_only": False, "taskbar_pins": [], "taskbar_colour": "", "dither_density": "Standard",
                        "window_style": window_style.PRESETS["Ace Kit"].copy(), "window_presets": {}, "tester_mode": False,
                        "daily_updates": False, "auto_install_updates": False,
@@ -221,6 +221,7 @@ class Appearance:
             column.pack(side="left", anchor="n")
         for index, (key, caption) in enumerate((
                 ("show_date", "Date by clock"), ("notifications", "Notifications"),
+                ("clock_12h", "12-hour clock"),
                 ("taskbar_theme", "Theme switch"), ("taskbar_capture", "Screen capture"),
                 ("tester_mode", "Tester feedback"))):
             check(columns[index % len(columns)], key, caption, taskbar_status)
