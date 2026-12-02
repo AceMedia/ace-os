@@ -51,6 +51,8 @@ echo 'PASS: interrupted backup left no staged copy, published backup or mounted 
 "$tool" verify --destination "$destination"
 mountpoint=$(mktemp -d)
 mount "$destination" "$mountpoint"
+saved=$(mktemp)
+cp -- "$mountpoint/Ace-Backup/files/Notes.txt" "$saved"
 printf 'corruption test\n' >>"$mountpoint/Ace-Backup/files/Notes.txt"
 umount "$mountpoint"
 if "$tool" verify --destination "$destination"; then
@@ -58,7 +60,8 @@ if "$tool" verify --destination "$destination"; then
     exit 1
 fi
 mount "$destination" "$mountpoint"
-printf 'Fake Windows notes\n' >"$mountpoint/Ace-Backup/files/Notes.txt"
+cp -- "$saved" "$mountpoint/Ace-Backup/files/Notes.txt"
+rm -- "$saved"
 umount "$mountpoint"
 rmdir "$mountpoint"
 "$tool" verify --destination "$destination"

@@ -67,6 +67,8 @@ def execute(action):
         return
     for button in buttons:
         button.configure(state="disabled")
+    for field in fields.values():
+        field.configure(state="disabled")
     status.set({"browse": "Reading source…", "backup": "Copying and checking files…",
                 "verify": "Checking backup…", "devices": "Detecting drives…"}[action])
 
@@ -95,14 +97,18 @@ def receive():
         action, ok, output = responses.get()
         for button in buttons:
             button.configure(state="normal")
+        for field in fields.values():
+            field.configure(state="readonly")
         if ok and action == "devices":
+            selected = {key: choices.get(field.get()) for key, field in fields.items()}
             choices.clear()
             devices = list(flatten(json.loads(output)["blockdevices"]))
             for key, field in fields.items():
                 labels = []
                 for device in devices:
                     filesystems = ("ntfs", "ext4") if key == "source" else ("ext4",)
-                    if device["fstype"] not in filesystems or any(device["mountpoints"] or []):
+                    if (device["type"] not in ("disk", "part") or device["fstype"] not in filesystems
+                            or any(device["mountpoints"] or [])):
                         continue
                     if key == "destination" and device["ro"]:
                         continue
@@ -110,7 +116,9 @@ def receive():
                     choices[label] = device["path"]
                     labels.append(label)
                 field["values"] = labels
-                field.set(labels[0] if len(labels) == 1 else "")
+                current = next((label for label in labels if choices[label] == selected[key]), "")
+                field.set(current or (labels[0] if len(labels) == 1 else ""))
+            listing.delete(0, "end")
             status.set("Choose drives, then browse, copy or verify.")
         elif ok and action == "browse":
             listing.delete(0, "end")
@@ -175,6 +183,7 @@ def adapt(event):
 
 frame.bind("<Configure>", adapt)
 row.bind("<Configure>", lambda event: layout_actions(event.width))
+fields["source"].bind("<<ComboboxSelected>>", lambda event: listing.delete(0, "end"))
 root.after(100, lambda: execute("devices"))
 root.after(80, receive)
 root.mainloop()

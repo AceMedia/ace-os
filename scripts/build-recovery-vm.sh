@@ -50,7 +50,7 @@ start = text.index('menuentry "Ace AIO OS recovery boot"')
 end = text.index('}', start)
 linux = next(line for line in text.splitlines() if line.lstrip().startswith('linux'))
 lines = text[start:end].splitlines()
-lines[0] = lines[0].replace("Ace AIO OS recovery boot", "Recovery - back up Windows files")
+lines[0] = lines[0].replace("Ace AIO OS recovery boot", "Recovery - back up files")
 lines[1] = linux + " ace.recovery=1"
 p.write_text(text[:start] + "\n".join(lines) + "\n" + text[end:])
 PY

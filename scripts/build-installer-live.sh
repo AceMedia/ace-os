@@ -65,7 +65,7 @@ from pathlib import Path
 text = Path("grub.cfg").read_text()
 assert "ace.install=1" not in text, "Install entry already exists"
 normal = re.search(r'^menuentry "Live - full desktop".*?^}', text, re.M | re.S)
-recovery = re.search(r'^menuentry "Recovery - back up Windows files"', text, re.M)
+recovery = re.search(r'^menuentry "Recovery - back up (?:Windows )?files"', text, re.M)
 assert normal and recovery, "Expected live and recovery entries"
 installer = normal[0].replace("Live - full desktop", "Install to a drive (VM test)").replace(
     " --hotkey=l", "").replace("boot=live components", "boot=live components ace.install=1")

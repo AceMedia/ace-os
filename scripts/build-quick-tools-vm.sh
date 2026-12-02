@@ -3,6 +3,11 @@ set -euo pipefail
 repo=$(cd "$(dirname "$0")/.." && pwd)
 base=$(realpath "$1")
 out=$(realpath -m "$2")
+filesystem=${3:-ntfs}
+case "$filesystem" in
+    ntfs|ext4) ;;
+    *) echo "Expected ntfs or ext4" >&2; exit 2 ;;
+esac
 mkdir -p "$out"
 [[ ! -e "$out/quick-tools.iso" && ! -e "$out/windows.img" && ! -e "$out/backup.img" ]]
 scratch=$(mktemp -d)
@@ -34,11 +39,17 @@ grep -v 'live/filesystem.squashfs$' manifest >checksums
 sha256sum ./live/filesystem.squashfs >>checksums
 xorriso -indev "$base" -outdev "$out/quick-tools.iso" -boot_image any replay -map live/filesystem.squashfs /live/filesystem.squashfs -map checksums /sha256sum.txt -commit
 truncate -s 64M "$out/windows.img"
-mkntfs -F -Q -L ACE_FAKE_WIN "$out/windows.img"
-printf 'Fake Windows notes\n' >notes
-printf 'Synthetic photo list\n' >photos
-ntfscp -f "$out/windows.img" notes '/Notes.txt'
-ntfscp -f "$out/windows.img" photos '/Family photos.txt'
+mkdir source-files
+printf '%s fixture notes\n' "$filesystem" >source-files/Notes.txt
+printf 'Synthetic photo list\n' >'source-files/Family photos.txt'
+if [[ "$filesystem" == ntfs ]]; then
+    mkntfs -F -Q -L ACE_FAKE_WIN "$out/windows.img"
+    for name in 'Notes.txt' 'Family photos.txt'; do
+        ntfscp -f "$out/windows.img" "source-files/$name" "/$name"
+    done
+else
+    mkfs.ext4 -q -F -L ACE_FAKE_WIN -d source-files "$out/windows.img"
+fi
 truncate -s 64M "$out/backup.img"
 mkfs.ext4 -q -F -L ACE_FAKE_BACKUP "$out/backup.img"
 sha256sum "$out/windows.img" >"$out/source.sha256"

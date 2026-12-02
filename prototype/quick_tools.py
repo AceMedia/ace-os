@@ -19,6 +19,8 @@ def run(*args):
 
 
 def disk(device, filesystems):
+    if not device:
+        raise ValueError("Choose a disk for this operation")
     path = Path(device).resolve(strict=True)
     if not stat.S_ISBLK(path.stat().st_mode):
         raise ValueError(f"Not a block device: {path}")
@@ -54,6 +56,12 @@ def digest(path):
 
 
 def verify(root, expected):
+    if not isinstance(expected, dict) or any(
+        not isinstance(value, str) or len(value) != 64
+        or any(char not in "0123456789abcdef" for char in value)
+        for value in expected.values()
+    ):
+        raise ValueError("Backup manifest must contain SHA-256 hashes")
     actual = {name: digest(path) for name, path in files(root).items()}
     if actual != expected:
         raise ValueError("Verification failed: files are missing, unexpected or changed")
@@ -104,7 +112,8 @@ def main():
             payload = backup / "files"
             manifest = backup / "sha256.json"
             if args.action == "verify":
-                if backup.is_symlink() or not backup.is_dir() or manifest.is_symlink():
+                if (backup.is_symlink() or not backup.is_dir()
+                        or manifest.is_symlink() or not manifest.is_file()):
                     raise ValueError("No valid Ace-Backup directory was found")
                 verify(payload, json.loads(manifest.read_text()))
                 print("Backup verified")

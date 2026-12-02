@@ -14,7 +14,7 @@ with socket.socket(fileno=os.dup(0)) as peer:
 try:
     action, source, destination = json.loads(sys.stdin.buffer.readline(4096))
     if action == "devices":
-        command = ["lsblk", "-Jpo", "PATH,SIZE,FSTYPE,LABEL,RO,MOUNTPOINTS"]
+        command = ["lsblk", "-Jpo", "PATH,SIZE,TYPE,FSTYPE,LABEL,RO,MOUNTPOINTS"]
     else:
         if action not in ("browse", "backup", "verify"):
             raise ValueError("Unknown action")

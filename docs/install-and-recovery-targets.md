@@ -29,7 +29,7 @@ Check the preview ISO against its SHA-256 file. Use a boot-image writer with a s
 | **Live - full desktop** | Try the desktop and tools directly from the USB. |
 | **Live - lightweight launcher** | Start the lower-memory session. |
 | **Live - persistent desktop** | Keep changes with a configured Ace persistence volume. |
-| **Recovery - back up Windows files** | Open a plain NTFS source read-only, copy to a separate writable drive and verify the backup. |
+| **Recovery - back up files** | Open a plain NTFS or ext4 source read-only, copy to a separate writable drive and verify the backup. |
 | **Ace AIO OS utilities** | Run a read-only system report or check the boot media. |
 | **Install to a drive (VM test)** | Install onto the designated empty test disk in QEMU. |
 
