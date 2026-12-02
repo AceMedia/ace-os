@@ -38,6 +38,21 @@ py -3 scripts/flipper-image.py copy .\ace-uefi-usb-0ba1805.iso --checksum .\ace-
 
 On macOS or Linux, use `python3` and the mounted card directory, for example `--card /Volumes/FLIPPER`. You can supply `--sha256` followed by the expected digest in place of the checksum file. The tool checks the source and reads back the full card copy before publishing `apps_data/mass_storage/Ace-AIO-OS.img`. A matching image can be checked again. Replacing a differing image requires `--replace`. Eject the card through the operating system and reinsert it in the Flipper.
 
+## Resume an image transfer over USB
+
+I close Mass Storage and return to the Flipper desktop, then close qFlipper and Flipper Lab. With Python and pyserial installed, I connect a USB data cable and run:
+
+```sh
+python -m pip install pyserial
+python scripts/flipper-image.py send-usb Ace.iso --checksum Ace.iso.sha256
+```
+
+The sender checks the host image layout and SHA-256 before opening USB. It detects a single Flipper Zero or accepts its serial port with `--port`. On the card it creates `/ext/apps_data/mass_storage/Ace-<full SHA-256>/Ace-AIO-OS.img`. Other builds and the existing image at the root of the picker keep their own paths. The card needs room for one image plus directory entries.
+
+The image appears in the picker during upload. I keep Mass Storage closed until the sender prints **Verified**. I can then open **Select disk image**, enter the digest-specific folder printed by the sender and choose **Ace-AIO-OS.img**.
+
+After an interruption I rerun the same command. The sender recognises its transfer state, reads the entire stored prefix over USB, and checks it against my source before appending. It reads the finished image once, checks the full SHA-256 and records completion with an empty state file. Rerunning against a completed build verifies its contents. A changed completed image or an unrecognised conflicting file is preserved. The only on-card copies are empty files used to reserve names and record state. I keep these small state files with the image. If power failed just after directory creation, the sender can initialise that folder when the Flipper reports it is empty. [Stock storage implementation](https://github.com/flipperdevices/flipperzero-firmware/blob/1.5.1/applications/services/storage/storage_external_api.c)
+
 ## With a USB data cable and qFlipper
 
 I measured about 0.20 MB/s writing over the cable on my F7 Flipper. Moving it to a USB 3 port on the PC gave much the same speed. At that rate a 1.9 GB image takes about 2 hours 40 minutes to send, before verification. A microSD reader is the quicker route when I have one handy. [Flipper USB and microSD specifications](https://docs.flipper.net/zero/development/hardware/tech-specs)

@@ -157,13 +157,15 @@ def main():
     commands = parser.add_subparsers(dest="command", required=True)
     check = commands.add_parser("verify", help="Hash an image or a qFlipper download")
     copy = commands.add_parser("copy", help="Copy a verified image to a mounted card")
+    usb = commands.add_parser("send-usb", help="Send a verified boot image via the Flipper storage CLI")
+    usb.add_argument("--port", help="Serial port of the Flipper Zero (defaults to unique USB detection)")
     inspect = commands.add_parser("inspect", help="Check a disk image's partitions and x64 EFI loader")
     inspect.add_argument("image", type=Path)
     app = commands.add_parser("install-app", help="Stage the official Mass Storage app for a firmware API")
     audit_cmd = commands.add_parser("audit", help="Check a staged or mounted card before boot")
-    for command in (check, copy):
+    for command in (check, copy, usb):
         command.add_argument("image", type=Path)
-    for command in (check, copy, audit_cmd):
+    for command in (check, copy, usb, audit_cmd):
         digest = command.add_mutually_exclusive_group(required=True)
         digest.add_argument("--sha256", help="Expected 64-character SHA-256")
         digest.add_argument("--checksum", type=Path, help="Single-entry SHA-256 sidecar")
@@ -193,6 +195,14 @@ def main():
         expected = match[1].lower()
         if args.command == "audit":
             return audit(args.card, expected, args.api)
+        if args.command == "send-usb":
+            from flipper_media import inspect_image
+            from flipper_usb import connect, send_image
+            report = inspect_image(args.image)
+            verify(args.image, expected)
+            with connect(args.port) as device:
+                send_image(device, args.image, report["size_bytes"], expected)
+            return 0
         if args.command == "copy":
             copy_to_card(args.image, args.card, expected, args.replace)
         else:
