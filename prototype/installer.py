@@ -1,5 +1,6 @@
 """Guided installation from the Ace live desktop."""
 import json
+import os
 import platform
 import shutil
 from pathlib import Path
@@ -326,13 +327,13 @@ def main():
         tooltip(control, APPS[key][2])
         tooltip(recommended_icons[key], "Recommended for this installation profile.")
     cpu = platform.machine()
-    steam_available = (cpu in {"x86_64", "amd64"}
-                       and Path("/run/live/medium/install/steam-component").is_file()
-                       and shutil.which("steam") is not None)
     render_device = any(Path("/dev/dri").glob("renderD*"))
     bundle_root = Path("/run/live/medium/install/apps")
     if not bundle_root.is_dir() and Path("/opt/ace-os/install/apps").is_dir():
         bundle_root = Path("/opt/ace-os/install/apps")
+    steam_available = (cpu in {"x86_64", "amd64"}
+                       and (bundle_root.parent / "steam-component").is_file()
+                       and (shutil.which("steam") is not None or os.access("/usr/games/steam", os.X_OK)))
     bundles = {key: bundle_sizes(bundle_root / key) for key in APPS}
     base_sizes = profile_sizes(bundle_root.parent / "profile-sizes")
     app_cost = tk.StringVar()
