@@ -264,13 +264,7 @@ class Connections:
         if not device or not self.state.get("carrier"):
             self.status.set("Connect an Ethernet cable to an available adapter.")
             return
-        def up(nm):
-            saved = next((p[0] for p in nm.profiles() if p[2] == "802-3-ethernet"), None)
-            if saved:
-                nm.activate(saved, device)
-            else:
-                nm.join(device, remember=True)
-        self.work("Connecting Ethernet…", up, lambda _: self.refresh("Ethernet connected."))
+        self.work("Connecting Ethernet…", lambda nm: nm.wired_up(device), lambda _: self.refresh("Ethernet connected."))
 
     def toggle(self):
         if not self.state.get("hardware") or not self.state.get("wifi"):

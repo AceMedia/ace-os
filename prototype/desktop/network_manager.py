@@ -106,12 +106,22 @@ class Network:
     def profiles(self):
         result = []
         for path in self.interface(SETTINGS, SERVICE + ".Settings").ListConnections(timeout=5):
+            if int(self.props(path, PROFILE).get("Flags", 0)) & (1 | 4 | 8):
+                continue
             s = self.interface(path, PROFILE).GetSettings(timeout=4)
             c = s["connection"]
             if c["type"] not in (WIFI, "802-3-ethernet"):
                 continue
             result.append((str(path), str(c["id"]), str(c["type"]), bytes(s.get(WIFI, {}).get("ssid", []))))
         return result
+
+    def wired_up(self, device):
+        available = {str(path) for path in self.props(device, DEVICE).get("AvailableConnections", ())}
+        saved = next((p[0] for p in self.profiles() if p[2] == "802-3-ethernet" and p[0] in available), None)
+        if saved:
+            self.activate(saved, device)
+        else:
+            self.join(device, remember=True)
 
     def ipv4(self, profile):
         settings = self.interface(profile, PROFILE).GetSettings(timeout=5)
