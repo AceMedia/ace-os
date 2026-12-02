@@ -110,6 +110,8 @@ def open_sidebar(panel, desktop, preferences, notes, position):
             pending = sidebar.after_idle(refresh)
 
     def selected_index():
+        if pending is not None:
+            refresh()
         current = listing.curselection()
         return visible[current[0]] if current and current[0] < len(visible) else None
 

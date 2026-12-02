@@ -25,6 +25,18 @@ root = tk.Tk()
 canvas = tk.Canvas(root, width=640, height=480)
 canvas.pack()
 root.update()
+anchor = tk.Button(root)
+anchor.pack()
+fixture = [("BAT0", 53, "Discharging", 76, 3670, 7.15)]
+with patch.object(battery, "read_batteries", return_value=fixture), patch.object(tk.Menu, "tk_popup"):
+    indicator = battery.Battery(root, anchor, None)
+    indicator.style("#222222", "#dddddd", "#444444", "#999999", "#ffaa00", "")
+    root.update()
+    indicator.open()
+    menu = root.ace_battery_menu
+    menu.invoke(menu.index("end"))
+    assert "About 1 h 1 min until empty" in root.clipboard_get()
+    assert "Battery power 7.2 W" in root.clipboard_get()
 record = dict(id="fixture", kind="Memory", style="Bar", x=0, y=0)
 appearance = SimpleNamespace(values={"desktop_widgets":[record], "taskbar_edge":"bottom"})
 with patch.object(desktop_widgets.DesktopWidgets, "read_memory", return_value=(.25, "Test")) as memory, \

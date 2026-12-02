@@ -40,6 +40,23 @@ def read_batteries(root=Path("/sys/class/power_supply")):
     return batteries
 
 
+def battery_lines(rows):
+    lines = []
+    for name, level, status, health, seconds, watts in rows:
+        charge = f"{level}%" if level is not None else "Charge unavailable"
+        lines.append(f"{name}   {charge}   {status}")
+        if health is not None:
+            lines.append(f"Full capacity is {health}% of design")
+        if seconds is not None:
+            hours, minutes = divmod(max(1, round(seconds / 60)), 60)
+            remaining = f"{hours} h {minutes} min" if hours else f"{minutes} min"
+            endpoint = "full" if status == "Charging" else "empty"
+            lines.append(f"About {remaining} until {endpoint}")
+        if watts is not None:
+            lines.append(f"Battery power {watts:.1f} W")
+    return lines
+
+
 class Battery:
     def __init__(self, parent, anchor, preferences):
         self.anchor = anchor
@@ -79,18 +96,16 @@ class Battery:
         button = self.button
         menu = tk.Menu(button, tearoff=False, bg=surface, fg=ink, activebackground=hover,
                        activeforeground=ink, disabledforeground=ink)
-        for name, level, status, health, seconds, watts in self.rows:
-            charge = f"{level}%" if level is not None else "Charge unavailable"
-            menu.add_command(label=f"{name}   {charge}   {status}", state="disabled")
-            if health is not None:
-                menu.add_command(label=f"Full capacity is {health}% of design", state="disabled")
-            if seconds is not None:
-                hours, minutes = divmod(max(1, round(seconds / 60)), 60)
-                remaining = f"{hours} h {minutes} min" if hours else f"{minutes} min"
-                endpoint = "full" if status == "Charging" else "empty"
-                menu.add_command(label=f"About {remaining} until {endpoint}", state="disabled")
-            if watts is not None:
-                menu.add_command(label=f"Battery power {watts:.1f} W", state="disabled")
+        lines = battery_lines(self.rows)
+        for line in lines:
+            menu.add_command(label=line, state="disabled")
+
+        def copy_status():
+            button.clipboard_clear()
+            button.clipboard_append("\n".join(lines))
+
+        menu.add_separator()
+        menu.add_command(label="Copy battery status", command=copy_status)
         menu.update_idletasks()
         edge = self.preferences.values["taskbar_edge"] if self.preferences else "bottom"
         x, y = popup_position(button, edge, menu.winfo_reqwidth(), menu.winfo_reqheight())
