@@ -10,6 +10,7 @@ from tkinter import font as tkfont
 
 from . import capture, feedback, launcher, notifications, panel_colours, settings, theme as t
 from .network_panel import Indicator
+from .volume_panel import Volume
 from .theme_icon import ThemeIcon
 from .windows import activate, switcher, taskbar, watch_root
 
@@ -149,6 +150,7 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
                 x += glyph_width + gap
 
     network = Indicator(bar, desktop, preferences)
+    volume = Volume(bar, desktop, preferences)
     notes = deque(maxlen=30)
     actions = [start]
     tasks = None
@@ -284,6 +286,8 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
             grip.configure(bg=surface, fg=divider_colour)
             grip.pack(side=trailing, fill=cross)
         clock_group.pack(side=trailing, padx=5)
+        volume.style(*colours)
+        volume.button.pack(side=trailing, fill=cross)
         network.style(*colours)
         network.button.pack(side=trailing, fill=cross)
         gap = {"pady": 4} if vertical else {"padx": 4}
@@ -387,6 +391,7 @@ def reserve(window, bar, appearance, desktop):
                 popup is not None and popup.winfo_exists() and popup.winfo_ismapped()
                 for popup in (getattr(window, "ace_window_menu", None),
                               getattr(window, "ace_notifications", None),
+                              getattr(window, "ace_volume_popup", None),
                               getattr(window, "ace_panel_context", None),
                               getattr(capture_session, "menu", None)))
             now = monotonic()

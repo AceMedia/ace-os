@@ -1,6 +1,7 @@
 """ACE output selection, volume and playback checks through PipeWire Pulse."""
 import json
 import math
+import os
 from pathlib import Path
 import re
 import struct
@@ -14,7 +15,8 @@ from . import theme as t
 
 
 def pactl(*args):
-    return subprocess.run(["pactl", *args], capture_output=True, text=True, check=True, timeout=4).stdout.strip()
+    return subprocess.run(["pactl", *args], capture_output=True, text=True, check=True, timeout=4,
+                          env={**os.environ, "LC_ALL": "C"}).stdout.strip()
 
 
 def open_sound(parent):
