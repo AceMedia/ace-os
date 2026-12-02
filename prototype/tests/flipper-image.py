@@ -2,6 +2,8 @@
 """Exercise the host transfer tool against a temporary card directory."""
 import hashlib
 import importlib.util
+import io
+from contextlib import redirect_stderr
 from pathlib import Path
 import subprocess
 import sys
@@ -58,7 +60,10 @@ class TransferTest(unittest.TestCase):
     def test_corrupt_copy_preserves_existing_file(self):
         self.target.parent.mkdir(parents=True)
         self.target.write_bytes(b"previous")
-        with patch.object(tool.shutil, "copyfileobj", lambda src, dst, n: dst.write(b"truncated")):
+        blocks = tool.transfer_blocks
+        def corrupt(stream, size, phase):
+            return [b"truncated"] if phase == "Copying" else blocks(stream, size, phase)
+        with patch.object(tool, "transfer_blocks", corrupt):
             with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
                 tool.copy_to_card(self.image, self.card, self.sha, True)
         self.assertEqual(list(self.target.parent.iterdir()), [self.target])
@@ -78,6 +83,31 @@ class TransferTest(unittest.TestCase):
     def test_reject_multiple_checksum_entries(self):
         self.sidecar.write_text(f"{self.sha}  ace.iso\n{self.sha}  other.iso\n")
         self.assertNotEqual(self.copy().returncode, 0)
+
+    def test_progress_counts_completed_bytes(self):
+        data = bytes(tool.BLOCK_SIZE + 100)
+        report = io.StringIO()
+        with redirect_stderr(report), patch.object(tool.time, "monotonic", side_effect=[0, 3, 4]):
+            self.assertEqual(b"".join(tool.transfer_blocks(io.BytesIO(data), len(data), "Copying")), data)
+        self.assertIn("4,194,304/4,194,404 bytes", report.getvalue())
+        self.assertIn("100%", report.getvalue())
+        self.assertIn("MiB/s", report.getvalue())
+
+    def test_offline_app_install_and_conflict(self):
+        binary = self.root / "mass_storage.fap"
+        binary.write_bytes(b"test app")
+        expected = hashlib.sha256(binary.read_bytes()).hexdigest()
+        with patch.dict(tool.APP_DIGESTS, {"88.2": expected}):
+            tool.install_app(self.card, "88.2", binary, False)
+            target = self.card / tool.APP_PATH
+            self.assertEqual(target.read_bytes(), binary.read_bytes())
+            target.write_bytes(b"other app")
+            with self.assertRaises(ValueError):
+                tool.install_app(self.card, "88.2", binary, False)
+            self.assertEqual(target.read_bytes(), b"other app")
+        with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
+            tool.install_app(self.card, "88.2", binary, True)
+        self.assertEqual(target.read_bytes(), b"other app")
 
 
 if __name__ == "__main__":

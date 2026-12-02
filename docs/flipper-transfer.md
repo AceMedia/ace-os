@@ -8,6 +8,20 @@ I use **Mass Storage** from the official Flipper catalogue. Its existing-image p
 
 ## With a microSD reader
 
+I can run the whole preparation against a normal directory on my PC. These commands also work with a mounted microSD directory. The `--api` value is the Flipper firmware API. I use the matching SDK build from the official F7 catalogue. The example below uses API 88.2.
+
+```powershell
+mkdir .\Flipper-staging
+py -3 scripts/flipper-image.py inspect .\Ace.iso
+py -3 scripts/flipper-image.py install-app --card .\Flipper-staging --api 88.2
+py -3 scripts/flipper-image.py copy .\Ace.iso --checksum .\Ace.iso.sha256 --card .\Flipper-staging
+py -3 scripts/flipper-image.py audit --card .\Flipper-staging --api 88.2 --checksum .\Ace.iso.sha256
+```
+
+`inspect` reads the disk layout and x64 EFI loader before copying. For offline app installation I add `--from-file .\mass_storage.fap`. The tool checks the app against the pinned catalogue digest for the selected API. A different app already on the card is preserved unless I explicitly pass `--replace`.
+
+During long transfers I can see completed bytes, percentage, speed and estimated time for the current pass. The final audit checks the layout, the entire image digest and the app digest independently. I can repeat it after a boot if I suspect the writable image has changed. A pass on a directory or card covers its files. USB enumeration and a Surface boot need the two physical devices.
+
 Close Mass Storage on the Flipper and safely remove its card. Insert the card in the reader. From the Ace repository, run this PowerShell command with the card's actual drive letter and your image paths. The card needs free space for one full image, including when replacing an older one.
 
 ```powershell
