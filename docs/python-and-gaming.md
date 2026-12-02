@@ -114,7 +114,8 @@ hardware acceleration separately on each target device.
 ## Gamescope session preview
 
 On an Ace desktop with Steam and Gamescope available, exit desktop Steam and
-run `python3 /opt/ace-os/ace-gaming.py session`. This opens Steam Big Picture
+select **Gaming Mode** from Start. The same session is available from the
+terminal with `python3 /opt/ace-os/ace-gaming.py session`. This opens Steam Big Picture
 fullscreen in a nested Gamescope session. Quit Steam from Big Picture to
 return to Ace. The launcher leaves a running desktop Steam session alone.
 

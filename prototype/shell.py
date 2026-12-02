@@ -65,6 +65,9 @@ def show_apps(event=None):
         ("App Store", "Browse and install applications", lambda: store.open_store(root)),
         ("Updates", "Check Debian packages and Ace development activity", root.ace_open_updates),
     )
+    if launcher.gaming_session_available():
+        shortcuts += (("Gaming Mode", "Open Steam Big Picture fullscreen",
+                       lambda: launcher.start_gaming_session(root, status)),)
     home = Path.home()
     folders = [(name, "Open folder", lambda path=path: files.open_files(root, path))
                for name, path in (("Home", home), ("Desktop", home / "Desktop"),

@@ -1,6 +1,9 @@
 from pathlib import Path
+import os
 import shutil
 import subprocess
+import sys
+import tempfile
 import tkinter as tk
 from . import theme as t
 from .catalogue import APPS as STORE_APPS
@@ -53,6 +56,35 @@ def available_apps():
             available.append(app)
             known.add(app[0].casefold())
     return available
+
+
+GAMING_HELPER = Path("/opt/ace-os/ace-gaming.py")
+
+
+def gaming_session_available():
+    return GAMING_HELPER.is_file() and all(shutil.which(name) for name in ("gamescope", "steam"))
+
+
+def start_gaming_session(desktop, status):
+    with tempfile.TemporaryFile() as output:
+        process = subprocess.Popen([sys.executable, str(GAMING_HELPER), "session"],
+                                   stdout=subprocess.DEVNULL, stderr=output)
+
+        def finished():
+            code = process.poll()
+            if code is None:
+                desktop.after(350, finished)
+                return
+            with errors:
+                if code == 0:
+                    status.set("Returned to the Ace desktop.")
+                    return
+                errors.seek(max(0, errors.seek(0, 2) - 2048))
+                details = errors.read().decode(errors="replace").strip().splitlines()
+                status.set(details[-1] if details else f"Gaming Mode exited with status {code}.")
+
+        errors = os.fdopen(os.dup(output.fileno()), "rb")
+    desktop.after(350, finished)
 
 
 class Launcher(tk.Frame):
