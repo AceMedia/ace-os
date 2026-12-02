@@ -135,7 +135,7 @@ class Guest:
                 "-fuzz", "0%", "-fill", "black", "+opaque", "white",
                 "-format", "%[fx:mean]", "info:"
             ], text=True)
-            if float(gold) < .004:
+            if float(gold) < .012:
                 raise RuntimeError(f"{self.phase}: Ace wordmark missing from the graphical sign-in screen")
         # LightDM focuses the username on the first manual PAM prompt. Leaving it
         # starts a new conversation that can clear the password field under TCG.
@@ -212,16 +212,15 @@ with tempfile.TemporaryDirectory(prefix="ace-install-qa-") as tmp:
     guest = Guest(folder, "installed")
     try:
         guest.sign_in()
-        time.sleep(12)
-        guest.click(21, 780)
         try:
-            guest.wait_screen("search apps and tools", 90)
+            guest.wait_screen("storage", 180)
         except RuntimeError:
             shutil.copyfile(guest.screenshot, trace / "failed-graphical-sign-in.png")
             guest.console_sign_in()
             guest.wait_screen(f"{username}@ace-os", 45, layout="6")
             print("Console sign-in accepted the installer password. Investigate the graphical greeter.", flush=True)
             raise
+        shutil.copyfile(guest.screenshot, trace / "installed-desktop.png")
         print("Graphical sign-in passed on the installed disk without the ISO.", flush=True)
         guest.console_sign_in()
         time.sleep(4)
@@ -260,7 +259,7 @@ with tempfile.TemporaryDirectory(prefix="ace-install-qa-") as tmp:
         updated = Guest(folder, "updated")
         try:
             updated.sign_in()
-            time.sleep(15)
+            updated.wait_screen("storage", 180)
             updated.click(21, 780)
             updated.wait_screen("search apps and tools", 120)
             shutil.copyfile(updated.screenshot, trace / "start-menu.png")
