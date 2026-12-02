@@ -55,9 +55,27 @@ def build(parent, appearance, allow_animation=True):
     image = None
     rendered = None
 
+    shadow_position = None
+
+    def panel_shadow(edge, depth):
+        nonlocal shadow_position
+        shadow_position = edge, depth
+        canvas.delete("panel-shadow")
+        width, height = canvas.winfo_width(), canvas.winfo_height()
+        for distance, stipple in ((0, "gray50"), (3, "gray25"), (6, "gray12")):
+            inset = depth + distance
+            bounds = {"left": (inset, 0, inset+3, height),
+                      "right": (width-inset-3, 0, width-inset, height),
+                      "top": (0, inset, width, inset+3),
+                      "bottom": (0, height-inset-3, width, height-inset)}
+            canvas.create_rectangle(*bounds[edge], fill="#141218", stipple=stipple,
+                                    outline="", state="disabled", tags="panel-shadow")
+
     def draw():
         nonlocal pending, image, rendered
         pending = None
+        if shadow_position:
+            panel_shadow(*shadow_position)
         picture = appearance.values["picture"]
         try:
             modified = appearance.picture.stat().st_mtime_ns if picture else None
@@ -148,6 +166,7 @@ def build(parent, appearance, allow_animation=True):
         canvas.after(110, animate)
 
     if allow_animation:
+        parent.ace_panel_shadow = panel_shadow
         canvas.after(110, animate)
         wallpaper_status.attach(canvas, appearance)
     canvas.bind("<Configure>", schedule)

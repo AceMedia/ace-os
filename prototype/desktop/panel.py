@@ -4,6 +4,7 @@ from datetime import datetime
 import re
 import shutil
 import subprocess
+from time import monotonic
 import tkinter as tk
 from tkinter import font as tkfont
 
@@ -20,7 +21,7 @@ def dock(root):
         return root
     window = tk.Toplevel(root)
     window.title("Ace Panel")
-    window.attributes("-type", "dock")
+    window.attributes("-type", "dock", "-topmost", True)
     window.resizable(False, False)
     window.geometry(f"{root.winfo_screenwidth()}x40+0-0")
     return window
@@ -318,7 +319,9 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
 
 def reserve(window, bar, appearance, desktop):
     """Reserve the selected panel edge and move the panel when its handle is dragged."""
-    previous = None
+    geometry = reservation = None
+    depth = target = origin = 0
+    transition = keep_until = 0.0
     window_id = None
     dimensions = (desktop.winfo_screenwidth(), desktop.winfo_screenheight())
     drag = None
@@ -364,57 +367,84 @@ def reserve(window, bar, appearance, desktop):
         window.after(12000, reconcile_screen)
 
     def position(reschedule=True):
-        nonlocal previous, window_id
+        nonlocal geometry, reservation, window_id, depth, target, origin, transition, keep_until
+        delay = 65
         try:
-            if window.winfo_ismapped():
-                width, height = dimensions
-                edge = appearance.values["taskbar_edge"]
-                bar.ace_arrange(edge)
-                side = edge in {"left", "right"}
-                full = 140 if side else max(36, bar.winfo_reqheight())
-                auto = appearance.values["autohide"]
-                menu = getattr(window, "ace_window_menu", None)
-                notification = getattr(window, "ace_notifications", None)
-                menu_open = appearance.keep_taskbar_open() or any(
-                    child is not None and child.winfo_exists() and child.winfo_ismapped()
-                    for child in (menu, notification, getattr(window, "ace_panel_context", None)))
-                near = distances(window.winfo_pointerx(), window.winfo_pointery())[edge]
-                open_before = previous is not None and previous[0] == edge and previous[3] > 3
-                capture_session = getattr(window, "ace_capture", None)
-                capturing = capture_session is not None and (
-                    capture_session.recording or capture_session.menu.winfo_ismapped())
-                visible = not auto or menu_open or capturing or drag is not None or near <= (full if open_before else 3)
-                depth = full if visible else 3
-                reserved = 0 if auto else full
-                state = (edge, width, height, depth, reserved)
-                if state != previous:
-                    if window_id is None:
-                        info = subprocess.check_output(["xwininfo", "-name", window.title()], text=True, timeout=2)
-                        match = re.search(r"Window id: (0x[0-9a-f]+)", info)
-                        if match is None:
-                            return
-                        window_id = match[1]
-                    if visible:
-                        bar.pack(fill="both", expand=True)
-                        window.lift()
-                    else:
-                        bar.pack_forget()
-                    x = width - depth if edge == "right" else 0
-                    y = height - depth if edge == "bottom" else 0
-                    window.geometry(f"{depth if side else width}x{height if side else depth}+{x}+{y}")
-                    strut = [0] * 12
-                    index = ("left", "right", "top", "bottom").index(edge)
-                    strut[index] = reserved
-                    strut[5 + 2 * index] = (height if side else width) - 1
-                    subprocess.run(["xprop", "-id", window_id, "-f", "_NET_WM_STRUT_PARTIAL", "32c",
-                                    "-set", "_NET_WM_STRUT_PARTIAL", ", ".join(map(str, strut))],
-                                   check=True, timeout=2)
-                    previous = state
+            if not window.winfo_ismapped():
+                return
+            width, height = dimensions
+            edge = appearance.values["taskbar_edge"]
+            bar.ace_arrange(edge)
+            side = edge in {"left", "right"}
+            full = 140 if side else max(36, bar.winfo_reqheight())
+            auto = appearance.values["autohide"]
+            capture_session = getattr(window, "ace_capture", None)
+            menu_open = appearance.keep_taskbar_open() or any(
+                popup is not None and popup.winfo_exists() and popup.winfo_ismapped()
+                for popup in (getattr(window, "ace_window_menu", None),
+                              getattr(window, "ace_notifications", None),
+                              getattr(window, "ace_panel_context", None),
+                              getattr(capture_session, "menu", None)))
+            now = monotonic()
+            near = distances(*window.winfo_pointerxy())[edge]
+            same_edge = geometry is not None and geometry[0] == edge
+            reveal = (not auto or drag is not None or menu_open or
+                      getattr(capture_session, "recording", False) or
+                      near <= (full if same_edge and target == full else 3))
+            if reveal:
+                keep_until = now + 0.25
+            wanted = full if reveal or (same_edge and now < keep_until) else 3
+
+            if not same_edge:
+                depth = target = wanted
+            elif wanted != target:
+                origin, target, transition = depth, wanted, now
+                if target == full:
+                    window.lift()
+            if depth != target:
+                progress = min(1.0, (now - transition) / 0.18)
+                depth = round(origin + (target - origin) * (1 - (1 - progress) ** 2))
+                delay = 16
+
+            state = (edge, width, height, depth, full)
+            if state != geometry:
+                if geometry is None:
+                    bar.pack_forget()
+                x = width - depth if edge == "right" else 0
+                y = height - depth if edge == "bottom" else 0
+                window.geometry(f"{depth if side else width}x{height if side else depth}+{x}+{y}")
+                # Clip a fixed-size bar at the edge as it slides. Its controls keep
+                # their normal sizes and never reflow into the three-pixel handle.
+                bar.place(x=depth-full if edge == "left" else 0,
+                          y=depth-full if edge == "top" else 0,
+                          width=full if side else width, height=height if side else full)
+                shadow = getattr(desktop, "ace_panel_shadow", None)
+                if shadow:
+                    shadow(edge, depth)
+                geometry = state
+
+            reserved = 0 if auto else full
+            new_reservation = (edge, width, height, reserved)
+            if reservation != new_reservation:
+                if window_id is None:
+                    info = subprocess.check_output(["xwininfo", "-name", window.title()], text=True, timeout=2)
+                    match = re.search(r"Window id: (0x[0-9a-f]+)", info)
+                    if match is None:
+                        return
+                    window_id = match[1]
+                strut = [0] * 12
+                index = ("left", "right", "top", "bottom").index(edge)
+                strut[index] = reserved
+                strut[5 + 2 * index] = (height if side else width) - 1
+                subprocess.run(["xprop", "-id", window_id, "-f", "_NET_WM_STRUT_PARTIAL", "32c",
+                                "-set", "_NET_WM_STRUT_PARTIAL", ", ".join(map(str, strut))],
+                               check=True, timeout=2)
+                reservation = new_reservation
         except (OSError, subprocess.SubprocessError):
             pass
         finally:
             if reschedule:
-                window.after(150, position)
+                window.after(delay, position)
 
     for handle in (grip, bar):
         handle.bind("<ButtonPress-1>", begin)
