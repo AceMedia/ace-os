@@ -234,7 +234,7 @@ class Appearance:
         else:
             window = parent
         frame.columnconfigure(1, weight=1)
-        tk.Label(frame, text="WINDOW APPEARANCE", fg=t.ORANGE, font=(t.PIXEL, 11)).grid(
+        tk.Label(frame, text="WINDOW APPEARANCE", fg=t.INK, font=(t.PIXEL, 11)).grid(
             row=0, columnspan=2, sticky="w", pady=(8, 12))
         values = self.values["window_style"]
         preset = ttk.Combobox(frame, state="readonly", values=(*window_style.PRESETS, *self.values["window_presets"]))
@@ -271,7 +271,7 @@ class Appearance:
             if chosen:
                 colour.set(chosen)
 
-        tk.Button(frame, text="Choose border colour", command=choose_colour).grid(
+        t.secondary_button(frame, text="Choose border colour", command=choose_colour, font=(t.BODY, 11)).grid(
             row=5, column=0, sticky="w", padx=(8, 16))
         colour_entry = ttk.Entry(frame, textvariable=colour, width=9)
         colour_entry.grid(row=5, column=1, sticky="ew", padx=(0, 8))
@@ -398,8 +398,7 @@ class Appearance:
         preset.bind("<<ComboboxSelected>>", load)
         buttons = tk.Frame(frame)
         buttons.grid(row=6, columnspan=2, sticky="ew", pady=(12, 4))
-        tk.Button(buttons, text="Save preset…", command=save).pack(side="left", padx=8)
-        tk.Button(buttons, text="Apply", command=apply, bg=t.ORANGE, fg="#211d25",
-                  padx=18).pack(side="right", padx=8)
+        t.secondary_button(buttons, text="Save preset…", command=save, font=(t.BODY, 11)).pack(side="left", padx=8)
+        t.primary_button(buttons, text="Apply", command=apply, padx=18).pack(side="right", padx=8)
         tk.Label(frame, textvariable=status, fg=t.CYAN, wraplength=320, justify="left",
                  anchor="w").grid(row=7, columnspan=2, sticky="ew", padx=8, pady=(0, 8))
