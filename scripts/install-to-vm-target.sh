@@ -12,6 +12,9 @@ if (( ! physical )); then
     [[ "$device" =~ ^/dev/vd[a-z]$ ]]
     unset ACE_INSTALL_ACCOUNT ACE_INSTALL_IDENTITY
 fi
+# Reserve the account input only for final provisioning. Tools and optional
+# package scripts must not consume the next line from the installer.
+if (( physical )); then exec 3<&0 </dev/null; else exec 3</dev/null; fi
 stage_number=0
 stage() {
     stage_number=$((stage_number + 1))
@@ -179,7 +182,8 @@ stage 'Setting up UEFI boot'
 root_uuid=$(blkid -s UUID -o value "$root_partition")
 esp_uuid=$(blkid -s UUID -o value "$efi_partition")
 bash /opt/ace-os/stage-installed-root.sh "$target" "$medium/live" "$medium/boot/grub" \
-    "$root_uuid" "$esp_uuid" "$esp/EFI/BOOT/BOOTX64.EFI" "$profile"
+    "$root_uuid" "$esp_uuid" "$esp/EFI/BOOT/BOOTX64.EFI" "$profile" <&3
+exec 3<&-
 stage 'Syncing files and verifying the partition table'
 sync -f "$target"
 sync -f "$esp"

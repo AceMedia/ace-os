@@ -12,7 +12,7 @@ import sys
 def candidates():
     rows = json.loads(subprocess.check_output([
         "lsblk", "--bytes", "--json", "--paths", "--output",
-        "NAME,TYPE,MAJ:MIN,SIZE,MODEL,SERIAL,WWN,TRAN,RM,RO,MOUNTPOINTS,FSTYPE,PARTTYPE",
+        "NAME,TYPE,MAJ:MIN,SIZE,MODEL,SERIAL,WWN,TRAN,RM,RO,MOUNTPOINTS,FSTYPE,PARTTYPE,PARTUUID,START",
     ]))["blockdevices"]
     swaps = {line.split()[0] for line in Path("/proc/swaps").read_text().splitlines()[1:]}
     result = []
@@ -39,6 +39,8 @@ def candidates():
         sequence = (node / "diskseq").read_text().strip()
         size = int(disk["size"])
         stable = [str(node), sequence, disk["maj:min"], size, disk["serial"], disk["wwn"]]
+        # A fresh selection is required even if the same disk was repartitioned.
+        stable.extend([p["name"], p["start"], p["size"], p["partuuid"], p["parttype"]] for p in parts)
         identity = hashlib.sha256(json.dumps(stable).encode()).hexdigest()[:24]
         result.append(dict(device=path, identity=identity, size_bytes=size, model=(disk["model"] or "").strip(),
                            serial=disk["serial"] or "", has_partitions=bool(parts), eligible=True,
