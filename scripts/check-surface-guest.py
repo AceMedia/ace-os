@@ -124,7 +124,7 @@ class Guest:
             self.key(f"shift+{key}" if char.isupper() else key)
 
     def sign_in(self):
-        self.wait_screen("log in", layout="6")
+        self.wait_screen("enter your", layout="6")
         shutil.copyfile(self.screenshot, trace / f"{self.phase}-greeter.png")
         if options.candidate:
             width, height = self.snap()
