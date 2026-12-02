@@ -55,13 +55,10 @@ def open_monitor(window, parent=None):
     chooser.pack(side="right")
     table = tk.Frame(frame, bg=t.BG)
     table.pack(fill="both", expand=True)
-    style = ttk.Style(window)
-    style.configure("AceMonitor.Treeview", background=t.PANEL, foreground=t.INK,
-                    fieldbackground=t.PANEL, rowheight=24)
-    style.map("AceMonitor.Treeview", background=[("selected", t.ORANGE)],
-              foreground=[("selected", t.BG)])
+    style_name = "Monitor.AceFiles.Treeview"
+    ttk.Style(window).configure(style_name, rowheight=24)
     columns = ("pid", "name", "user", "cpu", "memory")
-    tree = ttk.Treeview(table, show="headings", columns=columns, style="AceMonitor.Treeview")
+    tree = ttk.Treeview(table, show="headings", columns=columns, style=style_name)
     for key, title, width in zip(columns, ("PID", "Process", "User", "CPU avg %", "Memory %"),
                                  (65, 200, 105, 85, 85)):
         tree.heading(key, text=title)
