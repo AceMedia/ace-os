@@ -1,5 +1,10 @@
 # Python packages and gaming
 
+The AMD64 Console, Lightweight and Full image builds include Debian's
+`python3-venv` package. Create a user-owned environment with
+`python3 -m venv .venv`, then use `.venv/bin/python -m pip install PACKAGE`.
+This makes pip available per project while keeping system Python under APT.
+
 The AMD64 live image does not enable piwheels. The optional installer lives at
 `python -m desktop.capabilities` when run from the prototype directory (or
 `/opt/ace-os` in the live image). It requires an active virtual environment.

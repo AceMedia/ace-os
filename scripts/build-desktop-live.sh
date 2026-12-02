@@ -37,10 +37,11 @@ install -Dm644 "$repo/prototype/brand/openbox-themerc" root/usr/share/themes/Ace
 install -m644 "$repo"/prototype/brand/openbox-buttons/*.xbm root/usr/share/themes/Ace/openbox-3/
 sed -i '/<theme>/,/<\/theme>/s@<name>[^<]*</name>@<name>Ace</name>@' root/etc/xdg/openbox/rc.xml
 sed -i '\|/var/lib/openbox/debian-menu.xml|d' root/etc/xdg/openbox/rc.xml
-if [[ ! -x root/usr/bin/picom || ! -x root/usr/bin/gh ]]; then
+if [[ ! -x root/usr/bin/picom || ! -x root/usr/bin/gh ]] ||
+   ! chroot root dpkg-query -W -f '${Status}' python3-venv 2>/dev/null | grep -qx 'install ok installed'; then
     cp -L /etc/resolv.conf root/etc/resolv.conf
     chroot root apt-get -o Acquire::Check-Valid-Until=false update
-    chroot root env DEBIAN_FRONTEND=noninteractive apt-get -y --no-install-recommends install picom gh
+    chroot root env DEBIAN_FRONTEND=noninteractive apt-get -y --no-install-recommends install picom gh python3-venv
     chroot root apt-get clean
     : >root/etc/resolv.conf
 fi
@@ -64,7 +65,7 @@ if [[ ${ACE_GAMING:-0} == 1 ]]; then
     chroot root dpkg --add-architecture i386
     chroot root apt-get -o Acquire::Check-Valid-Until=false update
     chroot root env DEBIAN_FRONTEND=noninteractive apt-get -y --no-install-recommends install \
-        python3-venv steam-installer steam-libs-i386:i386 \
+        steam-installer steam-libs-i386:i386 \
         mesa-vulkan-drivers mesa-vulkan-drivers:i386 vulkan-tools
     chroot root apt-get clean
     chroot root dpkg-query -W >root/opt/ace-os/gaming-packages.tsv

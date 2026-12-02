@@ -27,6 +27,7 @@ xorg
 openbox
 picom
 python3-tk
+python3-venv
 xterm
 network-manager
 openssh-server
