@@ -173,10 +173,17 @@ class DesktopWidgets:
             self.cards[key] = box, title, value, chart
             for control in self.cards[key]:
                 control.bind("<ButtonPress-1>", lambda event, key=key: self.begin(key, event))
+                control.bind("<Button-3>", self.context)
                 control.bind("<B1-Motion>", self.move)
                 control.bind("<ButtonRelease-1>", self.end)
         self.place()
         self.paint()
+
+    def context(self, event):
+        self.drag = None
+        self.backdrop.event_generate("<Button-3>", x=event.x_root-self.backdrop.winfo_rootx(),
+                                     y=event.y_root-self.backdrop.winfo_rooty())
+        return "break"
 
     def begin(self, key, event):
         if self.editing:

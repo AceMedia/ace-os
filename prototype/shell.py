@@ -12,8 +12,11 @@ persistent = installed or ("persistence-label=ACE_DESKTOP_RW" in Path("/proc/cmd
 restored_resolution = persistent and settings.restore_resolution()
 layout = Path.home() / ".config/ace-os/layout"
 light = layout.is_file() and layout.read_text().strip() in {"Compact", "Lightweight"}
+from desktop import touch_context
+
 root = tk.Tk(className="AceLauncher" if light else "AceDesktop")
 preferences = None if light else appearance.Appearance()
+touch_context.install(root)
 t.apply(root, preferences.values["theme"] if preferences else "dark")
 if float(root.tk.call("tk", "scaling")) < 1.1:
     root.tk.call("tk", "scaling", 1.1)

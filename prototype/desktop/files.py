@@ -577,7 +577,7 @@ def open_files(parent, directory=None):
     listing.bind("<Control-Return>", new_window)
     listing.bind("<Control-z>", undo)
     listing.bind("<space>", preview_selected)
-    listing.bind("<Double-Button-1>", open_selected)
+    listing.bind("<Double-ButtonRelease-1>", open_selected)
     listing.bind("<Control-c>", copy)
     listing.bind("<Control-v>", paste)
     listing.bind("<F2>", rename)
