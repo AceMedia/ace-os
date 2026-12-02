@@ -38,10 +38,11 @@ install -m644 "$repo"/prototype/brand/openbox-buttons/*.xbm root/usr/share/theme
 sed -i '/<theme>/,/<\/theme>/s@<name>[^<]*</name>@<name>Ace</name>@' root/etc/xdg/openbox/rc.xml
 sed -i '\|/var/lib/openbox/debian-menu.xml|d' root/etc/xdg/openbox/rc.xml
 if [[ ! -x root/usr/bin/picom || ! -x root/usr/bin/gh ]] ||
-   ! chroot root dpkg-query -W -f '${Status}' python3-venv 2>/dev/null | grep -qx 'install ok installed'; then
+   [[ $(chroot root dpkg-query -W -f '${Status}\n' python3-venv python3-pil.imagetk 2>/dev/null |
+        grep -cx 'install ok installed') != 2 ]]; then
     cp -L /etc/resolv.conf root/etc/resolv.conf
     chroot root apt-get -o Acquire::Check-Valid-Until=false update
-    chroot root env DEBIAN_FRONTEND=noninteractive apt-get -y --no-install-recommends install picom gh python3-venv
+    chroot root env DEBIAN_FRONTEND=noninteractive apt-get -y --no-install-recommends install picom gh python3-venv python3-pil.imagetk
     chroot root apt-get clean
     : >root/etc/resolv.conf
 fi

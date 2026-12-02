@@ -14,7 +14,7 @@ class Appearance:
         self.folder = Path(config_dir) if config_dir is not None else Path.home() / ".config/ace-os"
         self.picture = self.folder / "wallpaper.png"
         self.preferences = self.folder / "appearance.json"
-        self.values = {"picture": False, "autohide": False, "theme": "dark",
+        self.values = {"picture": False, "picture_fit": "Fit", "autohide": False, "theme": "dark",
                        "animated": True, "wallpaper_status": False, "wallpaper_status_motion": True,
                        "wallpaper_status_contrast": False, "wallpaper_status_position": "Centre",
                        "desktop_widgets": list(desktop_widgets.DEFAULTS),
@@ -45,7 +45,8 @@ class Appearance:
                     continue
                 choices = {"theme": t.PALETTES, "taskbar_edge": panel.EDGES,
                            "taskbar_layout": panel.LAYOUTS, "dither_density": wallpaper.DENSITIES,
-                           "wallpaper_status_position": wallpaper.STATUS_POSITIONS}.get(key)
+                           "wallpaper_status_position": wallpaper.STATUS_POSITIONS,
+                           "picture_fit": wallpaper.PICTURE_FITS}.get(key)
                 if type(value) is type(self.values[key]) and (choices is None or value in choices):
                     if key == "taskbar_colour" and value:
                         if len(value) != 7 or not value.startswith("#") or any(c not in "0123456789abcdefABCDEF" for c in value[1:]):
@@ -141,18 +142,24 @@ class Appearance:
             picker.pack(side="right")
 
         def choose():
+            formats = "*.png *.gif *.ppm *.pgm"
+            if wallpaper.Image:
+                formats += " *.jpeg *.jpg *.webp"
             path = filedialog.askopenfilename(parent=window, title="Choose a wallpaper",
-                                              filetypes=[("Images", "*.png *.gif *.ppm *.pgm")])
+                                              filetypes=[("Images", formats)])
             if not path:
                 return
             try:
-                tk.PhotoImage(master=window, file=path)
+                if wallpaper.Image:
+                    wallpaper.open_picture(path)
+                else:
+                    tk.PhotoImage(master=window, file=path)
                 self.folder.mkdir(parents=True, exist_ok=True)
                 temporary = self.picture.with_suffix(".new")
                 shutil.copyfile(path, temporary)
                 temporary.replace(self.picture)
                 apply("picture", True, desktop_status)
-            except (OSError, tk.TclError) as error:
+            except wallpaper.PICTURE_ERRORS as error:
                 desktop_status.set(str(error))
 
         heading(desktop, "Wallpaper and widgets")
@@ -163,6 +170,8 @@ class Appearance:
                   command=lambda: apply("picture", False, desktop_status)).pack(side="left", padx=6)
         tk.Button(actions, text="Screensaver",
                   command=lambda: effects.screensaver(window._root())).pack(side="left")
+        if wallpaper.Image:
+            select(desktop, "picture_fit", "Photo fit", wallpaper.PICTURE_FITS, desktop_status)
         select(desktop, "dither_density", "Wallpaper pixels", wallpaper.DENSITIES, desktop_status)
         for key, caption in (("animated", "Animate Ace dither"),
                              ("wallpaper_status", "Show ASCII logo and live system info"),

@@ -2,7 +2,18 @@
 import math
 import tkinter as tk
 
+try:
+    from PIL import Image, ImageOps, ImageTk
+except ImportError:
+    Image = ImageOps = ImageTk = None
+
 from . import theme as t, wallpaper_status
+
+PICTURE_FITS = ("Fit", "Fill", "Centre")
+PICTURE_LIMIT = 40_000_000
+PICTURE_ERRORS = (OSError, ValueError, tk.TclError)
+if Image:
+    PICTURE_ERRORS += (Image.DecompressionBombError,)
 
 STATUS_POSITIONS = ("Top", "Centre", "Bottom")
 
@@ -16,6 +27,26 @@ DENSITIES = {"Fine": 2, "Standard": 3, "Coarse": 5}
 INKS = ((36, 31, 27), (29, 36, 27), (27, 34, 41), (33, 29, 40))
 DOTS = ((66, 47, 29), (48, 63, 34), (32, 61, 69), (52, 43, 68))
 BASE = (26, 27, 30)
+
+
+def open_picture(path):
+    with Image.open(path) as source:
+        if source.width * source.height > PICTURE_LIMIT:
+            raise ValueError("Choose a wallpaper under 40 megapixels.")
+        return ImageOps.exif_transpose(source).convert("RGB")
+
+
+def picture_for_canvas(canvas, path, size, fit):
+    if Image:
+        source = open_picture(path)
+        if fit == "Fill":
+            source = ImageOps.fit(source, size, method=Image.Resampling.LANCZOS)
+        elif fit == "Fit":
+            source = ImageOps.contain(source, size, method=Image.Resampling.LANCZOS)
+        return ImageTk.PhotoImage(source, master=canvas)
+    source = tk.PhotoImage(master=canvas, file=path)
+    ratio = max(1, math.ceil(source.width() / size[0]), math.ceil(source.height() / size[1]))
+    return source.subsample(ratio)
 
 
 def build(parent, appearance, allow_animation=True):
@@ -33,21 +64,20 @@ def build(parent, appearance, allow_animation=True):
         except OSError:
             modified = None
         key = (canvas.winfo_width(), canvas.winfo_height(), t.mode,
-               appearance.values["dither_density"], picture, modified)
+               appearance.values["dither_density"], appearance.values["picture_fit"], picture, modified)
         if rendered == key:
             return
         rendered = key
         canvas.delete("wallpaper")
         if appearance.values["picture"]:
             try:
-                source = tk.PhotoImage(master=canvas, file=appearance.picture)
                 width, height = canvas.winfo_width(), canvas.winfo_height()
-                ratio = max(1, math.ceil(source.width() / width), math.ceil(source.height() / height))
-                image = source.subsample(ratio)
+                image = picture_for_canvas(canvas, appearance.picture, (width, height),
+                                           appearance.values["picture_fit"])
                 canvas.create_image(width // 2, height // 2, image=image, tags="wallpaper")
                 canvas.tag_lower("wallpaper")
                 return
-            except tk.TclError:
+            except PICTURE_ERRORS:
                 pass
         step = DENSITIES[appearance.values.get("dither_density", "Standard")]
         width = (canvas.winfo_width() + step - 1) // step
