@@ -1,0 +1,126 @@
+"""Exercise Ace Files with real Tk events and ordinary files in a temporary directory."""
+import sys
+import tempfile
+import tkinter as tk
+from pathlib import Path
+from tkinter import ttk
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from desktop import files, theme
+
+
+def descendants(parent):
+    for child in parent.winfo_children():
+        yield child
+        yield from descendants(child)
+
+
+def tree(window):
+    return next(widget for widget in descendants(window) if isinstance(widget, ttk.Treeview))
+
+
+def names(view, items):
+    return [view.item(item, "text") for item in items]
+
+
+def select(view, *wanted):
+    rows = [row for row in view.get_children() if view.item(row, "text") in wanted]
+    assert len(rows) == len(wanted)
+    view.selection_set(rows)
+    view.focus(rows[-1])
+
+
+def key(view, sequence):
+    view.focus_force()
+    view.update()
+    view.event_generate(sequence)
+    view.update()
+
+
+with tempfile.TemporaryDirectory() as temp:
+    directory = Path(temp)
+    folder = directory / "folder"
+    folder.mkdir()
+    for filename in ("photo1.jpg", "photo2.jpg", "photo10.jpg"):
+        (directory / filename).write_text(filename)
+    (directory / "shortcut").symlink_to("missing-target")
+    root = tk.Tk()
+    root.withdraw()
+    theme.apply(root, "dark")
+    files.open_files(root, directory)
+    root.update()
+    window = root.winfo_children()[0]
+    listing = tree(window)
+    assert names(listing, listing.get_children())[:4] == ["folder", "photo1.jpg", "photo2.jpg", "photo10.jpg"]
+    select(listing, "photo2.jpg", "photo10.jpg")
+    x, y, *_ = listing.bbox(listing.get_children()[0])
+    column_x = x + 32
+    while y and listing.identify_region(column_x, y) != "heading":
+        y -= 1
+    assert y
+    listing.event_generate("<ButtonPress-1>", x=column_x, y=y)
+    listing.event_generate("<ButtonRelease-1>", x=column_x, y=y)
+    root.update()
+    assert names(listing, listing.get_children()) == ["folder", "shortcut", "photo10.jpg", "photo2.jpg", "photo1.jpg"]
+    assert set(names(listing, listing.selection())) == {"photo2.jpg", "photo10.jpg"}
+    assert listing.item(listing.focus(), "text") == "photo10.jpg"
+
+    select(listing, "photo2.jpg")
+    with patch.object(files.simpledialog, "askstring", return_value="renamed.jpg"):
+        key(listing, "<F2>")
+    assert (directory / "renamed.jpg").read_text() == "photo2.jpg"
+    (directory / "photo2.jpg").write_text("unrelated")
+    key(listing, "<Control-z>")
+    assert (directory / "photo2.jpg").read_text() == "unrelated"
+    assert (directory / "renamed.jpg").read_text() == "photo2.jpg"
+    (directory / "photo2.jpg").unlink()
+    key(listing, "<Control-z>")
+    assert (directory / "photo2.jpg").read_text() == "photo2.jpg"
+    assert not (directory / "renamed.jpg").exists()
+
+    select(listing, "folder")
+    marker = folder / "marker"
+    marker.write_bytes(b"folder contents")
+    with patch.object(files.simpledialog, "askstring", return_value="renamed-folder"):
+        key(listing, "<F2>")
+    key(listing, "<Control-z>")
+    assert marker.read_bytes() == b"folder contents"
+    marker.unlink()
+
+    select(listing, "shortcut")
+    with patch.object(files.simpledialog, "askstring", return_value="renamed-link"):
+        key(listing, "<F2>")
+    key(listing, "<Control-z>")
+    assert (directory / "shortcut").is_symlink() and (directory / "shortcut").readlink() == Path("missing-target")
+    select(listing, "photo1.jpg")
+    with patch.object(files.simpledialog, "askstring", return_value="replaced"):
+        key(listing, "<F2>")
+    (directory / "replaced").unlink()
+    (directory / "replaced").write_text("replacement")
+    key(listing, "<Control-z>")
+    assert (directory / "replaced").read_text() == "replacement" and not (directory / "photo1.jpg").exists()
+
+    select(listing, "photo2.jpg")
+    key(listing, "<Control-Return>")
+    assert len(root.winfo_children()) == 1
+    key(listing, "<Control-c>")
+    select(listing, "folder")
+    key(listing, "<Control-Return>")
+    assert len(root.winfo_children()) == 2
+    second = tree(root.winfo_children()[1])
+    assert not second.get_children()
+    key(second, "<Control-v>")
+    for _ in range(100):
+        root.after(10)
+        root.update()
+        if second.get_children():
+            break
+    assert (folder / "photo2.jpg").read_text() == (directory / "photo2.jpg").read_text()
+    assert names(second, second.get_children()) == ["photo2.jpg"]
+    key(listing, "<Control-n>")
+    assert len(root.winfo_children()) == 3
+    assert set(names(tree(root.winfo_children()[2]), tree(root.winfo_children()[2]).get_children())) == {
+        "folder", "photo2.jpg", "photo10.jpg", "shortcut", "replaced"}
+    root.destroy()
+print("Natural sort, selection, rename undo and independent folder windows passed.")

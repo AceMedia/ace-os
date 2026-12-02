@@ -3,6 +3,7 @@ from datetime import datetime
 import os
 from pathlib import Path
 import queue
+import re
 import subprocess
 import stat
 import threading
@@ -31,6 +32,12 @@ def copy_file(source, destination, cancelled, report):
         raise
 
 
+def name_key(path):
+    name = path.name.casefold()
+    parts = re.split(r"([0-9]+)", name)
+    return [int(part) if i % 2 else part for i, part in enumerate(parts)], name, path.name
+
+
 def open_files(parent, directory=None):
     window = t.app_window(parent)
     window.title("Ace Files")
@@ -55,14 +62,15 @@ def open_files(parent, directory=None):
     place_controls = {}
     order = "#0"
     descending = False
+    last_rename = None
 
-    def show(directory, select=None, remember=True):
+    def show(directory, select=None, remember=True, focused=None):
         nonlocal current, entries, history_index
         try:
             directory = directory.resolve(strict=True)
             items = sorted((item for item in directory.iterdir()
                             if hidden.get() or not item.name.startswith(".")),
-                           key=lambda item: (not item.is_dir(), item.name.casefold()))
+                           key=name_key)
         except (OSError, RuntimeError) as error:
             status.set(str(error))
             return False
@@ -93,20 +101,25 @@ def open_files(parent, directory=None):
                 pass
             kind = "Folder" if folder else item.suffix.lstrip(".").upper()[:8] or "File"
             rows.append((item, folder, kind, size, modified, date))
-        sort_keys = {"#0": lambda row: row[0].name.casefold(), "kind": lambda row: row[2],
+        sort_keys = {"#0": lambda row: name_key(row[0]), "kind": lambda row: row[2],
                      "size": lambda row: row[3], "modified": lambda row: row[4]}
         rows.sort(key=sort_keys[order], reverse=descending)
         rows.sort(key=lambda row: not row[1])
         entries = [row[0] for row in rows]
+        selection = {select} if isinstance(select, Path) else set(select or ())
+        first_selected = None
         for index, (item, folder, kind, size, _, date) in enumerate(rows):
             row = str(index)
             listing.insert("", "end", iid=row, text=item.name,
                            image=folder_icon if folder else file_icon,
                            values=(kind, "" if folder else size_label(size), date))
-            if item == select:
-                listing.selection_set(row)
-                listing.focus(row)
-                listing.see(row)
+            if item in selection:
+                listing.selection_add(row)
+                if first_selected is None or item == focused:
+                    first_selected = row
+        if first_selected is not None:
+            listing.focus(first_selected)
+            listing.see(first_selected)
         result = f"{len(entries)} {'item' if len(entries) == 1 else 'items'}"
         status.set(result + (f" of {len(items)}" if needle else ""))
         return True
@@ -118,8 +131,8 @@ def open_files(parent, directory=None):
         for key, title, _ in columns:
             marker = (" ▾" if descending else " ▴") if key == order else ""
             listing.heading(key, text=title + marker)
-        choice = selected()
-        show(current, choice[0] if len(choice) == 1 else None, remember=False)
+        focus = listing.focus()
+        show(current, selected(), remember=False, focused=entries[int(focus)] if focus else None)
 
     def history_buttons():
         back.configure(state="normal" if history_index > 0 else "disabled")
@@ -144,6 +157,14 @@ def open_files(parent, directory=None):
 
     def selected():
         return [entries[int(index)] for index in listing.selection()]
+
+    def new_window(event=None, *, current_folder=False):
+        choice = [] if current_folder else selected()
+        if choice and (len(choice) != 1 or not choice[0].is_dir()):
+            status.set("Select one folder to open in a new window.")
+        else:
+            open_files(parent, choice[0] if choice else current)
+        return "break"
 
     def preview_selected(event=None):
         choice = selected()
@@ -222,7 +243,20 @@ def open_files(parent, directory=None):
             else:
                 show(current, destination)
 
+    def forget_rename():
+        nonlocal last_rename
+        if last_rename is not None:
+            os.close(last_rename[2])
+            last_rename = None
+
+    def move_name(source, destination):
+        subprocess.run(["mv", "--no-clobber", "--no-target-directory", "--",
+                        str(source), str(destination)], check=True, timeout=4)
+        if os.path.lexists(source):
+            raise FileExistsError("An item with that name already exists.")
+
     def rename(event=None):
+        nonlocal last_rename
         choice = selected()
         if len(choice) != 1:
             status.set("Select one item to rename.")
@@ -231,15 +265,43 @@ def open_files(parent, directory=None):
         destination = ask_name("Rename", "New name", source.name)
         if destination is None or destination == source:
             return
+        handle = None
         try:
-            subprocess.run(["mv", "--no-clobber", "--no-target-directory", "--",
-                            str(source), str(destination)], check=True, timeout=4)
-            if os.path.lexists(source):
-                status.set("An item with that name already exists.")
-                return
+            # Pin the item, including a symlink itself, until its rename is undone.
+            # An unlinked item's inode cannot be recycled while this handle exists.
+            handle = os.open(source, os.O_PATH | os.O_NOFOLLOW)
+            move_name(source, destination)
+            forget_rename()
+            last_rename = (source, destination, handle)
+            handle = None
             show(current, destination)
+            status.set(f"Renamed to {destination.name}. Press Ctrl+Z to undo.")
         except (OSError, subprocess.SubprocessError) as error:
             status.set(str(error))
+        finally:
+            if handle is not None:
+                os.close(handle)
+
+    def undo(event=None):
+        if last_rename is None:
+            status.set("There is no rename to undo.")
+            return "break"
+        original, renamed, handle = last_rename
+        try:
+            if not os.path.samestat(os.fstat(handle), renamed.lstat()):
+                raise FileNotFoundError
+            move_name(renamed, original)
+        except FileNotFoundError:
+            forget_rename()
+            status.set("The renamed item has moved or been replaced.")
+        except (OSError, subprocess.SubprocessError) as error:
+            status.set(str(error))
+        else:
+            forget_rename()
+            if current == original.parent:
+                show(current, original)
+            status.set(f"Restored the name {original.name}.")
+        return "break"
 
     def trash(event=None):
         choice = selected()
@@ -338,6 +400,7 @@ def open_files(parent, directory=None):
         window.destroy()
 
     window.protocol("WM_DELETE_WINDOW", close)
+    window.bind("<Destroy>", lambda event: forget_rename() if event.widget is window else None, add="+")
 
     def copy_path():
         values = selected()
@@ -356,6 +419,8 @@ def open_files(parent, directory=None):
         menu.delete(0, "end")
         if row:
             menu.add_command(label="Open", command=open_selected)
+            if len(selected()) == 1 and selected()[0].is_dir():
+                menu.add_command(label="Open folder in new window", accelerator="Ctrl+Enter", command=new_window)
             menu.add_command(label="Quick preview", accelerator="Space", command=preview_selected,
                              state="normal" if len(selected()) == 1 else "disabled")
             menu.add_command(label="Rename", command=rename, state="normal" if len(selected()) == 1 else "disabled")
@@ -364,6 +429,11 @@ def open_files(parent, directory=None):
             menu.add_command(label="Copy path", command=lambda: copy_path())
             menu.add_command(label="Move to Trash", command=trash)
             menu.add_separator()
+        if not row:
+            menu.add_command(label="Open this folder in new window", accelerator="Ctrl+N",
+                             command=lambda: new_window(current_folder=True))
+        menu.add_command(label="Undo rename", accelerator="Ctrl+Z", command=undo,
+                         state="normal" if last_rename else "disabled")
         menu.add_command(label="New folder", command=create_folder)
         menu.add_command(label="Paste", command=paste, state="normal" if clipboard and not copying else "disabled")
         menu.add_command(label="Refresh", command=lambda: show(current))
@@ -504,6 +574,8 @@ def open_files(parent, directory=None):
     listing.bind("<<TreeviewSelect>>", selection_changed)
     listing.bind("<Button-3>", context)
     listing.bind("<Return>", open_selected)
+    listing.bind("<Control-Return>", new_window)
+    listing.bind("<Control-z>", undo)
     listing.bind("<space>", preview_selected)
     listing.bind("<Double-Button-1>", open_selected)
     listing.bind("<Control-c>", copy)
@@ -512,6 +584,7 @@ def open_files(parent, directory=None):
     listing.bind("<Delete>", trash)
     window.bind("<Alt-Left>", lambda _: move_in_history(-1))
     window.bind("<Alt-Right>", lambda _: move_in_history(1))
+    window.bind("<Control-n>", lambda _: new_window(current_folder=True))
     window.bind("<Control-l>", lambda _: edit_path())
     window.bind("<Control-Shift-N>", create_folder)
     search.trace_add("write", lambda *_: show(current, remember=False))
