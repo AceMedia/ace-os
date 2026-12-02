@@ -7,9 +7,12 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import ttk
 
-BG, PANEL, INK, ORANGE = "#1a1b1e", "#222327", "#eeeef0", "#f39510"
+from desktop import theme as t
+
+BG, PANEL, INK, ORANGE = t.BG, t.PANEL, t.INK, t.ORANGE
 FONT = "Bricolage Grotesque 96pt ExtraBold 96pt"
 root = tk.Tk()
+t.apply(root, "dark")
 root.title("Ace AIO OS Recovery")
 root.attributes("-fullscreen", True)
 root.configure(bg=BG)
@@ -42,10 +45,10 @@ status_label.pack(anchor="w")
 list_area = tk.Frame(frame, bg=BG)
 list_area.pack(fill="both", expand=True, pady=(8, 0))
 listing = tk.Listbox(list_area, bg=PANEL, fg=INK, font=("DejaVu Sans Mono", 12),
-                     height=3, width=1, exportselection=False)
-vertical = tk.Scrollbar(list_area, command=listing.yview)
+                     height=3, width=1, relief="flat", borderwidth=0, exportselection=False)
+vertical = ttk.Scrollbar(list_area, command=listing.yview)
 vertical.pack(side="right", fill="y")
-horizontal = tk.Scrollbar(list_area, command=listing.xview, orient="horizontal")
+horizontal = ttk.Scrollbar(list_area, command=listing.xview, orient="horizontal")
 horizontal.pack(side="bottom", fill="x")
 listing.configure(yscrollcommand=vertical.set, xscrollcommand=horizontal.set)
 listing.pack(fill="both", expand=True)
@@ -145,14 +148,12 @@ def receive():
 for title, action, key in (("Refresh", "devices", "r"), ("Browse files", "browse", "b"),
                            ("Copy and verify", "backup", "c"), ("Verify backup", "verify", "v"),
                            ("Check ext4 read-only", "check", "e")):
-    button = tk.Button(row, text=title, command=lambda name=action: execute(name),
-                       bg=ORANGE if action == "backup" else PANEL,
-                       fg=BG if action == "backup" else INK, font=(FONT, 14), padx=12, pady=5)
+    make_button = t.primary_button if action == "backup" else t.secondary_button
+    button = make_button(row, text=title, command=lambda name=action: execute(name))
     buttons.append(button)
     root.bind(f"<Control-{key}>", lambda event, name=action: execute(name))
-desktop = tk.Button(row, text="Open desktop setup", command=lambda: (subprocess.Popen(
-    ["/usr/bin/python3", "/opt/ace-os/setup.py"]), root.destroy()), bg=PANEL, fg=INK,
-    font=(FONT, 14), padx=12, pady=5)
+desktop = t.secondary_button(row, text="Open desktop setup", command=lambda: (subprocess.Popen(
+    ["/usr/bin/python3", "/opt/ace-os/setup.py"]), root.destroy()))
 
 
 def layout_actions(available_width):
@@ -188,7 +189,7 @@ def adapt(event):
         label.configure(font=(FONT, 12 if compact else 15))
         label.pack_configure(pady=(5 if compact else 10, 2))
     for button in (*buttons, desktop):
-        button.configure(font=(FONT, 11 if compact else 14), pady=2 if compact else 5)
+        t.pixel_keys.set_padding(button, 8 if compact else 12, 2 if compact else 5)
     row.pack_configure(pady=5 if compact else 12)
     status_label.configure(font=(FONT, 11 if compact else 14))
     layout_actions(row.winfo_width())

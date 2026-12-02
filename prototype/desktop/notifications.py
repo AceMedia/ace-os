@@ -55,7 +55,7 @@ def open_sidebar(panel, desktop, preferences, notes, position):
     actions.pack(fill="x")
     update_action = getattr(desktop, "ace_open_updates", None)
     if update_action is not None:
-        tk.Button(actions, text="Updates", command=update_action).pack(side="left")
+        t.secondary_button(actions, text="Updates", command=update_action).pack(side="left")
     listing = tk.Listbox(sidebar, borderwidth=0, highlightthickness=0, activestyle="none",
                          bg=t.BG, fg=t.INK, font=(t.BODY, 12))
     listing.pack(fill="both", expand=True, padx=12, pady=(8, 12))
@@ -69,7 +69,7 @@ def open_sidebar(panel, desktop, preferences, notes, position):
         notes.clear()
         refresh()
 
-    tk.Button(actions, text="Clear all", command=clear).pack(side="right")
+    t.secondary_button(actions, text="Clear all", command=clear).pack(side="right")
     refresh()
     signal = desktop.ace_status.trace_add("write", lambda *_: sidebar.after_idle(refresh))
     sidebar.bind("<Destroy>", lambda event: desktop.ace_status.trace_remove("write", signal)

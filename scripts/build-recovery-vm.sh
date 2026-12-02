@@ -15,6 +15,8 @@ cd "$scratch"
 xorriso -osirrox on -indev "$base" -extract /live/filesystem.squashfs base.sqfs -extract /sha256sum.txt manifest -extract /boot/grub/grub.cfg grub.cfg
 unsquashfs -processors 8 -d root base.sqfs
 install -m755 "$repo"/prototype/{quick_tools,recovery_backend,recovery}.py root/opt/ace-os/
+install -d root/opt/ace-os/desktop
+install -m644 "$repo"/prototype/desktop/{theme,pixel_keys,chrome}.py root/opt/ace-os/desktop/
 cat >root/etc/systemd/system/ace-recovery.socket <<'EOF'
 [Unit]
 Description=Ace recovery request socket

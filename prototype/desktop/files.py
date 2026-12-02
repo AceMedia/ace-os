@@ -377,8 +377,7 @@ def open_files(parent, directory=None):
     bar.pack(fill="x")
 
     def button(row, title, command):
-        control = tk.Button(row, text=title, command=command, bg=t.PANEL, fg=t.INK,
-                            relief="flat", borderwidth=0, highlightthickness=0, padx=12, pady=7)
+        control = t.secondary_button(row, text=title, command=command, padx=6, pady=4)
         control.pack(side="left", fill="y")
         return control
 
@@ -436,7 +435,7 @@ def open_files(parent, directory=None):
     tk.Label(options, text="Filter folder", bg=t.BG, fg=t.MUTED).pack(side="left", padx=(0, 6))
     filter_box = tk.Entry(options, textvariable=search)
     filter_box.pack(side="left", fill="x", expand=True)
-    tk.Button(options, text="Clear", command=lambda: search.set(""), relief="flat").pack(side="left", padx=(4, 0))
+    t.secondary_button(options, text="Clear", command=lambda: search.set(""), padx=6, pady=3).pack(side="left", padx=(4, 0))
     filter_box.bind("<Escape>", lambda _: search.set(""))
     tk.Checkbutton(options, text="Hidden files", variable=hidden, command=lambda: show(current),
                    bg=t.BG, activebackground=t.BG, fg=t.INK, activeforeground=t.INK,

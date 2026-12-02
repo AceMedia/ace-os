@@ -127,8 +127,7 @@ class Launcher(tk.Frame):
         self.results.pack(side="left", fill="x", expand=True)
         self.results.bind("<Return>", lambda _: self.launch())
         self.results.bind("<Double-Button-1>", lambda _: self.launch())
-        tk.Button(self, text="Open selected app", command=self.launch, bg=t.ORANGE,
-                  fg=t.BG, font=(t.BODY, 14), padx=12, pady=4).pack(anchor="w")
+        t.primary_button(self, text="Open selected app", command=self.launch).pack(anchor="w")
         self.refresh()
 
     def focus_results(self, _):

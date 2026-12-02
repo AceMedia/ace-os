@@ -45,6 +45,7 @@ def open_diagnostics(parent, boot=False):
     window.title("Ace AIO OS Diagnostics")
     window.configure(bg=t.BG)
     if boot:
+        t.apply(window, t.mode)
         window.attributes("-zoomed", True)
     else:
         window.geometry(f"{min(790, window.winfo_screenwidth() - 30)}x"
@@ -102,8 +103,7 @@ def open_diagnostics(parent, boot=False):
             subprocess.Popen(["/usr/bin/python3", str(Path(__file__).parents[1] / "setup.py")])
             window.destroy()
 
-        tk.Button(actions, text="Open desktop setup", command=desktop, bg=t.PANEL, fg=t.INK,
-                  padx=12, pady=4, font=(t.BODY, 13)).pack(side="left", padx=8)
+        t.secondary_button(actions, text="Open desktop setup", command=desktop, padx=12, pady=4).pack(side="left", padx=8)
     refresh()
 
 

@@ -168,7 +168,7 @@ def open_store(parent):
         if not webbrowser.open("https://vivaldi.com/download/"):
             status.set("Open vivaldi.com/download in a browser to get the official Linux installer.")
 
-    tk.Button(frame, text="Vivaldi Browser · Official download", command=open_vivaldi).pack(anchor="w", pady=(0, 6))
+    t.secondary_button(frame, text="Vivaldi Browser · Official download", command=open_vivaldi).pack(anchor="w", pady=(0, 6))
     viewport = tk.Frame(frame, bg=t.BG)
     viewport.pack(fill="both", expand=True)
     canvas = tk.Canvas(viewport, bg=t.BG, highlightthickness=0)
@@ -200,7 +200,7 @@ def open_store(parent):
         cards[key] = row
         button = t.primary_button(row, width=8,
                            command=lambda item=key: action(item))
-        remove_button = tk.Button(row, text="Remove", bg=t.BG, fg=t.INK,
+        remove_button = t.secondary_button(row, text="Remove",
                                   command=lambda item=key: action(item, removing=True))
         remove_button.pack(side="right", padx=(7, 0))
         button.pack(side="right")

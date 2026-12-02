@@ -146,10 +146,10 @@ def open_feedback(root, preferences):
     evidence = tk.Frame(frame)
     evidence.pack(fill="x", pady=4)
     tk.Checkbutton(evidence, variable=include_detail, text="Include diagnostics").grid(row=0, column=0, sticky="w")
-    tk.Button(evidence, text="Preview", command=lambda: preview("Diagnostics to include")).grid(row=0, column=1)
+    t.secondary_button(evidence, text="Preview", command=lambda: preview("Diagnostics to include")).grid(row=0, column=1)
     toggle = tk.Checkbutton(evidence, variable=include_screenshot, text="Include screenshot")
     toggle.grid(row=1, column=0, sticky="w")
-    show = tk.Button(evidence, text="Preview", command=lambda: preview("Screenshot to include", screenshot))
+    show = t.secondary_button(evidence, text="Preview", command=lambda: preview("Screenshot to include", screenshot))
     show.grid(row=1, column=1)
     if screenshot is None:
         toggle.configure(state="disabled")
@@ -200,7 +200,7 @@ def open_feedback(root, preferences):
             status.set("Game crash excerpt attached." if game_log else "Game crash excerpt removed.")
             editor.destroy()
 
-        tk.Button(editor, text="Use this excerpt", command=use_excerpt).pack(anchor="e", padx=8, pady=6)
+        t.secondary_button(editor, text="Use this excerpt", command=use_excerpt).pack(anchor="e", padx=8, pady=6)
         editor.bind("<Escape>", lambda _: editor.destroy())
 
     def clear_game_log():
@@ -208,8 +208,8 @@ def open_feedback(root, preferences):
         game_log = game_context = ""
         status.set("Game crash excerpt removed.")
 
-    tk.Button(evidence, text="Add game crash log…", command=add_game_log).grid(row=2, column=0, sticky="w")
-    tk.Button(evidence, text="Clear log", command=clear_game_log).grid(row=2, column=1)
+    t.secondary_button(evidence, text="Add game crash log…", command=add_game_log).grid(row=2, column=0, sticky="w")
+    t.secondary_button(evidence, text="Clear log", command=clear_game_log).grid(row=2, column=1)
 
     def draft():
         heading = title.get().strip()
@@ -327,10 +327,10 @@ def open_feedback(root, preferences):
 
     actions = tk.Frame(frame)
     actions.pack(fill="x", pady=(4, 0))
-    open_draft = tk.Button(actions, text="Open GitHub draft", command=browser, padx=12)
+    open_draft = t.secondary_button(actions, text="Open GitHub draft", command=browser, padx=12)
     open_draft.pack(side="right")
     if cli is not None:
-        send = tk.Button(actions, text="Submit via GitHub CLI", command=submit, padx=12)
+        send = t.primary_button(actions, text="Submit via GitHub CLI", command=submit, padx=12)
         send.pack(side="right", padx=6)
     tk.Label(frame, textvariable=status, fg=t.CYAN, wraplength=width - 30, justify="left").pack(anchor="w", pady=(6, 0))
     title.focus_set()
