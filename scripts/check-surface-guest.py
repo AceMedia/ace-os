@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import secrets
+import shutil
 import socket
 import struct
 import subprocess
@@ -147,6 +148,7 @@ with tempfile.TemporaryDirectory(prefix="ace-install-qa-") as tmp:
     live = Guest(folder, "installer")
     try:
         live.wait_screen("Choose how to use Ace OS")
+        shutil.copyfile(live.screenshot, trace / "setup.png")
         live.click(400, 532)
         live.wait_screen("Installation profile")
         live.click(1228, 179)
@@ -154,6 +156,7 @@ with tempfile.TemporaryDirectory(prefix="ace-install-qa-") as tmp:
         live.key("ret")
         live.click(1186, 770)
         live.wait_screen("review installation and create your account", 90)
+        shutil.copyfile(live.screenshot, trace / "installer-review.png")
         for field in (username, password, password, "ERASE"):
             live.type(field)
             if field != "ERASE":
@@ -215,6 +218,40 @@ with tempfile.TemporaryDirectory(prefix="ace-install-qa-") as tmp:
         guest.type(password)
         guest.key("ret")
         guest.wait_serial("ACE SIGNED UPDATE VERIFIED", 420)
+        if options.candidate:
+            guest.type("sudo -n systemctl reboot")
+            guest.key("ret")
+            guest.proc.wait(120)
     finally:
         guest.done()
+
+    if options.candidate:
+        updated = Guest(folder, "updated")
+        try:
+            updated.wait_screen("enter your password")
+            updated.type(username)
+            updated.key("tab")
+            updated.type(password)
+            updated.key("ret")
+            time.sleep(15)
+            updated.click(21, 780)
+            updated.wait_screen("search apps and tools", 120)
+            shutil.copyfile(updated.screenshot, trace / "start-menu.png")
+            updated.key("esc")
+            time.sleep(.5)
+            updated.snap()
+            shutil.copyfile(updated.screenshot, trace / "desktop.png")
+            frames = []
+            for index in range(18):
+                if index in (3, 13):
+                    updated.click(21, 780)
+                updated.snap()
+                frame = folder / f"frame-{index:02}.png"
+                shutil.copyfile(updated.screenshot, frame)
+                frames.append(str(frame))
+                time.sleep(.16)
+            subprocess.run(["convert", "-delay", "18", *frames, "-resize", "960x",
+                            "-loop", "0", str(trace / "start-menu.gif")], check=True)
+        finally:
+            updated.done()
 
