@@ -8,7 +8,6 @@ import stat
 import threading
 import tkinter as tk
 from tkinter import simpledialog, ttk
-import zipfile
 
 from . import dialog, file_preview, theme as t
 
@@ -164,7 +163,7 @@ def open_files(parent, directory=None):
                     raise ValueError("This item has no built-in preview.")
                 return stream.read(limit)
 
-        if stat.S_ISREG(details.st_mode) and item.suffix.casefold() == ".zip":
+        if stat.S_ISREG(details.st_mode) and file_preview.archive_suffix(item):
             open_selected()
         else:
             kind = "Folder" if stat.S_ISDIR(details.st_mode) else "Link" if item.is_symlink() else "File"
@@ -184,10 +183,10 @@ def open_files(parent, directory=None):
         if item.is_dir():
             browse(item)
         elif item.is_file():
-            if item.suffix.casefold() == ".zip":
+            if file_preview.archive_suffix(item):
                 try:
-                    file_preview.browse_zip(window, item)
-                except (OSError, ValueError, zipfile.BadZipFile) as error:
+                    file_preview.browse_archive(window, item)
+                except file_preview.ARCHIVE_ERRORS as error:
                     status.set(str(error))
                 return "break"
             try:

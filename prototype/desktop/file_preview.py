@@ -1,4 +1,4 @@
-"""Read-only previews and ZIP browsing for Ace Files."""
+"""Read-only previews and archive browsing for Ace Files."""
 from base64 import b64encode
 from pathlib import Path, PurePosixPath
 import queue
@@ -6,6 +6,7 @@ import shutil
 import stat
 import struct
 import subprocess
+import tarfile
 import threading
 import tkinter as tk
 from tkinter import filedialog, ttk
@@ -41,7 +42,7 @@ def pdf_preview(window, read):
                                   "-singlefile", "-png", "-"], input=data, capture_output=True,
                                  timeout=15, check=True).stdout
             result.put(png)
-        except (OSError, ValueError, RuntimeError, subprocess.SubprocessError, zipfile.BadZipFile) as error:
+        except (OSError, ValueError, RuntimeError, subprocess.SubprocessError, zipfile.BadZipFile, tarfile.TarError) as error:
             result.put(error)
 
     def show():
@@ -115,7 +116,7 @@ def preview(parent, name, size, read=None, kind="File"):
             pane.pack(fill="both", expand=True)
         else:
             raise ValueError("This item has no built-in preview.")
-    except (OSError, ValueError, RuntimeError, NotImplementedError, struct.error, tk.TclError, zipfile.BadZipFile) as error:
+    except (OSError, ValueError, RuntimeError, NotImplementedError, struct.error, tk.TclError, zipfile.BadZipFile, tarfile.TarError) as error:
         tk.Label(window, text=str(error), bg=t.BG, fg=t.MUTED, wraplength=520).pack(pady=24)
 
     def close(_):
@@ -129,36 +130,70 @@ def preview(parent, name, size, read=None, kind="File"):
     window.focus_set()
 
 
+ARCHIVE_SUFFIXES = (".zip", ".tar", ".tar.gz", ".tgz", ".tar.bz2", ".tbz", ".tbz2", ".tar.xz", ".txz")
+ARCHIVE_ERRORS = (OSError, ValueError, RuntimeError, NotImplementedError, tarfile.TarError, zipfile.BadZipFile)
+
+
+def archive_suffix(path):
+    return next((suffix for suffix in ARCHIVE_SUFFIXES if path.name.casefold().endswith(suffix)), "")
+
+
+def open_archive(path):
+    if archive_suffix(path) == ".zip":
+        return zipfile.ZipFile(path)
+    return tarfile.open(path, "r:*")
+
+
+def member_size(item):
+    return item.file_size if isinstance(item, zipfile.ZipInfo) else item.size
+
+
+def regular_member(item):
+    if isinstance(item, zipfile.ZipInfo):
+        return stat.S_IFMT(item.external_attr >> 16) in (0, stat.S_IFREG)
+    return item.isfile()
+
+
+def read_member(archive, item):
+    return archive.open(item) if isinstance(item, zipfile.ZipInfo) else archive.extractfile(item)
+
+
 def archive_members(archive):
     tree = {}
-    if len(archive.infolist()) > 20_000:
-        raise ValueError("This ZIP has more entries than Ace Files can browse.")
-    for item in archive.infolist():
-        if "\\" in item.filename or item.filename.startswith("/") or "\x00" in item.orig_filename:
+    items = archive.infolist() if isinstance(archive, zipfile.ZipFile) else archive
+    for count, item in enumerate(items, 1):
+        if count > 20_000:
+            raise ValueError("This archive has more entries than Ace Files can browse.")
+        name = item.orig_filename if isinstance(item, zipfile.ZipInfo) else item.name
+        if "\\" in name or name.startswith("/") or "\x00" in name:
             continue
-        parts = item.filename.rstrip("/").split("/")
+        # Tar archives made with `tar -cf archive.tar .` use a relative ./ prefix.
+        if isinstance(item, tarfile.TarInfo):
+            while name.startswith("./"):
+                name = name[2:]
+        parts = name.rstrip("/").split("/")
         if len(parts) > 64 or any(part in ("", ".", "..") for part in parts) or ":" in parts[0]:
             continue
         for depth in range(1, len(parts)):
             tree[tuple(parts[:depth])] = None
-        if item.is_dir():
+        directory = item.is_dir() if isinstance(item, zipfile.ZipInfo) else item.isdir()
+        if directory:
             tree[tuple(parts)] = None
         else:
             tree.setdefault(tuple(parts), item)
     return tree
 
 
-
-def extract_zip(path, destination, selection, cancel, report):
-    with zipfile.ZipFile(path) as archive:
+def extract_archive(path, destination, selection, cancel, report):
+    with open_archive(path) as archive:
         members = archive_members(archive)
         if selection and selection not in members:
-            raise ValueError("This ZIP has changed. Open it again to extract the selected item.")
+            raise ValueError("This archive has changed. Open it again to extract the selected item.")
         selected = {key: item for key, item in members.items() if key[:len(selection)] == selection}
         for item in selected.values():
-            if item is not None and stat.S_IFMT(item.external_attr >> 16) not in (0, stat.S_IFREG):
+            if item is not None and not regular_member(item):
                 raise ValueError("The selection contains a link or special file. Select regular files to extract.")
-        total = sum(item.file_size for item in selected.values() if item is not None)
+        total = sum(member_size(item) for item in selected.values() if item is not None)
         if total > shutil.disk_usage(destination.parent).free:
             raise ValueError("The destination does not have enough free space.")
         destination.mkdir(mode=0o700)
@@ -172,7 +207,7 @@ def extract_zip(path, destination, selection, cancel, report):
                     target.mkdir(parents=True, exist_ok=True)
                     continue
                 target.parent.mkdir(parents=True, exist_ok=True)
-                with archive.open(item) as source, target.open("xb") as output:
+                with read_member(archive, item) as source, target.open("xb") as output:
                     while chunk := source.read(256 * 1024):
                         if cancel.is_set():
                             raise InterruptedError("Extraction cancelled.")
@@ -183,8 +218,9 @@ def extract_zip(path, destination, selection, cancel, report):
             shutil.rmtree(destination)
             raise
 
-def browse_zip(parent, path):
-    with zipfile.ZipFile(path) as archive:
+
+def browse_archive(parent, path):
+    with open_archive(path) as archive:
         members = archive_members(archive)
     window = t.app_window(parent)
     window.title(f"Ace Files · {path.name}")
@@ -234,7 +270,7 @@ def browse_zip(parent, path):
         for index, key in enumerate(rows):
             item = members[key]
             table.insert("", "end", iid=str(index), text=key[-1],
-                         values=("Folder", "") if item is None else ("File", f"{item.file_size:,} B"))
+                         values=("Folder", "") if item is None else ("File", f"{member_size(item):,} B"))
 
     def select(space=False):
         selection = table.selection()
@@ -247,12 +283,16 @@ def browse_zip(parent, path):
                 return "break"
 
             def read(limit):
-                with zipfile.ZipFile(path) as archive, archive.open(item) as stream:
-                    return stream.read(limit)
+                with open_archive(path) as archive:
+                    current_item = archive_members(archive).get(key)
+                    if current_item is None or not regular_member(current_item):
+                        raise ValueError("This archive has changed. Open it again to preview the selected item.")
+                    with read_member(archive, current_item) as stream:
+                        return stream.read(limit)
 
-            mode = item.external_attr >> 16
-            preview(window, key[-1], item.file_size, None if stat.S_ISLNK(mode) else read,
-                    kind="Link" if stat.S_ISLNK(mode) else "ZIP member")
+            regular = regular_member(item)
+            preview(window, key[-1], member_size(item), read if regular else None,
+                    kind="Archive member" if regular else "Link or special file")
         return "break"
 
     def selected_key():
@@ -263,11 +303,11 @@ def browse_zip(parent, path):
         nonlocal running, last_progress
         if running or key is None:
             return
-        folder = filedialog.askdirectory(parent=window, title="Choose where to extract the ZIP", mustexist=True)
+        folder = filedialog.askdirectory(parent=window, title="Choose where to extract the archive", mustexist=True)
         if not folder:
             return
-        destination = Path(folder) / (path.stem + " extracted")
-        if not dialog.confirm(window, "Extract ZIP", f"Create a new folder at {destination}?", "Extract"):
+        destination = Path(folder) / (path.name[:-len(archive_suffix(path))] + " extracted")
+        if not dialog.confirm(window, "Extract archive", f"Create a new folder at {destination}?", "Extract"):
             return
         cancel.clear()
         running = True
@@ -283,8 +323,8 @@ def browse_zip(parent, path):
 
         def worker():
             try:
-                extract_zip(path, destination, key, cancel, progress)
-            except (OSError, ValueError, RuntimeError, NotImplementedError, zipfile.BadZipFile) as error:
+                extract_archive(path, destination, key, cancel, progress)
+            except ARCHIVE_ERRORS as error:
                 mailbox.put(str(error))
             else:
                 mailbox.put(f"Extracted to {destination}")
