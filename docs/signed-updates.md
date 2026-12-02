@@ -74,3 +74,5 @@ sudo apt-get -o Dir::State::lists="$ace_lists" -o Dir::Etc::sourcelist="$ace_sou
 ```
 
 APT shows the version and dependency changes before I accept. After installing I check `dpkg-query -W ace-os-desktop` and `timedatectl status`. The Ace archive supplies the desktop package. Kernel and distribution security updates use Debian’s configured sources. A desktop update cannot recover a Wi-Fi password that was only held in memory before the original installation rebooted.
+
+I installed the public 0.1.8 update from the original 0.1.1 Surface image in a disposable UEFI guest. APT verified my channel using the key shipped on the image and added the matching Debian timesyncd package. After a Secure Boot restart I opened Notifications and Ace Updates from the new administrator account. It reported 0.1.8 current. The clock synchronised and Valve’s bootstrap downloaded over verified HTTPS. I still need to confirm Steam on the physical Surface.
