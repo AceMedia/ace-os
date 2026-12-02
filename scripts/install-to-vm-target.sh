@@ -208,6 +208,16 @@ mount -t vfat -o umask=0077 "$efi_partition" "$esp"
 unsquashfs -f -no-progress -processors 2 -excludes -d "$target" "$payload" opt/ace-os/install opt/ace-os/install-efi
 
 stage 'Configuring the installation profile'
+if [[ "$profile" != console ]]; then
+    # The installer can carry newer sign-in styling than its embedded desktop payload.
+    for path in usr/share/themes/Ace-Greeter/gtk-3.0/{gtk.css,ace-wordmark.svg} \
+                usr/share/backgrounds/ace-os/sign-in.png \
+                etc/lightdm/lightdm-gtk-greeter.conf.d/60-ace-style.conf; do
+        if [[ -f "/$path" ]]; then
+            install -Dm644 "/$path" "$target/$path"
+        fi
+    done
+fi
 if [[ -n "$wifi_stage" && -f "$wifi_stage/profile" ]]; then
     install -d -m700 "$target/etc/NetworkManager/system-connections"
     install -o root -g root -m600 "$wifi_stage/profile" \
