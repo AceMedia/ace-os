@@ -4,7 +4,7 @@ import re
 import shutil
 import subprocess
 import tkinter as tk
-from . import panel_colours
+from . import launcher, panel_colours
 from . import theme as t
 
 
@@ -106,7 +106,7 @@ def watch_root(widget, properties, callback):
     widget.bind("<Destroy>", close, add="+")
     return True
 
-def taskbar(frame, context):
+def taskbar(frame, context, preferences, status):
     shown = None
     icons = {}
     pending = None
@@ -127,16 +127,17 @@ def taskbar(frame, context):
                 ["xprop", "-root", "-notype", "_NET_ACTIVE_WINDOW"], text=True, timeout=2)
             active_id = re.search(r"0x[0-9a-f]+", active)
         except (OSError, subprocess.SubprocessError):
-            return
+            items, active_id = [], None
 
         vertical = getattr(frame, "ace_vertical", False)
         layout = getattr(frame, "ace_layout", "Left")
         icon_only = getattr(frame, "ace_icon_only", False)
         capacity = frame.winfo_height() // 30 if vertical else frame.winfo_width() // (36 if icon_only else 128)
-        visible = items[:min(12, capacity)]
+        pins = tuple(preferences.values["taskbar_pins"][:capacity])
+        visible = items[:min(12, capacity - len(pins))]
         focused = active_id[0] if active_id else None
         surface, ink, hover, divider, accent, accent_ink = getattr(frame, "ace_colours", None) or panel_colours.palette(t.PANEL)
-        state = (visible, focused, vertical, layout, icon_only, surface, ink, hover, divider, accent, accent_ink)
+        state = (pins, visible, focused, vertical, layout, icon_only, surface, ink, hover, divider, accent, accent_ink)
         if state != shown:
             for child in frame.winfo_children():
                 child.destroy()
@@ -147,6 +148,30 @@ def taskbar(frame, context):
             group.bind("<ButtonRelease-3>", context)
             group.pack(expand=True, fill="x" if vertical else "y",
                        anchor="center" if layout != "Left" else ("n" if vertical else "w"))
+            def open_pin(name):
+                app = next((app for app in launcher.available_apps() if app[0] == name), None)
+                if app is None:
+                    status.set(f"{name} is no longer available. Right-click to remove the pin.")
+                else:
+                    launcher.launch_app(app, status, None)
+
+            def separator():
+                rule = tk.Frame(group, bg=divider, width=1, height=1)
+                rule.bind("<ButtonRelease-3>", context)
+                rule.pack(side="top" if vertical else "left", fill="x" if vertical else "y")
+
+            for name in pins:
+                icon = launcher.tile_icon(group, name, ink)
+                button = tk.Button(group, text="" if icon_only else name[:14], image=icon,
+                                   compound="left", font=(t.BODY, 11), padx=8, pady=2,
+                                   bg=surface, fg=ink, activebackground=hover,
+                                   activeforeground=panel_colours.readable(hover, ink, 4.5),
+                                   borderwidth=0, highlightthickness=0, relief="flat",
+                                   command=lambda name=name: open_pin(name))
+                button.ace_image = icon
+                button.bind("<ButtonRelease-3>", lambda event, name=name: context(event, pinned=name))
+                button.pack(side="top" if vertical else "left", fill="x" if vertical else "y")
+                separator()
             for window_id, title in visible:
                 selected = window_id == focused
                 foreground = accent_ink if selected else ink
@@ -166,21 +191,18 @@ def taskbar(frame, context):
                     button.configure(width=36)
                 button.bind("<ButtonRelease-3>", lambda event, key=window_id: context(event, key))
                 button.pack(side="top" if vertical else "left", fill="x" if vertical else "y")
-                rule = tk.Frame(group, bg=divider, width=1, height=1)
-                rule.bind("<ButtonRelease-3>", context)
-                rule.pack(side="top" if vertical else "left", fill="x" if vertical else "y")
+                separator()
             shown = state
     def stop(event):
         if event.widget is frame and pending is not None:
             frame.after_cancel(pending)
 
-    if shutil.which("wmctrl"):
-        frame.bind("<Destroy>", stop, add="+")
-        if watch_root(frame, ("_NET_CLIENT_LIST", "_NET_ACTIVE_WINDOW"), request):
-            interval = 5000
-        frame.bind("<Configure>", request, add="+")
-        frame.bind("<<AceTaskbarLayout>>", request, add="+")
-        request()
+    frame.bind("<Destroy>", stop, add="+")
+    if watch_root(frame, ("_NET_CLIENT_LIST", "_NET_ACTIVE_WINDOW"), request):
+        interval = 5000
+    frame.bind("<Configure>", request, add="+")
+    frame.bind("<<AceTaskbarLayout>>", request, add="+")
+    request()
 
 
 def switcher(parent, button, workspace):

@@ -15,6 +15,33 @@ APPS = (
 )
 
 
+PIN_LIMIT = 6
+
+
+def normalise_pins(pins):
+    if not isinstance(pins, list):
+        return []
+    return list(dict.fromkeys(name for name in pins if isinstance(name, str) and name.strip()))[:PIN_LIMIT]
+
+
+def toggle_pin(preferences, status, name):
+    pins = list(preferences.values["taskbar_pins"])
+    adding = name not in pins
+    if adding and len(pins) >= PIN_LIMIT:
+        status.set(f"The taskbar supports up to {PIN_LIMIT} pinned apps.")
+        return
+    if adding:
+        pins.append(name)
+    else:
+        pins.remove(name)
+    try:
+        preferences.update("taskbar_pins", pins)
+    except OSError as error:
+        status.set(f"Could not save taskbar pins. {error}")
+    else:
+        status.set(f"Pinned {name} to the taskbar" if adding else f"Unpinned {name}")
+
+
 def available_apps():
     catalogue = APPS + tuple((name, description, (program,)) for name, description, program in STORE_APPS.values())
     available = [app for app in catalogue if all(shutil.which(binary) for binary in
@@ -123,10 +150,11 @@ def tile_icon(parent, name, colour, folder=False):
 
 
 class TileLauncher(tk.Frame):
-    def __init__(self, parent, status, on_launch, shortcuts, folders):
+    def __init__(self, parent, status, on_launch, shortcuts, folders, preferences=None):
         super().__init__(parent, bg=t.PANEL, padx=14, pady=12)
         self.status = status
         self.on_launch = on_launch
+        self.preferences = preferences
         self.groups = (("QUICK TOOLS", shortcuts), ("FOLDERS", folders),
                        ("APPS", sorted(available_apps(), key=lambda app: app[0].casefold())))
         self.search = tk.StringVar()
@@ -193,7 +221,8 @@ class TileLauncher(tk.Frame):
                 tile.grid(row=row + index // self.columns, column=index % self.columns,
                           padx=3, pady=3, sticky="nsew")
                 tile.bind("<Return>", lambda _, invoke=action: invoke())
-                tile.bind("<Button-3>", lambda event, invoke=action, info=description: self.context(event, invoke, info))
+                tile.bind("<Button-3>", lambda event, invoke=action, info=description,
+                          pin=name if heading == "APPS" else None: self.context(event, invoke, info, pin))
                 self.buttons.append(tile)
             self.matches.extend(matches)
             row += (len(matches) + self.columns - 1) // self.columns
@@ -201,11 +230,15 @@ class TileLauncher(tk.Frame):
             tk.Label(self.tiles, text="No matching apps or folders", bg=t.PANEL, fg=t.MUTED).grid(row=0, column=0, sticky="w")
         self.canvas.yview_moveto(0)
 
-    def context(self, event, action, description):
+    def context(self, event, action, description, pin=None):
         menu = tk.Menu(self, tearoff=False)
         # Keep the override-redirect Start popup open while its context menu has focus.
         self.winfo_toplevel().ace_context = menu
         menu.add_command(label="Open", command=action)
+        if pin is not None and self.preferences is not None:
+            pinned = pin in self.preferences.values["taskbar_pins"]
+            menu.add_command(label="Unpin from taskbar" if pinned else "Pin to taskbar",
+                             command=lambda: toggle_pin(self.preferences, self.status, pin))
         menu.add_separator()
         menu.add_command(label=description, state="disabled")
         try:

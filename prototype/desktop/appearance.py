@@ -6,7 +6,7 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import colorchooser, filedialog, messagebox, simpledialog, ttk
 
-from . import desktop_widgets, effects, panel, theme as t, wallpaper, window_style
+from . import desktop_widgets, effects, launcher, panel, theme as t, wallpaper, window_style
 
 
 class Appearance:
@@ -20,7 +20,7 @@ class Appearance:
                        "desktop_widgets": list(desktop_widgets.DEFAULTS),
                        "system_widget": True, "storage_widget": True,
                        "show_date": True, "notifications": True, "taskbar_edge": "bottom", "taskbar_layout": "Left",
-                       "taskbar_icons_only": False, "taskbar_colour": "", "dither_density": "Standard",
+                       "taskbar_icons_only": False, "taskbar_pins": [], "taskbar_colour": "", "dither_density": "Standard",
                        "window_style": window_style.PRESETS["Ace Kit"].copy(), "window_presets": {}, "tester_mode": False,
                        "daily_updates": False, "auto_install_updates": False,
                        "last_update_check": "", "last_repository_head": "",
@@ -31,6 +31,9 @@ class Appearance:
                 if key == "desktop_widgets":
                     continue
                 value = stored.get(key)
+                if key == "taskbar_pins":
+                    self.values[key] = launcher.normalise_pins(value)
+                    continue
                 if key == "window_style":
                     current = window_style.validate(value)
                     if current in (

@@ -7,7 +7,7 @@ import subprocess
 import tkinter as tk
 from tkinter import font as tkfont
 
-from . import capture, feedback, notifications, panel_colours, settings, theme as t
+from . import capture, feedback, launcher, notifications, panel_colours, settings, theme as t
 from .theme_icon import ThemeIcon
 from .windows import activate, switcher, taskbar, watch_root
 
@@ -92,13 +92,17 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
     menu = tk.Menu(bar, tearoff=False)
     root.ace_panel_context = menu
 
-    def context(event, window_id=None):
+    def context(event, window_id=None, pinned=None):
         menu.delete(0, "end")
         surface, ink, _, _, accent, accent_ink = panel_colours.palette(preferences.values["taskbar_colour"] or t.PANEL)
         menu.configure(bg=surface, fg=ink, activebackground=accent, activeforeground=accent_ink)
         if window_id is not None:
             menu.add_command(label="Switch to window", command=lambda: activate(window_id))
             menu.add_command(label="Close window", command=lambda: subprocess.Popen(["wmctrl", "-ic", window_id]))
+            menu.add_separator()
+        if pinned is not None:
+            menu.add_command(label="Unpin from taskbar",
+                             command=lambda: launcher.toggle_pin(preferences, desktop.ace_status, pinned))
             menu.add_separator()
         menu.add_command(label="Taskbar settings", command=lambda: settings.open_settings(desktop, getattr(desktop, "ace_persistent", False), "Taskbar"))
         menu.add_checkbutton(label="Auto-hide taskbar", variable=auto_hide,
@@ -182,7 +186,7 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
         actions = [start, monitor, desk, windows]
         switcher(root, windows, desktop)
         tasks = tk.Frame(bar, bg=t.PANEL)
-        taskbar(tasks, context)
+        taskbar(tasks, context, preferences, desktop.ace_status)
         tasks.bind("<ButtonRelease-3>", context)
 
         notice = shortcut("Notices", (
@@ -220,7 +224,8 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
         icon_only = preferences is not None and preferences.values["taskbar_icons_only"]
         colour = preferences.values["taskbar_colour"] if preferences is not None else ""
         surface = colour or t.PANEL
-        state = (edge, show_notice, show_feedback, show_date, layout, icon_only, surface, t.mode)
+        pins = tuple(preferences.values["taskbar_pins"]) if preferences is not None else ()
+        state = (edge, pins, show_notice, show_feedback, show_date, layout, icon_only, surface, t.mode)
         if state == previous:
             return
         previous = state

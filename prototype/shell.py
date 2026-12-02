@@ -70,7 +70,8 @@ def show_apps(event=None):
                for name, path in (("Home", home), ("Desktop", home / "Desktop"),
                                   ("Documents", home / "Documents"), ("Downloads", home / "Downloads"))
                if path.is_dir()]
-    menu = launcher.TileLauncher(popup, status, on_launch=popup.destroy, shortcuts=shortcuts, folders=folders)
+    menu = launcher.TileLauncher(popup, status, on_launch=popup.destroy, shortcuts=shortcuts, folders=folders,
+                                 preferences=preferences)
     menu.pack(fill="both", expand=True)
     popup.bind("<Escape>", lambda _: popup.destroy())
 
