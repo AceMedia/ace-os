@@ -14,7 +14,10 @@ DEFAULTS = (
     {"id": "memory", "kind": "Memory", "style": "Value", "x": 18, "y": 18},
     {"id": "storage", "kind": "Storage", "style": "Value", "x": 18, "y": 192},
 )
-WIDTH, HEIGHT, GRID = 248, 138, 16
+SIZES = {"Compact": (192, 112), "Standard": (248, 138), "Large": (352, 192)}
+DEFAULT_SIZE = "Standard"
+WIDTH, HEIGHT = SIZES[DEFAULT_SIZE]
+GRID = 16
 
 
 def normalise(records):
@@ -30,21 +33,23 @@ def normalise(records):
                 item.get("kind") not in KINDS or item.get("style") not in STYLES or
                 any(type(item.get(field)) is not int for field in ("x", "y"))):
             continue
-        cleaned.append({**item, "x": max(0, item["x"]), "y": max(0, item["y"])})
+        size = item.get("size")
+        if not isinstance(size, str) or size not in SIZES:
+            size = DEFAULT_SIZE
+        cleaned.append({**item, "x": max(0, item["x"]), "y": max(0, item["y"]), "size": size})
         known.add(key)
     return cleaned
 
 
-
-def snap_to_widgets(x, y, neighbours, clamp):
+def snap_to_widgets(x, y, width, height, neighbours, clamp):
     grid_x, grid_y = clamp(round(x / GRID) * GRID, round(y / GRID) * GRID)
     targets_x, targets_y = [], []
-    for left, top in neighbours:
+    for left, top, other_width, other_height in neighbours:
         # Include adjacent edges and aligned leading edges when the cards are nearby.
-        if abs(y - top) <= HEIGHT + 2 * GRID:
-            targets_x.extend((left - WIDTH - GRID, left, left + WIDTH + GRID))
-        if abs(x - left) <= WIDTH + 2 * GRID:
-            targets_y.extend((top - HEIGHT - GRID, top, top + HEIGHT + GRID))
+        if top - height - 2 * GRID <= y <= top + other_height + 2 * GRID:
+            targets_x.extend((left - width - GRID, left, left + other_width + GRID))
+        if left - width - 2 * GRID <= x <= left + other_width + 2 * GRID:
+            targets_y.extend((top - height - GRID, top, top + other_height + GRID))
 
     def nearest(position, targets, fallback):
         return min((target for target in targets if abs(target - position) <= GRID // 2),
@@ -128,16 +133,27 @@ class DesktopWidgets:
     def place(self):
         for item in self.records:
             if item["id"] in self.cards and (not self.drag or self.drag[0] != item["id"]):
-                x, y = self.clamp(item["x"], item["y"])
-                self.cards[item["id"]][0].place(x=x, y=y, width=WIDTH, height=HEIGHT)
+                x, y, width, height = self.geometry(item)
+                self.cards[item["id"]][0].place(x=x, y=y, width=width, height=height)
 
-    def clamp(self, x, y):
-        left = 140 if self.appearance.values["taskbar_edge"] == "left" else 0
-        top = 42 if self.appearance.values["taskbar_edge"] == "top" else 0
-        right = 140 if self.appearance.values["taskbar_edge"] == "right" else 0
-        bottom = 42 if self.appearance.values["taskbar_edge"] == "bottom" else 0
-        return (max(left, min(x, self.backdrop.winfo_width() - WIDTH - right)),
-                max(top, min(y, self.backdrop.winfo_height() - HEIGHT - bottom)))
+    def bounds(self):
+        edge = self.appearance.values["taskbar_edge"]
+        left = 140 if edge == "left" else 0
+        top = 42 if edge == "top" else 0
+        right = self.backdrop.winfo_width() - (140 if edge == "right" else 0)
+        bottom = self.backdrop.winfo_height() - (42 if edge == "bottom" else 0)
+        return left, top, right, bottom
+
+    def clamp(self, x, y, width, height):
+        left, top, right, bottom = self.bounds()
+        return max(left, min(x, right - width)), max(top, min(y, bottom - height))
+
+    def geometry(self, item):
+        left, top, right, bottom = self.bounds()
+        width, height = SIZES[item.get("size", DEFAULT_SIZE)]
+        width, height = min(width, max(1, right - left)), min(height, max(1, bottom - top))
+        x, y = self.clamp(item["x"], item["y"], width, height)
+        return x, y, width, height
 
     def update(self):
         keys = {item["id"] for item in self.records}
@@ -171,8 +187,11 @@ class DesktopWidgets:
     def move(self, event):
         if self.drag:
             key, x, y = self.drag
-            neighbours = [self.clamp(item["x"], item["y"]) for item in self.records if item["id"] != key]
-            next_x, next_y = snap_to_widgets(event.x_root - x, event.y_root - y, neighbours, self.clamp)
+            positions = {item["id"]: self.geometry(item) for item in self.records}
+            _, _, width, height = positions.pop(key)
+            next_x, next_y = snap_to_widgets(event.x_root - x, event.y_root - y, width, height,
+                                            positions.values(),
+                                            lambda px, py: self.clamp(px, py, width, height))
             self.cards[key][0].place_configure(x=next_x, y=next_y)
 
     def end(self, event):
@@ -202,6 +221,19 @@ class DesktopWidgets:
         style = ttk.Combobox(row, values=STYLES, state="readonly", width=8)
         style.set(STYLES[0])
         style.pack(side="left", padx=6)
+        size = ttk.Combobox(row, values=tuple(SIZES), state="readonly", width=10)
+        size.set(DEFAULT_SIZE)
+        size.pack(side="left", padx=(0, 6))
+
+        def select(_event):
+            selected = listing.curselection()
+            if selected:
+                item = self.records[selected[0]]
+                kind.set(item["kind"])
+                style.set(item["style"])
+                size.set(item.get("size", DEFAULT_SIZE))
+
+        listing.bind("<<ListboxSelect>>", select)
 
         def refresh():
             if not listing.winfo_exists():
@@ -209,7 +241,7 @@ class DesktopWidgets:
             selected = listing.curselection()
             listing.delete(0, "end")
             for item in self.records:
-                listing.insert("end", f'{item["kind"]}  ·  {item["style"]}  ·  {item["x"]}, {item["y"]}')
+                listing.insert("end", f'{item["kind"]}  ·  {item["style"]}  ·  {item.get("size", DEFAULT_SIZE)}  ·  {item["x"]}, {item["y"]}')
             if selected and selected[0] < len(self.records):
                 listing.selection_set(selected[0])
 
@@ -222,18 +254,18 @@ class DesktopWidgets:
                 y = 18 + len(self.records) % 4 * (HEIGHT + 16)
                 x = 18 + len(self.records) // 4 * (WIDTH + 16)
                 self.save([*self.records, {"id": uuid4().hex, "kind": kind.get(),
-                                           "style": style.get(), "x": x, "y": y}])
+                                           "style": style.get(), "size": size.get(), "x": x, "y": y}])
             elif selected:
                 i = selected[0]
                 records = list(self.records)
                 if mode == "remove":
                     del records[i]
                 else:
-                    records[i] = {**records[i], "style": style.get()}
+                    records[i] = {**records[i], "style": style.get(), "size": size.get()}
                 self.save(records)
 
         status = tk.StringVar(master=parent)
-        for text, mode in (("Add", "add"), ("Apply style", "style"), ("Remove", "remove")):
+        for text, mode in (("Add", "add"), ("Apply", "apply"), ("Remove", "remove")):
             tk.Button(row, text=text, command=lambda mode=mode: edit(mode)).pack(side="left", padx=(0, 5))
         arranging = tk.BooleanVar(master=parent, value=self.editing)
 
