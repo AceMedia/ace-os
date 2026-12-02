@@ -219,13 +219,16 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
         nonlocal previous, clock_ink, date_ink, show_date
         show_notice = preferences is not None and preferences.values["notifications"]
         show_feedback = preferences is not None and preferences.values["tester_mode"]
+        show_theme = theme_button is not None and preferences.values["taskbar_theme"]
+        show_capture = capture_button is not None and (preferences.values["taskbar_capture"] or media.recording)
         show_date = preferences is not None and preferences.values["show_date"]
         layout = preferences.values["taskbar_layout"] if preferences is not None else "Left"
         icon_only = preferences is not None and preferences.values["taskbar_icons_only"]
         colour = preferences.values["taskbar_colour"] if preferences is not None else ""
         surface = colour or t.PANEL
         pins = tuple(preferences.values["taskbar_pins"]) if preferences is not None else ()
-        state = (edge, pins, show_notice, show_feedback, show_date, layout, icon_only, surface, t.mode)
+        state = (edge, pins, show_notice, show_feedback, show_theme, show_capture, show_date,
+                 layout, icon_only, surface, t.mode)
         if state == previous:
             return
         previous = state
@@ -279,11 +282,11 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
             grip.pack(side=trailing, fill=cross)
         clock_group.pack(side=trailing, padx=5)
         gap = {"pady": 4} if vertical else {"padx": 4}
-        if theme_button is not None:
+        if show_theme:
             theme_button.configure(bg=surface, fg=ink, activebackground=hover, activeforeground=hover_ink)
             theme_icon.show(t.mode, ink)
             theme_button.pack(side=trailing, fill=cross, **gap)
-        if capture_button is not None:
+        if show_capture:
             capture_button.pack(side=trailing, fill=cross, **gap)
         if show_feedback:
             feedback_button.pack(side=trailing, fill=cross, **gap)

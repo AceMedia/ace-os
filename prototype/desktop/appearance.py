@@ -19,7 +19,7 @@ class Appearance:
                        "wallpaper_status_contrast": False, "wallpaper_status_position": "Centre",
                        "desktop_widgets": list(desktop_widgets.DEFAULTS),
                        "system_widget": True, "storage_widget": True,
-                       "show_date": True, "notifications": True, "taskbar_edge": "bottom", "taskbar_layout": "Left",
+                       "show_date": True, "notifications": True, "taskbar_theme": True, "taskbar_capture": True, "taskbar_edge": "bottom", "taskbar_layout": "Left",
                        "taskbar_icons_only": False, "taskbar_pins": [], "taskbar_colour": "", "dither_density": "Standard",
                        "window_style": window_style.PRESETS["Ace Kit"].copy(), "window_presets": {}, "tester_mode": False,
                        "daily_updates": False, "auto_install_updates": False,
@@ -197,11 +197,19 @@ class Appearance:
         select(taskbar, "taskbar_edge", "Screen edge", panel.EDGES, taskbar_status)
         select(taskbar, "taskbar_layout", "App layout", panel.LAYOUTS, taskbar_status)
         for key, caption in (("autohide", "Automatically hide taskbar"),
-                             ("show_date", "Show date beside clock"),
-                             ("notifications", "Show notifications button"),
-                             ("tester_mode", "Show tester feedback button"),
                              ("taskbar_icons_only", "Show only app icons on taskbar")):
             check(taskbar, key, caption, taskbar_status)
+        heading(taskbar, "Applets")
+        applets = tk.Frame(taskbar, bg=t.BG)
+        applets.pack(fill="x")
+        columns = [tk.Frame(applets, bg=t.BG) for _ in range(2)]
+        for column in columns:
+            column.pack(side="left", anchor="n")
+        for index, (key, caption) in enumerate((
+                ("show_date", "Date by clock"), ("notifications", "Notifications"),
+                ("taskbar_theme", "Theme switch"), ("taskbar_capture", "Screen capture"),
+                ("tester_mode", "Tester feedback"))):
+            check(columns[index % len(columns)], key, caption, taskbar_status)
         colours = tk.Frame(taskbar)
         colours.pack(fill="x", pady=8)
 
