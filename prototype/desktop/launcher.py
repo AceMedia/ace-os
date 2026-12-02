@@ -7,7 +7,7 @@ from .catalogue import APPS as STORE_APPS
 from .xdg_apps import applications
 
 APPS = (
-    ("Terminal", "Command line", ("xterm",)),
+    ("Terminal", "Command line", ("ace-terminal",)),
     ("System Monitor", "Processes and resource usage", ("ace-system-monitor",)),
     ("Calculator", "Basic arithmetic", ("xcalc",)),
     ("Text Editor", "Plain text editor", ("xedit",)),

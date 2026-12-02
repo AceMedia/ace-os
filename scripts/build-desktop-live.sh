@@ -14,6 +14,7 @@ install -d root/opt/ace-os/desktop
 install -m644 "$repo"/prototype/desktop/*.py root/opt/ace-os/desktop/
 install -Dm755 "$repo/prototype/ace-system-monitor" root/usr/bin/ace-system-monitor
 install -Dm755 "$repo/prototype/ace-info" root/usr/bin/ace-info
+install -Dm755 "$repo/prototype/ace-terminal-gui" root/usr/bin/ace-terminal
 install -Dm644 "$repo/prototype/ace-terminal.sh" root/etc/profile.d/ace-terminal.sh
 if ! grep -Fq '/etc/profile.d/ace-terminal.sh' root/etc/bash.bashrc; then
     printf '\n%s\n' '. /etc/profile.d/ace-terminal.sh' >>root/etc/bash.bashrc
@@ -91,6 +92,14 @@ if [[ -n ${ACE_STEAM_DISK_UUID:-} ]]; then
     install -d root/var/lib/ace-steam
     printf '\nUUID=%s /var/lib/ace-steam ext4 nofail,nodev,nosuid,x-systemd.automount,x-systemd.device-timeout=4s 0 0\n' \
         "$ACE_STEAM_DISK_UUID" >>root/etc/fstab
+fi
+if ! chroot root dpkg-query -s gir1.2-vte-2.91 >/dev/null 2>&1; then
+    cp -L /etc/resolv.conf root/etc/resolv.conf
+    chroot root apt-get -o APT::Update::Error-Mode=any update
+    chroot root env DEBIAN_FRONTEND=noninteractive apt-get -y --no-install-recommends install \
+        python3-gi python3-gi-cairo gir1.2-gtk-3.0 gir1.2-vte-2.91
+    chroot root apt-get clean
+    : >root/etc/resolv.conf
 fi
 if [[ ! -x root/usr/bin/pdftoppm ]]; then
     cp -L /etc/resolv.conf root/etc/resolv.conf

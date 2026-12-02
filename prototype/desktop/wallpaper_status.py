@@ -2,6 +2,8 @@
 from functools import lru_cache
 import math
 import os
+import platform
+import shutil
 from pathlib import Path
 import subprocess
 
@@ -45,22 +47,46 @@ def frame(index):
     return tuple("\n".join("".join(row) for row in layer) for layer in layers)
 
 
-def system_text():
+@lru_cache(maxsize=1)
+def system_identity():
+    profile = Path("/etc/ace-os/install-profile")
+    cpu = next((line.partition(":")[2].strip()
+                for line in Path("/proc/cpuinfo").read_text().splitlines()
+                if line.startswith(("model name", "Hardware"))), platform.machine())
+    packages = Path("/var/lib/dpkg/status")
+    installed = packages.read_text(errors="replace").count("\nStatus: install ok installed\n") if packages.is_file() else None
+    return (
+        ("Host", platform.node()), ("Profile", profile.read_text().strip() if profile.is_file() else "Live"),
+        ("Arch", platform.machine()), ("Kernel", platform.release()), ("CPU", cpu),
+        ("Shell", Path(os.environ.get("SHELL", "/bin/sh")).name),
+        ("Packages", f"{installed:,} installed" if installed is not None else "Unavailable"),
+    )
+
+
+def system_text(columns=40):
     uptime = int(float(Path("/proc/uptime").read_text().split()[0]))
     hours, minutes = divmod(uptime // 60, 60)
     memory, _ = widgets.system()
-    storage, _ = widgets.storage()
-    return f"Uptime  {hours}h {minutes:02}m\nLoad    {os.getloadavg()[0]:.2f} · {os.cpu_count()} CPUs\nMemory  {memory}\nStorage {storage}"
+    disk = shutil.disk_usage(Path.home())
+    load = " / ".join(f"{value:.2f}" for value in os.getloadavg())
+    routes = Path("/proc/net/route").read_text().splitlines()[1:]
+    network = "Default route ready" if any(row.split()[1:2] == ["00000000"] for row in routes) else "No IPv4 default route"
+    fields = (*system_identity(), ("Cores", f"{os.cpu_count()} logical"),
+              ("Uptime", f"{hours}h {minutes:02}m"), ("Load", load), ("Memory", memory),
+              ("Storage", f"{disk.free / 1024**3:.1f} / {disk.total / 1024**3:.1f} GiB free"), ("Network", network))
+    return "\n".join(f"{label:<8}  {value if len(value) <= columns else value[:columns-1] + '…'}"
+                     for label, value in fields)
 
 
 def attach(canvas, appearance):
     phase = 0
     info = ""
+    previous_columns = None
     font = "monospace"
     items = []
 
     def animate():
-        nonlocal phase, info
+        nonlocal phase, info, previous_columns
         visible = appearance.values["wallpaper_status"] and canvas.winfo_viewable()
         if not visible:
             if items:
@@ -69,16 +95,18 @@ def attach(canvas, appearance):
             canvas.after(500, animate)
             return
         width, height = canvas.winfo_width(), canvas.winfo_height()
-        compact = width < 630
-        size = max(6, min(15, width // (34 if compact else 61), height // (35 if compact else 24)))
-        left = width // 2 if compact else width // 2 - size * 6
-        top = height // 2 - size * (5 if compact else 0)
+        compact = width < 760
+        size = max(8, min(23, width // (32 if compact else 67), height // (39 if compact else 24)))
+        left = width // 2 if compact else width // 2 - size * 14
+        top = height // 2 - size * (8 if compact else 0)
         info_x = width // 2 if compact else left + size * 16
-        info_y = top + size * 12 if compact else top
+        info_y = top + size * 15 if compact else top
         try:
             layers = frame(phase % 48)
-            if phase % 20 == 0 or not info:
-                info = system_text()
+            columns = max(13, min(46, int((width - info_x - 14) / (size * 0.6)) - 8)) if not compact else 38
+            if phase % 20 == 0 or not info or columns != previous_columns:
+                info = system_text(columns)
+                previous_columns = columns
         except (OSError, ValueError, KeyError, subprocess.SubprocessError):
             canvas.after(1000, animate)
             return

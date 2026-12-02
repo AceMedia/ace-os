@@ -112,31 +112,36 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
         pixels.bind("<ButtonRelease-3>", context)
         start.bind("<ButtonRelease-3>", context)
     clock_group = tk.Frame(bar, bg=t.PANEL)
-    clock_font = tkfont.Font(root=clock_group, family=t.BODY, size=16)
+    clock_font = tkfont.Font(root=clock_group, family=t.BODY, size=-23)
     date_font = tkfont.Font(root=clock_group, family=t.PIXEL, size=-8)
-    clock = tk.Label(clock_group, font=clock_font, bg=t.PANEL, fg=t.INK,
-                     padx=0, pady=0, borderwidth=0, highlightthickness=0)
-    date = tk.Canvas(clock_group, bg=t.PANEL, height=date_font.metrics("linespace"),
-                     borderwidth=0, highlightthickness=0)
-    date_ink = t.INK
+    clock = tk.Canvas(clock_group, bg=t.PANEL, borderwidth=0, highlightthickness=0)
+    clock.pack()
+    clock_ink, date_ink = t.ORANGE, t.INK
+    show_date = False
     stamp = None
 
-    def draw_date(now, width):
+    def draw_clock(now):
         nonlocal stamp
-        label = now.strftime("%d %b").upper()
-        state = label, width, date_ink
+        time = now.strftime("%H:%M")
+        label = now.strftime("%d %b").upper() if show_date else ""
+        state = time, label, clock_ink, date_ink
         if state == stamp:
             return
         stamp = state
-        date.configure(width=width)
-        date.delete("all")
-        widths = [date_font.measure(char) for char in label]
-        gap = max(0, width - sum(widths)) / max(1, len(label) - 1)
-        x = 0
-        for char, glyph_width in zip(label, widths):
-            date.create_text(x, 0, anchor="nw", text=char, fill=date_ink, font=date_font)
-            x += glyph_width + gap
-    clock.pack(anchor="e")
+        width = clock_font.measure(time)
+        time_height = clock_font.metrics("ascent")
+        date_height = date_font.metrics("linespace") if label else 0
+        clock.configure(width=width, height=time_height + date_height + 2)
+        clock.delete("all")
+        clock.create_text(0, -2, anchor="nw", text=time, fill=clock_ink, font=clock_font)
+        if label:
+            widths = [date_font.measure(char) for char in label]
+            gap = max(0, width - sum(widths)) / max(1, len(label) - 1)
+            x = 0
+            for char, glyph_width in zip(label, widths):
+                clock.create_text(x, time_height - 1, anchor="nw", text=char, fill=date_ink, font=date_font)
+                x += glyph_width + gap
+
     notes = deque(maxlen=30)
     actions = [start]
     tasks = None
@@ -146,8 +151,7 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
                         cursor="fleur", padx=9, pady=0)
         grip.bind("<ButtonRelease-3>", context)
         clock_group.bind("<ButtonRelease-3>", context)
-        for label in (clock, date):
-            label.bind("<ButtonRelease-3>", context)
+        clock.bind("<ButtonRelease-3>", context)
         bar.ace_grip = grip
 
         def button(label, action=None):
@@ -196,14 +200,13 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
         desktop.ace_status.trace_add("write", lambda *_: notes.appendleft(desktop.ace_status.get()))
 
     dividers = [tk.Frame(bar, bd=0, highlightthickness=0) for _ in actions]
-    grip_divider = tk.Frame(bar, bd=0, highlightthickness=0)
     if preferences is not None:
-        for divider in (*dividers, grip_divider):
+        for divider in dividers:
             divider.bind("<ButtonRelease-3>", context)
     previous = None
 
     def arrange(edge):
-        nonlocal previous, date_ink
+        nonlocal previous, clock_ink, date_ink, show_date
         show_notice = preferences is not None and preferences.values["notifications"]
         show_feedback = preferences is not None and preferences.values["tester_mode"]
         show_date = preferences is not None and preferences.values["show_date"]
@@ -221,19 +224,14 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
         vertical = edge in {"left", "right"}
         for child in bar.winfo_children():
             child.pack_forget()
-        if show_date:
-            date.pack(anchor="e")
-        else:
-            date.pack_forget()
         leading, trailing = ("top", "bottom") if vertical else ("left", "right")
         cross = "x" if vertical else "y"
-        for divider in (*dividers, grip_divider):
+        for divider in dividers:
             divider.configure(bg=divider_colour, width=1, height=1)
         bar.configure(bg=surface)
         clock_group.configure(bg=surface)
-        clock.configure(bg=surface, fg=accent)
-        date.configure(bg=surface)
-        date_ink = ink
+        clock.configure(bg=surface)
+        clock_ink, date_ink = accent, ink
         pixels.configure(bg=surface, width=3 if vertical else 1, height=1 if vertical else 3)
         pixels.pack(side=("left" if edge == "right" else "right") if vertical else ("bottom" if edge == "top" else "top"),
                     fill="y" if vertical else "x")
@@ -268,9 +266,8 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
         if grip is not None:
             grip.configure(bg=surface, fg=divider_colour)
             grip.pack(side=trailing, fill=cross)
-            grip_divider.pack(side=trailing, fill=cross)
         clock_group.pack(side=trailing, padx=5)
-        gap = {"pady": 2} if vertical else {"padx": 2}
+        gap = {"pady": 4} if vertical else {"padx": 4}
         if theme_button is not None:
             theme_button.configure(bg=surface, fg=ink, activebackground=hover, activeforeground=hover_ink)
             theme_icon.show(t.mode, ink)
@@ -290,10 +287,7 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
     def tick():
         now = datetime.now()
         arrange(preferences.values["taskbar_edge"] if preferences is not None else "bottom")
-        time = now.strftime("%H:%M")
-        clock.configure(text=time)
-        if date.winfo_manager():
-            draw_date(now, clock_font.measure(time))
+        draw_clock(now)
         if notice is not None:
             notice.configure(text=str(len(notes)) if notes else "")
         clock.after(1000, tick)

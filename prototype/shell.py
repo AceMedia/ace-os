@@ -121,7 +121,7 @@ def open_task_manager():
              ("Diagnostics", lambda: diagnostics.open_diagnostics(root)),
              ("Capabilities", lambda: capabilities.open_status(root)),
              ("App Store", lambda: store.open_store(root)),
-             ("Terminal", lambda: subprocess.Popen(["xterm"])))
+             ("Terminal", lambda: subprocess.Popen(["ace-terminal"])))
     controls = tk.Frame(section, bg=t.BG)
     controls.pack(fill="x")
     for column in range(2):

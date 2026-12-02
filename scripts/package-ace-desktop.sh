@@ -8,6 +8,7 @@ scratch=$(mktemp -d)
 trap 'rm -rf -- "$scratch"' EXIT
 install -d "$scratch/DEBIAN" "$scratch/opt/ace-os/desktop"
 install -m644 "$repo/prototype/shell.py" "$scratch/opt/ace-os/shell.py"
+install -Dm755 "$repo/prototype/ace-terminal-gui" "$scratch/usr/bin/ace-terminal"
 install -Dm755 "$repo/prototype/ace-info" "$scratch/usr/bin/ace-info"
 install -m755 "$repo/prototype/ace-info" "$scratch/opt/ace-os/ace-info"
 install -m644 "$repo"/prototype/desktop/*.py "$scratch/opt/ace-os/desktop/"
@@ -21,7 +22,7 @@ Version: $version
 Architecture: all
 Maintainer: AceMedia
 Depends: python3-tk
-Suggests: python3-yaml, poppler-utils
+Suggests: python3-yaml, poppler-utils, python3-gi, python3-gi-cairo, gir1.2-gtk-3.0, gir1.2-vte-2.91
 Description: Ace AIO OS desktop applications and settings
 EOF
 dpkg-deb --build --root-owner-group "$scratch" "$out"
