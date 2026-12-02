@@ -42,6 +42,27 @@ def check_inputs(root):
         assert style.lookup("TSpinbox", "bordercolor", ("focus",)) == focus
         assert window.tk.call(f"{picker}.popdown.f.l", "cget", "-background") == theme.PANEL
         assert style.lookup(key.cget("style"), "foreground", ("active",)) == theme.ON_ACCENT
+        key.event_generate("<Leave>")
+        window.update_idletasks()
+        size = (key.winfo_width(), key.winfo_height())
+        x = size[0] // 2
+
+        def label_top():
+            window.update_idletasks()
+            assert (key.winfo_width(), key.winfo_height()) == size
+            return next(y for y in range(size[1]) if key.identify(x, y) == "label")
+
+        start = label_top()
+        before = len(calls)
+        for event, offset in (("<Enter>", 1), ("<ButtonPress-1>", 4), ("<ButtonRelease-1>", 2)):
+            key.event_generate(event, x=x, y=size[1] // 2)
+            assert label_top() == start + offset
+        assert len(calls) == before + 1
+        window.after(100)
+        window.update()
+        assert label_top() == start + 1
+        key.event_generate("<Leave>")
+        assert label_top() == start
         key.focus_force()
         window.update()
         for event in ("<Key-space>", "<Return>"):
