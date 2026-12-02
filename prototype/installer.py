@@ -22,55 +22,70 @@ def main():
     root.configure(bg=t.BG)
     root.attributes("-fullscreen", True)
     compact = root.winfo_screenheight() <= 650
-    dither = tk.Canvas(root, height=20, bg=t.BG, highlightthickness=0)
-    dither.pack(side="top", fill="x")
-    frame = tk.Frame(root, bg=t.BG, padx=22 if compact else 34, pady=8 if compact else 16)
-    frame.pack(fill="both", expand=True)
-
-    def draw_dither(event):
-        dither.delete("all")
-        accents = (t.ORANGE, t.LIME, t.CYAN, t.VIOLET)
-        for x in range(0, event.width, 6):
-            colour = accents[min(3, x * 4 // max(1, event.width))]
-            for y in range(0, 20, 4):
-                if (x // 6 * 11 + y * 7) % 17 < 16 - y * 3 // 4:
-                    dither.create_rectangle(x, y, x + 3, y + 2, fill=colour, outline="")
-
-    dither.bind("<Configure>", draw_dither)
-    header = tk.Frame(frame, bg=t.BG)
-    header.pack(fill="x")
-    heading = tk.Frame(header, bg=t.BG)
-    heading.pack(side="left", anchor="n", fill="x", expand=True)
-    status_card = tk.Frame(header, bg=t.BG, padx=12, pady=8)
-    status_card.pack(side="right", fill="both", expand=True, padx=(15, 0), pady=(0, 8))
-    tk.Label(status_card, text="INSTALL STATUS", bg=t.BG, fg=t.CYAN,
-             font=(t.PIXEL, 9)).pack(anchor="w", pady=(0, 8))
-    logo = tk.PhotoImage(file=Path(__file__).parent / "brand/logo.png").subsample(2)
-    tk.Label(heading, image=logo, bg=t.BG).pack(anchor="w", pady=(0, 8))
-    tk.Label(heading, text="ACE AIO OS / INSTALL", bg=t.BG, fg=t.ORANGE,
-             font=(t.PIXEL, 11)).pack(anchor="w")
-    tk.Label(heading, text="Install to a drive", bg=t.BG, fg=t.INK,
-             font=(t.BODY, 26)).pack(anchor="w", pady=(7, 8))
-    tk.Label(heading, text="This build installs to a designated empty VM disk.", bg=t.BG, fg=t.MUTED,
-             font=(t.BODY, 13)).pack(anchor="w", pady=(0, 14))
-    selection = tk.StringVar()
+    root.grid_columnconfigure(0, weight=1)
+    root.grid_rowconfigure(2, weight=1)
+    margin = 14 if compact else 26
+    header = tk.Frame(root, bg=t.PANEL, padx=margin, pady=8 if compact else 14)
+    header.grid(row=0, column=0, sticky="ew")
+    logo = tk.PhotoImage(file=Path(__file__).parent / "brand/logo.png").subsample(3 if compact else 2)
+    tk.Label(header, image=logo, bg=t.PANEL).pack(side="left", padx=(0, margin))
+    tk.Label(header, text="Install Ace AIO OS", bg=t.PANEL, fg=t.INK,
+             font=(t.BODY, 20 if compact else 27)).pack(side="left")
+    tk.Frame(root, height=2, bg=t.ORANGE).grid(row=1, column=0, sticky="ew")
+    viewport = tk.Frame(root, bg=t.BG)
+    viewport.grid(row=2, column=0, sticky="nsew", padx=(margin, 4))
+    canvas = tk.Canvas(viewport, bg=t.BG, highlightthickness=0)
     style = ttk.Style(root)
+    style.configure("Installer.Vertical.TScrollbar", arrowsize=24)
+    scrollbar = ttk.Scrollbar(viewport, orient="vertical", command=canvas.yview,
+                              style="Installer.Vertical.TScrollbar")
+    scrollbar.pack(side="right", fill="y")
+    canvas.pack(side="left", fill="both", expand=True)
+    canvas.configure(yscrollcommand=scrollbar.set, yscrollincrement=16)
+    frame = tk.Frame(canvas, bg=t.BG, pady=8, padx=2)
+    panel_id = canvas.create_window(0, 0, window=frame, anchor="nw")
+    canvas.bind("<Configure>", lambda event: canvas.itemconfigure(panel_id, width=event.width))
+    frame.bind("<Configure>", lambda _: canvas.configure(scrollregion=canvas.bbox("all")))
+    root.bind("<Button-4>", lambda _: canvas.yview_scroll(-3, "units"))
+    root.bind("<Button-5>", lambda _: canvas.yview_scroll(3, "units"))
+
+    def reveal(event):
+        widget = event.widget
+        if not str(widget).startswith(str(frame) + ".") or not canvas.winfo_ismapped():
+            return
+        top = widget.winfo_rooty() - frame.winfo_rooty()
+        bottom = top + widget.winfo_height()
+        first = canvas.canvasy(0)
+        height = canvas.winfo_height()
+        if top < first or bottom > first + height:
+            target = top if top < first else bottom - height + 16
+            canvas.yview_moveto(target / max(1, frame.winfo_height()))
+
+    root.bind("<FocusIn>", reveal)
+    heading = tk.Frame(frame, bg=t.BG)
+    heading.pack(fill="x", pady=(0, 8))
+    tk.Label(heading, text="Target drive", bg=t.BG, fg=t.INK,
+             font=(t.BODY, 16)).pack(anchor="w")
+    tk.Label(heading, text="Choose a designated empty VM disk.", bg=t.BG, fg=t.MUTED).pack(anchor="w")
+    status_card = tk.Frame(root, bg=t.PANEL, padx=margin, pady=6)
+    status_card.grid(row=3, column=0, sticky="ew")
+    selection = tk.StringVar()
     style.configure("Ace.TCombobox", padding=6, arrowsize=14, bordercolor=t.LINE,
                     fieldbackground=t.PANEL, foreground=t.INK, background=t.PANEL)
     style.map("Ace.TCombobox", bordercolor=[("focus", t.ORANGE)],
               fieldbackground=[("readonly", t.PANEL)])
     picker = ttk.Combobox(heading, state="readonly", textvariable=selection, width=44, style="Ace.TCombobox")
-    picker.pack(anchor="w", pady=(0, 8))
+    picker.pack(fill="x", pady=(4, 0))
     state = tk.StringVar(value="Looking for the Ace VM target…")
-    message = tk.Label(status_card, textvariable=state, bg=t.BG, fg=t.CYAN, anchor="w",
+    message = tk.Label(status_card, textvariable=state, bg=t.PANEL, fg=t.INK, anchor="w",
                        justify="left", font=(t.BODY, 13))
     message.pack(fill="x", pady=(3, 5))
     style.configure("Ace.Horizontal.TProgressbar", background=t.ORANGE, troughcolor=t.PANEL,
                     bordercolor=t.BG, lightcolor=t.ORANGE, darkcolor=t.ORANGE)
     progress = ttk.Progressbar(status_card, mode="indeterminate", style="Ace.Horizontal.TProgressbar")
-    status_card.bind("<Configure>", lambda event: message.configure(wraplength=max(150, event.width - 26)))
+    status_card.bind("<Configure>", lambda event: message.configure(wraplength=max(150, event.width - 2 * margin)))
     environment = tk.StringVar()
-    tk.Label(status_card, textvariable=environment, bg=t.BG, fg=t.MUTED).pack(anchor="w", pady=(0, 5))
+    tk.Label(heading, textvariable=environment, bg=t.BG, fg=t.MUTED).pack(anchor="w", pady=(0, 5))
     memory = 0
     try:
         with Path("/proc/meminfo").open() as info:
@@ -166,8 +181,8 @@ def main():
 
     tooltip(picker, "Only an empty, explicitly marked QEMU test disk can appear here.")
     options = dict(image=unmarked, selectimage=marked, indicatoron=False, compound="left",
-                   anchor="w", padx=12, pady=2 if compact else 6, bg=t.BG, activebackground=t.LINE,
-                   selectcolor=t.LINE, highlightthickness=0, relief="flat", borderwidth=0)
+                   anchor="w", padx=8, pady=8, bg=t.BG, activebackground=t.LINE,
+                   selectcolor=t.LINE, highlightthickness=1, highlightcolor=t.ORANGE, relief="flat", borderwidth=0)
     group = section(frame, "INSTALLATION PROFILE")
     group.pack(anchor="w", fill="x", pady=(0, 12))
     profile_controls = []
@@ -176,7 +191,7 @@ def main():
     for key, (label, detail) in PROFILES.items():
         control = tk.Radiobutton(tabs, text=label, variable=profile, value=key,
                                  **options)
-        control.configure(padx=15, pady=4 if compact else 10, selectcolor=t.LINE)
+        control.configure(padx=6, pady=8, selectcolor=t.LINE)
         control.pack(side="left", fill="x", expand=True, padx=(0, 5))
         tooltip(control, detail)
         profile_controls.append(control)
@@ -196,22 +211,8 @@ def main():
                  values=("Compatible", "Recommended", "Selected"), width=14).pack(side="left")
     filter_status = tk.StringVar()
     tk.Label(app_group, textvariable=filter_status, bg=t.PANEL, fg=t.MUTED).pack(anchor="w")
-    viewport = tk.Frame(app_group, bg=t.PANEL)
-    viewport.pack(fill="x")
-    canvas = tk.Canvas(viewport, bg=t.PANEL, height=135 if compact else 235, highlightthickness=0)
-    scrollbar = ttk.Scrollbar(viewport, orient="vertical", command=canvas.yview)
-    scrollbar.pack(side="right", fill="y")
-    canvas.pack(side="left", fill="x", expand=True)
-    canvas.configure(yscrollcommand=scrollbar.set)
-    table = tk.Frame(canvas, bg=t.PANEL)
-    table_id = canvas.create_window(0, 0, window=table, anchor="nw")
-    canvas.bind("<Configure>", lambda event: canvas.itemconfigure(table_id, width=event.width))
-
-    def size_table(event):
-        canvas.configure(scrollregion=canvas.bbox("all"))
-        canvas.configure(height=min(event.height, 135 if compact else 235))
-
-    table.bind("<Configure>", size_table)
+    table = tk.Frame(app_group, bg=t.PANEL)
+    table.pack(fill="x")
     table.columnconfigure(0, weight=1)
     table.columnconfigure(3, weight=2)
     tk.Label(table, text="Application", bg=t.PANEL, fg=t.CYAN).grid(row=0, column=0, sticky="w")
@@ -219,7 +220,7 @@ def main():
     tk.Label(table, text="What that means", bg=t.PANEL, fg=t.CYAN).grid(row=0, column=3, sticky="w")
     selections = {key: tk.BooleanVar() for key in APPS}
     app_controls = {
-        key: tk.Checkbutton(table, variable=selections[key], command=lambda: update_profile(reset_scroll=False), **options)
+        key: tk.Checkbutton(table, variable=selections[key], command=lambda: update_profile(), **options)
         for key in APPS
     }
 
@@ -261,15 +262,13 @@ def main():
         extra = " + unmeasured extras" if unmeasured else ""
         return f"Estimated system files · {(base + installed) / 1024**2:,.0f} MiB{extra}"
 
-    def update_profile(*_, reset_scroll=True):
+    def update_profile(*_):
         mode = profile.get()
         available = compatible(mode)
         view = app_filter.get()
         terms = query.get().casefold().split()
         visible = 0
         recommendation.set(PROFILES[mode][1])
-        if reset_scroll:
-            canvas.yview_moveto(0)
         for row, (key, control) in enumerate(app_controls.items(), 1):
             control.grid_remove()
             fits[key].grid_remove()
@@ -291,7 +290,7 @@ def main():
                     or not all(term in haystack for term in terms)):
                 continue
             visible += 1
-            control.configure(text=f"{name}  ·  {detail}")
+            control.configure(text=name)
             if key in RECOMMENDED[mode]:
                 recommended_icons[key].grid(row=row, column=1, sticky="w", padx=(0, 6))
             control.configure(state="disabled" if unavailable or busy else "normal")
@@ -320,8 +319,8 @@ def main():
     query.trace_add("write", update_profile)
     app_filter.trace_add("write", update_profile)
     update_profile()
-    actions = tk.Frame(frame, bg=t.BG)
-    actions.pack(side="bottom", fill="x", pady=(8, 0))
+    actions = tk.Frame(root, bg=t.PANEL, padx=margin, pady=8)
+    actions.grid(row=4, column=0, sticky="ew")
     responses = queue.SimpleQueue()
     choices = {}
 
@@ -383,9 +382,8 @@ def main():
                 selection.set(next(iter(choices)) if len(choices) == 1 else "")
                 state.set("Choose the target disk. Installation creates EFI and Linux partitions."
                           if choices else "No eligible empty Ace VM disk was found.")
-                if choices:
+                if selection.get():
                     install.configure(state="normal")
-                    install.focus_set()
             else:
                 state.set(payload)
                 if kind == "done":
@@ -418,16 +416,15 @@ def main():
             subprocess.Popen(["/usr/bin/python3", "/opt/ace-os/setup.py"])
             root.destroy()
 
-    install = t.primary_button(actions, text="Install", command=confirm,
-                        padx=28, pady=10, font=(t.PIXEL, 11),
-                        highlightbackground=t.PANEL, highlightthickness=2)
+    install = t.primary_button(actions, text="Install", command=confirm, state="disabled",
+                               padx=18, pady=10, font=(t.PIXEL, 10))
     install.pack(side="right")
     tooltip(install, "Review the target, profile and selected apps before installing.")
-    refresh = tk.Button(actions, text="Refresh", bg=t.PANEL, fg=t.INK, command=refresh_disks,
-                        padx=12, pady=4, font=(t.BODY, 14))
-    refresh.pack(side="left", padx=8)
-    desktop = tk.Button(actions, text="Open live desktop", bg=t.PANEL, fg=t.INK, command=leave,
-                        padx=12, pady=4, font=(t.BODY, 14))
+    refresh = t.secondary_button(actions, text="Refresh", command=refresh_disks,
+                        padx=8, pady=8, font=(t.BODY, 12))
+    refresh.pack(side="left", padx=(0, 6))
+    desktop = t.secondary_button(actions, text="Open live desktop", command=leave,
+                        padx=8, pady=8, font=(t.BODY, 12))
     desktop.pack(side="left")
     def poweroff():
         try:
@@ -436,10 +433,12 @@ def main():
         except (OSError, subprocess.SubprocessError) as error:
             state.set(f"Could not shut down the VM. {error}")
 
-    shutdown = tk.Button(actions, text="Shut down", bg=t.PANEL, fg=t.INK,
-                         command=poweroff, state="disabled", padx=12, pady=4, font=(t.BODY, 14))
+    shutdown = t.secondary_button(actions, text="Shut down",
+                         command=poweroff, state="disabled", padx=8, pady=8, font=(t.BODY, 12))
     shutdown.pack(side="left", padx=(8, 0))
     root.protocol("WM_DELETE_WINDOW", leave)
+    picker.bind("<<ComboboxSelected>>", lambda _: install.configure(
+        state="normal" if selection.get() in choices and not busy else "disabled"))
     refresh_disks()
     receive()
     root.mainloop()

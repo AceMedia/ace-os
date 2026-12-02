@@ -1,5 +1,5 @@
-Window.SetBackgroundTopColor(0.102, 0.106, 0.118);
-Window.SetBackgroundBottomColor(0.102, 0.106, 0.118);
+Window.SetBackgroundTopColor(0.106, 0.114, 0.118);
+Window.SetBackgroundBottomColor(0.106, 0.114, 0.118);
 
 logo_image = Image("logo.png");
 title_image = Image("title.png");
@@ -8,7 +8,7 @@ title = Sprite(title_image);
 logo.SetZ(10);
 title.SetZ(10);
 
-for (column = 0; column < 48; column++) {
+for (column = 0; column < 24; column++) {
     drops[column].sprite = Sprite(Image("drop-" + (column % 4) + ".png"));
     drops[column].sprite.SetZ(1);
     drops[column].speed = 2 + (column % 5);
@@ -23,9 +23,11 @@ fun refresh() {
                      (height - logo_image.GetHeight()) / 2 - 26, 10);
     title.SetPosition((width - title_image.GetWidth()) / 2,
                       (height + logo_image.GetHeight()) / 2 - 14, 10);
-    for (column = 0; column < 48; column++) {
+    for (column = 0; column < 24; column++) {
         phase = (tick * drops[column].speed + column * 131) % (height + 160);
-        drops[column].sprite.SetPosition((column + 0.5) * width / 48, phase - 128, 1);
+        x = (column % 12 + 0.5) * width / 42;
+        if (column >= 12) x = width - x;
+        drops[column].sprite.SetPosition(x, phase - 128, 1);
     }
 }
 

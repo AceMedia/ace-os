@@ -5,10 +5,10 @@ theme=$1
 font="$repo/prototype/brand/press-start-2p.ttf"
 install -d "$theme"
 install -m644 "$repo"/prototype/brand/{ace.plymouth,ace.script,logo.png} "$theme/"
-convert -background none -fill '#f0ebf1' -font "$font" \
+convert -background none -fill '#edece8' -font "$font" \
     -pointsize 17 label:'ACE AIO OS' PNG32:"$theme/title.png"
-tails=('#805920' '#4f722e' '#2d6b73' '#604876')
-leads=('#f39510' '#b2e33a' '#3fd0e8' '#a98bff')
+tails=('#705024' '#504b40' '#434846' '#555a57')
+leads=('#f39510' '#b69e79' '#a9afad' '#898f8c')
 symbols=(0 1 Z 7 / + 2 H X)
 for index in "${!tails[@]}"; do
     glyphs=()

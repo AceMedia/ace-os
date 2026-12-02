@@ -17,40 +17,7 @@ install -m644 "$repo/prototype/brand/logo.png" root/opt/ace-os/brand/
 install -m644 "$repo"/prototype/brand/*.ttf root/usr/local/share/fonts/ace-os/
 sed -i 's@/opt/ace-os/shell.py@/opt/ace-os/setup.py@' root/etc/xdg/openbox/autostart
 mksquashfs root filesystem.squashfs -comp zstd -Xcompression-level 8 -processors 8 -no-progress
-grub-mkfont -s 16 -r 32-126 -o grub/ace.pf2 "$repo/prototype/brand/press-start-2p.ttf"
-convert -size 800x600 xc:'#1a1b1e' -fill '#2a2b30' -draw "$(python3 -c 'import random; r=random.Random(3); print(" ".join(f"rectangle {x},{y} {x+2},{y+2}" for x in range(0,800,7) for y in range(0,600,7) if r.random()<0.19))')" "$repo/prototype/brand/logo.png" -geometry +565+40 -composite -depth 8 PNG24:grub/ace.png
-cat >grub/theme.cfg <<'EOF'
-insmod gfxmenu
-loadfont /boot/grub/ace.pf2
-set theme=/boot/grub/ace-theme.txt
-export theme
-EOF
-cat >grub/ace-theme.txt <<'EOF'
-title-text: "ACE AIO OS"
-title-font: "Press Start 2P Regular 16"
-title-color: "#f39510"
-desktop-image: "ace.png"
-desktop-color: "#1a1b1e"
-+ boot_menu {
-  left = 8%
-  top = 34%
-  width = 84%
-  height = 48%
-  item_font = "Press Start 2P Regular 16"
-  item_color = "#eeeef0"
-  selected_item_color = "#f39510"
-  item_height = 34
-  item_padding = 8
-}
-+ label {
-  left = 9%
-  top = 86%
-  id = "__timeout__"
-  text = "Starting in %d seconds"
-  color = "#a9aab2"
-  font = "Press Start 2P Regular 16"
-}
-EOF
+bash "$repo/scripts/ace-grub-assets.sh" grub
 sed -i '/^set default/a set timeout=15' grub/config.cfg
 sed -i '/^insmod play/,$d' grub/config.cfg
 sed -i '/^source \/boot\/grub\/theme.cfg/d; /^terminal_output gfxterm/a source /boot/grub/theme.cfg' grub/config.cfg
