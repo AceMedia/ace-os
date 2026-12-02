@@ -119,11 +119,11 @@ cat >grub.cfg <<'GRUB'
 set default=0
 set timeout=3
 menuentry 'Start Ace OS over Wi-Fi' {
-    linux /boot/vmlinuz boot=live components netboot=ace ace.session=full live-config.username=ace live-config.hostname=ace-os console=ttyS0,115200 console=tty0 quiet loglevel=3
+    linux /boot/vmlinuz boot=live components netboot=ace ace.session=full live-config.username=ace live-config.hostname=ace-os console=ttyS0,115200 console=tty0 quiet loglevel=3 systemd.ssh_auto=no
     initrd /boot/netboot.img
 }
 menuentry 'Start Ace OS over Ethernet' {
-    linux /boot/vmlinuz boot=live components netboot=ace ace.netboot.transport=ethernet ace.session=full live-config.username=ace live-config.hostname=ace-os console=ttyS0,115200 console=tty0 quiet loglevel=3
+    linux /boot/vmlinuz boot=live components netboot=ace ace.netboot.transport=ethernet ace.session=full live-config.username=ace live-config.hostname=ace-os console=ttyS0,115200 console=tty0 quiet loglevel=3 systemd.ssh_auto=no
     initrd /boot/netboot.img
 }
 GRUB
