@@ -136,7 +136,7 @@ def setup(event=None):
             widget.pack_configure(pady=gap // 2 if compact else gap)
         for radio in radios:
             radio.configure(font=(FONT, 12 if compact else 15))
-        button.configure(padding=(12, 5, 12, 8) if compact else (18, 8, 18, 11))
+        t.pixel_keys.set_padding(button, 12 if compact else 18, 5 if compact else 8)
 
     root.bind("<Configure>", adapt)
     adapt()
