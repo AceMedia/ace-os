@@ -54,30 +54,18 @@ def open_settings(parent, persistent=False, page="System"):
     parent._ace_settings = window
     window.title("Ace Settings")
     window.geometry(f"{min(680, parent.winfo_screenwidth()-32)}x{min(490, parent.winfo_screenheight()-64)}")
-    header = tk.Frame(window, bg=t.PANEL)
-    header.pack(fill="x")
-    edge = tk.Canvas(header, height=8, bg=t.PANEL, borderwidth=0, highlightthickness=0)
-    edge.pack(fill="x")
-    tk.Label(header, text="ACE SETTINGS", fg=t.INK, bg=t.PANEL,
-             font=(t.PIXEL, 12)).pack(anchor="w", padx=16, pady=(4, 10))
-
-    def draw_edge(_=None):
-        edge.delete("all")
-        width = edge.winfo_width()
-        edge.create_rectangle(0, 0, width, 2, fill=t.LINE, outline="")
-        for y, step, offset in ((2, 4, 0), (4, 8, 2), (6, 16, 6)):
-            for x in range(offset, width, step):
-                edge.create_rectangle(x, y, x + 2, y + 2, fill=t.LINE, outline="")
-
-    edge.bind("<Configure>", draw_edge)
-    window.bind("<<AceThemeChanged>>", draw_edge, add="+")
     tabs = ttk.Notebook(window, style="Settings.Ace.TNotebook")
     tabs.pack(fill="both", expand=True)
     pages = {}
+    tab_widths = []
 
     def add_tab(name):
         body = tk.Frame(tabs, bg=t.BG, borderwidth=0, highlightthickness=0)
-        tabs.add(body, text=name)
+        # A transparent centre image sets each native tab's pixel width without
+        # replacing Tk's focus, hit testing or keyboard navigation.
+        spacer = tk.PhotoImage(master=tabs, width=1, height=1)
+        tab_widths.append(spacer)
+        tabs.add(body, text=name.upper(), image=spacer, compound="center")
         pages[name] = body
         return body
 
@@ -94,10 +82,13 @@ def open_settings(parent, persistent=False, page="System"):
     tab_style = ttk.Style(window)
 
     def size_tabs(event):
-        compact = event.width < 560
+        width, remainder = divmod(event.width, len(tab_widths))
         tab_style.configure("Settings.Ace.TNotebook.Tab",
-                            padding=(3 if compact else 14, 7),
-                            font=(t.BODY, 10 if compact else 12))
+                            font=(t.PIXEL, -max(6, min(11, (width - 6) // 7))))
+        for index, image in enumerate(tab_widths):
+            target = max(1, width + (index < remainder))
+            if image.width() != target:
+                image.configure(width=target)
 
     tabs.bind("<Configure>", size_tabs)
 
@@ -109,15 +100,15 @@ def open_settings(parent, persistent=False, page="System"):
     def page_controls(page, heading):
         controls = tk.Frame(page, bg=t.BG)
         controls.pack(fill="x", padx=16, pady=14)
-        tk.Label(controls, text=heading, fg=t.INK, bg=t.BG,
-                 font=(t.BODY, 20), padx=0).pack(anchor="w", pady=(0, 10))
+        tk.Label(controls, text=heading.upper(), fg=t.INK, bg=t.BG,
+                 font=(t.PIXEL, 11), padx=0).pack(anchor="w", pady=(0, 10))
         return controls
 
     display_controls = page_controls(content, "Display resolution")
     selected = tk.StringVar()
     status = tk.StringVar()
     picker = ttk.Combobox(display_controls, textvariable=selected, state="readonly", width=22)
-    picker.pack(anchor="w")
+    picker.pack(fill="x")
     timer = None
     pending = None
 
@@ -224,7 +215,7 @@ def open_settings(parent, persistent=False, page="System"):
         group.pack(anchor="w", pady=(0, 8))
         for label, command in actions:
             if command is not None:
-                t.secondary_button(group, text=label, command=command, font=(t.BODY, 12)).pack(side="left", padx=(0, 8))
+                t.secondary_button(group, text=label, command=command).pack(side="left", padx=(0, 8))
     window.protocol("WM_DELETE_WINDOW", close)
     window.bind("<Escape>", lambda _: close())
     def enter(event):

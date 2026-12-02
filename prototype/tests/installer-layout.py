@@ -79,7 +79,7 @@ def check(root):
     calculator = next(w for w in widgets if isinstance(w, tk.Checkbutton) and w["text"].startswith(name))
     assert calculator["text"] == name
     assert sum(isinstance(w, tk.Label) and w["text"] == detail for w in widgets) == 1
-    install = next(action for action in buttons if action["text"] == "Install")
+    install = next(action for action in buttons if action["text"] == "INSTALL")
     assert install.instate(["!disabled"])
     with patch.object(installer.dialog, "confirm", return_value=False) as confirm:
         install.invoke()
@@ -103,8 +103,8 @@ def check(root):
     root.update()
     assert canvas.winfo_rooty() <= picker.winfo_rooty()
     assert picker.winfo_rooty() + picker.winfo_height() <= canvas.winfo_rooty() + canvas.winfo_height()
-    refresh = next(action for action in buttons if action["text"] == "Refresh")
-    shutdown = next(action for action in buttons if action["text"] == "Shut down")
+    refresh = next(action for action in buttons if action["text"] == "REFRESH")
+    shutdown = next(action for action in buttons if action["text"] == "SHUT DOWN")
     progress = next(widget for widget in widgets if widget.winfo_class() == "TProgressbar")
     messages = [widget for widget in progress.master.winfo_children() if isinstance(widget, tk.Label)]
 

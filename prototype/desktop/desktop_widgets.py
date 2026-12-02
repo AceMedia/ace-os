@@ -205,7 +205,7 @@ class DesktopWidgets:
                        for item in self.records])
 
     def populate(self, parent):
-        tk.Label(parent, text="Desktop widgets", font=(t.BODY, 18)).pack(anchor="w", pady=(8, 6))
+        tk.Label(parent, text="DESKTOP WIDGETS", font=(t.PIXEL, 9)).pack(anchor="w", pady=(8, 6))
         viewport = tk.Frame(parent)
         viewport.pack(fill="both", expand=True)
         listing = tk.Listbox(viewport, height=5, exportselection=False)
@@ -217,13 +217,15 @@ class DesktopWidgets:
         row.pack(fill="x", pady=8)
         kind = ttk.Combobox(row, values=KINDS, state="readonly", width=9)
         kind.set(KINDS[0])
-        kind.pack(side="left")
+        for column in range(3):
+            row.columnconfigure(column, weight=1, uniform="widget-choices")
+        kind.grid(row=0, column=0, sticky="ew")
         style = ttk.Combobox(row, values=STYLES, state="readonly", width=8)
         style.set(STYLES[0])
-        style.pack(side="left", padx=6)
+        style.grid(row=0, column=1, padx=6, sticky="ew")
         size = ttk.Combobox(row, values=tuple(SIZES), state="readonly", width=10)
         size.set(DEFAULT_SIZE)
-        size.pack(side="left", padx=(0, 6))
+        size.grid(row=0, column=2, sticky="ew")
 
         def select(_event):
             selected = listing.curselection()
@@ -265,8 +267,9 @@ class DesktopWidgets:
                 self.save(records)
 
         status = tk.StringVar(master=parent)
-        for text, mode in (("Add", "add"), ("Apply", "apply"), ("Remove", "remove")):
-            tk.Button(row, text=text, command=lambda mode=mode: edit(mode)).pack(side="left", padx=(0, 5))
+        for column, mode in enumerate(("add", "apply", "remove")):
+            button = t.secondary_button(row, text=mode, command=lambda mode=mode: edit(mode))
+            button.grid(row=1, column=column, sticky="ew", padx=6 if column == 1 else 0, pady=(6, 0))
         arranging = tk.BooleanVar(master=parent, value=self.editing)
 
         def arrange():

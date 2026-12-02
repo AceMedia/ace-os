@@ -20,13 +20,11 @@ def pactl(*args):
 def open_sound(parent):
     window = t.app_window(parent)
     window.title("Ace Sound")
-    window.geometry("470x315")
-    content = tk.Frame(window, bg=t.BG)
+    window.geometry("470x340")
+    content = tk.Frame(window, bg=t.BG, padx=12, pady=8)
     content.pack(fill="both", expand=True)
-    tk.Label(content, text="SOUND", fg=t.ORANGE, bg=t.BG,
-             font=(t.PIXEL, 12)).pack(anchor="w")
-    tk.Label(content, text="Audio output", fg=t.INK, bg=t.BG,
-             font=(t.BODY, 21)).pack(anchor="w", pady=(9, 5))
+    tk.Label(content, text="AUDIO OUTPUT", fg=t.INK, bg=t.BG,
+             font=(t.PIXEL, 10)).pack(anchor="w", pady=(0, 8))
     output = tk.StringVar()
     picker = ttk.Combobox(content, textvariable=output, state="readonly")
     picker.pack(fill="x")
@@ -39,7 +37,8 @@ def open_sound(parent):
     tk.Label(content, textvariable=state, fg=t.CYAN, bg=t.BG, justify="left",
              wraplength=410, font=(t.BODY, 12)).pack(anchor="w", pady=(8, 0), side="bottom")
     row = tk.Frame(content, bg=t.BG)
-    row.pack(anchor="w")
+    row.pack(fill="x")
+    row.columnconfigure((0, 1), weight=1, uniform="sound-actions")
     devices = {}
 
     def guard(*args):
@@ -110,15 +109,12 @@ def open_sound(parent):
         finally:
             path.unlink(missing_ok=True)
 
-    def button(text, command):
-        widget = tk.Button(row, text=text, command=command, bg=t.PANEL, fg=t.INK,
-                           font=(t.BODY, 12), padx=8, pady=3)
-        widget.pack(side="left", padx=(0, 6))
-        return widget
-
-    mute_button = button("Mute", toggle)
-    button("Apply volume", apply)
-    button("Test sound", test)
-    button("Refresh", refresh)
+    mute_button = t.secondary_button(row, text="Mute", command=toggle)
+    actions = (mute_button, t.primary_button(row, text="Apply volume", command=apply),
+               t.secondary_button(row, text="Test sound", command=test),
+               t.secondary_button(row, text="Refresh", command=refresh))
+    for index, action in enumerate(actions):
+        y, x = divmod(index, 2)
+        action.grid(row=y, column=x, sticky="ew", padx=(0, 6) if x == 0 else 0, pady=(0, 6))
     picker.bind("<<ComboboxSelected>>", choose)
     refresh()

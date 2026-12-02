@@ -84,9 +84,26 @@ def set_padding(widget, padx, pady):
     widget.configure(style=name)
 
 
-def button(parent, variant, pixel_font, *, font=None, padx=10, pady=4, **options):
-    font = font or (pixel_font, 8)
-    widget = ttk.Button(parent, **options)
+class KeyButton(ttk.Button):
+    """Keep changing action captions consistent with the native key face."""
+    def configure(self, cnf=None, **options):
+        if isinstance(cnf, dict):
+            options = {**cnf, **options}
+            cnf = None
+        if isinstance(options.get("text"), str):
+            options["text"] = options["text"].upper()
+        return super().configure(cnf, **options)
+
+    config = configure
+
+
+def button(parent, variant, pixel_font, *, font=None, padx=10, pady=7, **options):
+    if not font or font[0] != pixel_font:
+        font = (pixel_font, -10)
+    if isinstance(options.get("text"), str):
+        options["text"] = options["text"].upper()
+    options.setdefault("width", 0)
+    widget = KeyButton(parent, **options)
     widget.ace_font_style = f"{font}.Ace{variant}.TButton"
     ttk.Style(parent).configure(widget.ace_font_style, font=font)
     set_padding(widget, padx, pady)

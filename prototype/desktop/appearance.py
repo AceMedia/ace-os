@@ -124,7 +124,7 @@ class Appearance:
                 return False
 
         def heading(parent, title):
-            tk.Label(parent, text=title, font=(t.BODY, 18)).pack(anchor="w", pady=(8, 6))
+            tk.Label(parent, text=title.upper(), font=(t.PIXEL, 9)).pack(anchor="w", pady=(8, 6))
 
         def check(parent, key, caption, status):
             variable = tk.BooleanVar(master=parent, value=self.values[key])
@@ -143,6 +143,24 @@ class Appearance:
             picker.set(self.values[key])
             picker.bind("<<ComboboxSelected>>", lambda _: apply(key, picker.get(), status))
             picker.pack(side="right")
+
+        def action_row(parent, actions):
+            row = tk.Frame(parent)
+            row.pack(fill="x", pady=4)
+            buttons = [t.secondary_button(row, text=label, command=command) for label, command in actions]
+
+            def arrange(event):
+                used = row_index = column = 0
+                for button in buttons:
+                    width = button.winfo_reqwidth() + 6
+                    if column and used + width > event.width:
+                        row_index += 1
+                        used = column = 0
+                    button.grid(row=row_index, column=column, padx=(0, 6), pady=2, sticky="w")
+                    column += 1
+                    used += width
+
+            row.bind("<Configure>", arrange)
 
         def choose():
             formats = "*.png *.gif *.ppm *.pgm"
@@ -166,13 +184,9 @@ class Appearance:
                 desktop_status.set(str(error))
 
         heading(desktop, "Wallpaper and widgets")
-        actions = tk.Frame(desktop)
-        actions.pack(fill="x")
-        tk.Button(actions, text="Choose wallpaper…", command=choose).pack(side="left")
-        tk.Button(actions, text="Restore Ace dither",
-                  command=lambda: apply("picture", False, desktop_status)).pack(side="left", padx=6)
-        tk.Button(actions, text="Screensaver",
-                  command=lambda: effects.screensaver(window._root())).pack(side="left")
+        action_row(desktop, (("Choose image…", choose),
+                             ("Restore dither", lambda: apply("picture", False, desktop_status)),
+                             ("Screensaver", lambda: effects.screensaver(window._root()))))
         if wallpaper.Image:
             select(desktop, "picture_fit", "Photo fit", wallpaper.PICTURE_FITS, desktop_status)
         select(desktop, "dither_density", "Wallpaper pixels", wallpaper.DENSITIES, desktop_status)
@@ -183,7 +197,7 @@ class Appearance:
             check(desktop, key, caption, desktop_status)
         select(desktop, "wallpaper_status_position", "System layer position",
                wallpaper.STATUS_POSITIONS, desktop_status)
-        toggle = tk.Button(desktop, command=lambda: self.switch_theme(toggle))
+        toggle = t.secondary_button(desktop, command=lambda: self.switch_theme(toggle))
 
         def sync_toggle(_=None):
             toggle.configure(text=f"Switch to {'light' if t.mode == 'dark' else 'dark'} mode")
@@ -193,7 +207,6 @@ class Appearance:
         toggle.pack(anchor="w", pady=8)
         tk.Label(desktop, textvariable=desktop_status, fg=t.CYAN).pack(anchor="w")
 
-        heading(taskbar, "Taskbar")
         select(taskbar, "taskbar_edge", "Screen edge", panel.EDGES, taskbar_status)
         select(taskbar, "taskbar_layout", "App layout", panel.LAYOUTS, taskbar_status)
         for key, caption in (("autohide", "Automatically hide taskbar"),
@@ -210,17 +223,13 @@ class Appearance:
                 ("taskbar_theme", "Theme switch"), ("taskbar_capture", "Screen capture"),
                 ("tester_mode", "Tester feedback"))):
             check(columns[index % len(columns)], key, caption, taskbar_status)
-        colours = tk.Frame(taskbar)
-        colours.pack(fill="x", pady=8)
-
         def choose_panel_colour():
             _, colour = colorchooser.askcolor(self.values["taskbar_colour"] or t.PANEL, parent=window)
             if colour:
                 apply("taskbar_colour", colour, taskbar_status)
 
-        tk.Button(colours, text="Taskbar colour…", command=choose_panel_colour).pack(side="left")
-        tk.Button(colours, text="Use theme colour",
-                  command=lambda: apply("taskbar_colour", "", taskbar_status)).pack(side="left", padx=6)
+        action_row(taskbar, (("Taskbar colour…", choose_panel_colour),
+                             ("Use theme colour", lambda: apply("taskbar_colour", "", taskbar_status))))
         tk.Label(taskbar, textvariable=taskbar_status, fg=t.CYAN).pack(anchor="w")
 
     def open_window_style(self, parent, frame=None):
