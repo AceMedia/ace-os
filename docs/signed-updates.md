@@ -58,3 +58,17 @@ checks the current signature and signed package bytes, then creates a release
 with a fresh expiry and switches the local symlink. I publish the signed
 staging output to the HTTPS origin using the same versioned release process
 as a package update.
+
+## Updating an installed Surface preview
+
+I connect the installed system to Wi-Fi from the taskbar and check its date with `timedatectl status`. A clock set years into the past or future can prevent both Steam and APT from verifying HTTPS certificates. If necessary I correct the date and time before downloading an update.
+
+For the original Surface installer, an account with a new name can be refused by the old graphical package service. I use my administrator account in Ace Terminal for the first signed desktop update:
+
+```bash
+ace_source=/etc/ace-os/update-channel.list
+sudo apt-get -o Dir::Etc::sourcelist="$ace_source" -o Dir::Etc::sourceparts=- -o APT::Update::Error-Mode=any update &&
+sudo apt-get -o Dir::Etc::sourcelist="$ace_source" -o Dir::Etc::sourceparts=- --no-install-recommends --no-remove install ace-os-desktop
+```
+
+APT shows the version and dependency changes before I accept. After installing I check `dpkg-query -W ace-os-desktop` and `timedatectl status`. The Ace archive supplies the desktop package. Kernel and distribution security updates use Debian’s configured sources. A desktop update cannot recover a Wi-Fi password that was only held in memory before the original installation rebooted.
