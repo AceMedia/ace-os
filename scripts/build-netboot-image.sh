@@ -67,7 +67,16 @@ cp "medium/live/vmlinuz-$release" kernel
 cmp kernel "root/boot/vmlinuz-$release"
 install -d root/etc/ace-netboot root/usr/lib/ace-netboot root/etc/initramfs-tools/hooks
 printf '%s\n%s\n%s\n' "$url" "$digest" "$bytes" >root/etc/ace-netboot/release
-if [[ -n "$ca" ]]; then install -m644 "$ca" root/etc/ace-netboot/ca.crt; fi
+# This UTC timestamp is a lower bound for machines with a stale RTC.
+build_epoch=$(date -u +%s)
+printf '%s\n' "$build_epoch" >root/etc/ace-netboot/build-epoch
+if [[ -n "$ca" ]]; then
+    install -m644 "$ca" root/etc/ace-netboot/ca.crt
+    openssl verify -attime "$build_epoch" -partial_chain -CAfile "$ca" "$ca"
+    fingerprint=$(openssl x509 -in "$ca" -noout -fingerprint -sha256)
+    expiry=$(openssl x509 -in "$ca" -noout -enddate)
+    printf 'SHA-256 fingerprint: %s\nValid until (UTC): %s\n' "${fingerprint#*=}" "${expiry#*=}" >root/etc/ace-netboot/ca-info
+fi
 install -m644 "$repo/scripts/netboot/firmware-key.pem" root/etc/ace-netboot/firmware-key.pem
 for file in ace-netboot 9999-ace-netboot ace-firmware prepare-initramfs; do
     install -m755 "$repo/scripts/netboot/$file" "root/usr/lib/ace-netboot/$file"
@@ -90,11 +99,11 @@ cat >grub.cfg <<'GRUB'
 set default=0
 set timeout=3
 menuentry 'Start Ace OS over Wi-Fi' {
-    linux /boot/vmlinuz boot=live components netboot=ace ace.session=full live-config.username=ace live-config.hostname=ace-os console=ttyS0,115200 console=tty0
+    linux /boot/vmlinuz boot=live components netboot=ace ace.session=full live-config.username=ace live-config.hostname=ace-os console=ttyS0,115200 console=tty0 quiet loglevel=3
     initrd /boot/netboot.img
 }
 menuentry 'Start Ace OS over Ethernet' {
-    linux /boot/vmlinuz boot=live components netboot=ace ace.netboot.transport=ethernet ace.session=full live-config.username=ace live-config.hostname=ace-os console=ttyS0,115200 console=tty0
+    linux /boot/vmlinuz boot=live components netboot=ace ace.netboot.transport=ethernet ace.session=full live-config.username=ace live-config.hostname=ace-os console=ttyS0,115200 console=tty0 quiet loglevel=3
     initrd /boot/netboot.img
 }
 GRUB

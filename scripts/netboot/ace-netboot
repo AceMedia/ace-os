@@ -8,6 +8,10 @@ state=/run/ace-netboot
 say() { printf '%s\n' "$*"; }
 ask() { printf '%s' "$1"; IFS= read -r reply; }
 hex() { od -An -tx1 -v | tr -d ' \n'; }
+forget_wifi() {
+    cached_ssid=
+    rm -f "$state/saved.conf" "$state/attempt.conf" "$state/wpa.conf"
+}
 stop_wifi() {
     if [ -f "$state/wpa.pid" ]; then
         pid=$(cat "$state/wpa.pid")
@@ -51,18 +55,130 @@ lease() {
         busybox udhcpc -n -q -i "$1" -t 5 -T 3 -s "$self"
     fi
 }
+# The kernel keeps ifindex across udev interface renames.
+radio_name() {
+    for nic in /sys/class/net/*; do
+        [ -r "$nic/ifindex" ] || continue
+        if [ "$(cat "$nic/ifindex")" = "$radio_index" ]; then radio=${nic##*/}; return 0; fi
+    done
+    return 1
+}
+radios() {
+    # A full-MAC adapter may already have a netdev while an nl80211 dump is empty.
+    iw dev >"$state/iw-dev" 2>"$state/iw-error" || :
+    awk '$1=="Interface"{name=$2} $1=="type" && name!=""{if($2=="managed") print name; name=""}' "$state/iw-dev" >"$state/candidates"
+    for nic in /sys/class/net/*; do
+        [ -r "$nic/ifindex" ] || continue
+        name=${nic##*/}
+        case "$name" in lo|p2p-*|p2p[0-9]*|mon.*) continue ;; esac
+        if [ -d "$nic/phy80211" ] || [ -d "$nic/wireless" ] || grep -qx 'DEVTYPE=wlan' "$nic/uevent" 2>/dev/null; then
+            kind=$(awk -v n="$name" '$1=="Interface"{dev=$2} $1=="type" && dev==n {print $2; exit}' "$state/iw-dev")
+            if [ -z "$kind" ]; then
+                kind=$(iw dev "$name" info 2>/dev/null | awk '$1=="type"{print $2; exit}')
+            fi
+            case "$kind" in managed|'') printf '%s\n' "$name" >>"$state/candidates" ;; esac
+        fi
+    done
+    sort -u "$state/candidates" >"$state/radios"
+}
+radio_details() {
+    say 'Wi-Fi diagnostics (interface, driver and radio switch)'
+    for nic in /sys/class/net/*; do
+        [ -r "$nic/ifindex" ] || continue
+        name=${nic##*/}; [ "$name" != lo ] || continue
+        driver=$(readlink "$nic/device/driver" 2>/dev/null || :)
+        printf '%s  index=%s  driver=%s  state=%s\n' "$name" "$(cat "$nic/ifindex")" "${driver##*/}" "$(cat "$nic/operstate" 2>/dev/null || :)"
+    done
+    for sw in /sys/class/rfkill/rfkill*; do
+        [ "$(cat "$sw/type" 2>/dev/null || :)" = wlan ] || continue
+        printf '%s  soft=%s  hard=%s\n' "$(cat "$sw/name")" "$(cat "$sw/soft")" "$(cat "$sw/hard")"
+    done
+    if [ -s "$state/iw-error" ]; then cat "$state/iw-error"; fi
+}
+# On an idle console use a one-second noncanonical read. Ordinary SSID and
+# credential prompts restore canonical line input; read -t is not POSIX.
+poll_choice() {
+    reply=
+    if [ -t 0 ]; then
+        tty_saved=$(stty -g)
+        stty -icanon -echo min 0 time 10
+        reply=$(dd bs=1 count=1 2>/dev/null || :)
+        stty "$tty_saved"; tty_saved=
+    else
+        sleep 1
+    fi
+}
 choose_radio() {
-    iw dev | awk '$1=="Interface"{print $2}' >"$state/radios"
-    count=$(wc -l <"$state/radios")
-    case "$count" in
-        0) return 1 ;;
-        1) radio=$(cat "$state/radios") ;;
-        *) awk '{print NR ") " $0}' "$state/radios"
-           ask 'Wi-Fi adapter number: ' || return 1
-           case "$reply" in ''|*[!0-9]*) return 1 ;; esac
-           radio=$(sed -n "${reply}p" "$state/radios")
-           [ -n "$radio" ] || return 1 ;;
-    esac
+    elapsed=0; previous=
+    while :; do
+        radios
+        list=$(cat "$state/radios")
+        if [ -n "$list" ] && [ "$list" = "$previous" ]; then break; fi
+        previous=$list
+        case "$elapsed" in
+            0) say 'Looking for Wi-Fi adapters. [e] Ethernet, [u] signed firmware, [d] diagnostics, [q] cancel.' ;;
+            8|16) say 'Waiting for the wireless driver and firmware…' ;;
+            24) say 'No usable Wi-Fi adapter yet. A newly detected radio will appear automatically.'
+                say 'Check the wireless switch. [w] rescan, [u] signed firmware, [e] Ethernet, [d] diagnostics, [q] cancel.'
+                say 'For new kernel drivers, copy a checksum-verified replacement Ace network bootstrap onto the card.'
+                radio_details ;;
+        esac
+        poll_choice
+        case "$reply" in e|E) return 2 ;; u|U) return 3 ;; q|Q) return 4 ;;
+            d|D) radio_details ;; w|W|r|R) elapsed=0; continue ;; esac
+        elapsed=$((elapsed+1))
+    done
+    if [ "$(wc -l <"$state/radios")" -eq 1 ]; then radio=$list
+    else
+        awk '{print NR ") " $0}' "$state/radios"
+        ask 'Wi-Fi adapter number: ' || return 1
+        case "$reply" in ''|*[!0-9]*) return 1 ;; esac
+        radio=$(sed -n "${reply}p" "$state/radios")
+        [ -n "$radio" ] || return 1
+    fi
+}
+radio_switch() {
+    # Ask before unblocking only WLAN switches. A physical block stays physical.
+    phy=$(readlink -f "/sys/class/net/$radio/phy80211" 2>/dev/null || :)
+    for sw in /sys/class/rfkill/rfkill*; do
+        [ "$(cat "$sw/type" 2>/dev/null || :)" = wlan ] || continue
+        owner=$(readlink -f "$sw/device" 2>/dev/null || :)
+        case "${owner##*/}" in phy*) [ "$owner" = "$phy" ] || continue ;; esac
+        if [ "$(cat "$sw/hard" 2>/dev/null || :)" = 1 ]; then
+            say "Wi-Fi hardware switch $(cat "$sw/name") is blocked. Turn it on, then retry."
+            return 1
+        fi
+        if [ "$(cat "$sw/soft" 2>/dev/null || :)" = 1 ]; then
+            ask "Enable the software Wi-Fi switch $(cat "$sw/name")? [y/N] " || return 1
+            case "$reply" in y|Y) printf '0\n' >"$sw/soft" || { say 'Could not enable the software switch.'; return 1; } ;; *) return 1 ;; esac
+        fi
+    done
+}
+activate_radio() {
+    attempts=0
+    while [ "$attempts" -lt 5 ]; do
+        if radio_name && ip link set "$radio" up 2>"$state/link-error"; then return 0; fi
+        attempts=$((attempts+1)); sleep 1
+    done
+    say 'Could not enable the wireless interface.'
+    [ ! -f "$state/link-error" ] || cat "$state/link-error"
+    return 1
+}
+scan_radio() {
+    attempts=0
+    while [ "$attempts" -lt 6 ]; do
+        if radio_name && ip link set "$radio" up 2>"$state/scan-error" && iw dev "$radio" scan >"$state/scan" 2>"$state/scan-error"; then
+            # A hidden SSID is still a BSS. Only a completely empty scan needs
+            # another warm-up attempt. Hidden manual entry remains available.
+            if grep -q '^BSS ' "$state/scan"; then return 0; fi
+        fi
+        attempts=$((attempts+1))
+        if [ "$attempts" -eq 1 ]; then say 'The radio is starting or busy. Retrying the scan…'; fi
+        sleep 1
+    done
+    [ ! -f "$state/scan-error" ] || cat "$state/scan-error"
+    : >"$state/scan"
+    return 1
 }
 credentials() {
     ask 'Security [2 WPA2 personal, 3 WPA3 personal, o open] (2): ' || return 1
@@ -95,45 +211,56 @@ credentials() {
 }
 wifi() {
     radio=${1:-}
-    if [ -z "$radio" ]; then
-        if ! choose_radio; then
-            say 'No usable Wi-Fi adapter detected. Check the wireless switch or reconnect a USB adapter, then rescan.'
-            say 'For missing drivers, use another computer to copy an updated, checksum-verified Ace network bootstrap image onto the Flipper card. You can also choose Ethernet.'
-            dmesg | grep -Ei 'firmware.*(fail|not found)|direct firmware load.*failed' | tail -5 || :
-            return 1
-        fi
-    fi
-    ip link set "$radio" up || { say 'The radio could not be enabled. Check the wireless switch or rfkill.'; return 1; }
+    if [ -z "$radio" ]; then choose_radio || return $?; fi
+    radio_index=$(cat "/sys/class/net/$radio/ifindex" 2>/dev/null) || return 1
+    radio_name && radio_switch && activate_radio || return 1
     while :; do
         stop_wifi
+        radio_name || return 1
         say "Scanning for Wi-Fi on $radio…"
-        if ! iw dev "$radio" scan >"$state/scan" 2>"$state/scan-error"; then
-            cat "$state/scan-error"; : >"$state/scan"
-        fi
+        scan_radio || :
         sed -n 's/^[[:space:]]*SSID: //p' "$state/scan" | awk 'length && !seen[$0]++' >"$state/ssids"
+        bss_count=$(grep -c '^BSS ' "$state/scan" || :)
+        named_count=$(wc -l <"$state/ssids")
+        radio_name || return 1
+        say "$radio · $bss_count access points, $named_count named networks. [d] diagnostics."
         awk '{print NR ") " $0}' "$state/ssids"
         ask 'Network number, h hidden, r rescan, u signed firmware, e Ethernet: ' || return 1
         case "$reply" in
             h) ask 'Hidden SSID: ' || return 1; ssidhex=$(printf '%s' "$reply" | hex) ;;
-            r) continue ;; u) return 3 ;; e) return 2 ;;
+            r) continue ;; d) radio_details; continue ;; u) return 3 ;; e) return 2 ;;
             ''|*[!0-9]*) continue ;;
             *) name=$(sed -n "${reply}p" "$state/ssids"); ssidhex=$(printf '%s' "$name" | scan_hex) ;;
         esac
         [ -n "$ssidhex" ] && [ "${#ssidhex}" -le 64 ] || continue
-        credentials || { unset secret; rm -f "$state/wpa.conf"; continue; }
+        radio_name || { say 'The adapter disconnected. Looking again.'; return 1; }
+        if [ "$ssidhex" = "${cached_ssid:-}" ] && [ -s "$state/saved.conf" ]; then
+            cp "$state/saved.conf" "$state/wpa.conf"
+            say 'Reusing the Wi-Fi credentials held in RAM for this session.'
+        else
+            forget_wifi
+            credentials || { unset secret; rm -f "$state/wpa.conf"; continue; }
+        fi
+        radio_name || { rm -f "$state/wpa.conf"; return 1; }
         if ! wpa_supplicant -B -P "$state/wpa.pid" -D nl80211 -i "$radio" -c "$state/wpa.conf" >/dev/null 2>&1; then
             say 'The supplicant could not start with this security mode.'; continue
         fi
-        rm -f "$state/wpa.conf"
+        mv "$state/wpa.conf" "$state/attempt.conf"
+        authenticated=no
         say 'Connecting…'
         tries=0
         while [ "$tries" -lt 25 ]; do
+            radio_name || break
             if wpa_cli -p "$state/ctrl" -i "$radio" status 2>/dev/null | grep -qx "wpa_state=COMPLETED"; then
+                authenticated=yes
+                cached_ssid=$ssidhex
+                mv "$state/attempt.conf" "$state/saved.conf"
                 if lease "$radio"; then return 0; fi
                 say 'Address request failed.'; break
             fi
             tries=$((tries+1)); sleep 1
         done
+        if [ "$authenticated" = no ]; then forget_wifi; fi
         say 'Connection unsuccessful. Check the passphrase and security mode, then retry.'
     done
 }
@@ -144,9 +271,35 @@ ethernet() {
         ip link set "$name" up 2>/dev/null || continue
         sleep 1
         [ "$(cat "$nic/carrier" 2>/dev/null || :)" = 1 ] || continue
-        if lease "$name"; then return 0; fi
+        if lease "$name"; then wired=$name; return 0; fi
     done
     say 'No Ethernet link obtained a network address.'; return 1
+}
+clock_floor() {
+    floor=$(cat /etc/ace-netboot/build-epoch 2>/dev/null || :)
+    case "$floor" in ''|*[!0-9]*) floor=0 ;; esac
+    [ "${#floor}" -le 10 ] || floor=0
+    now=$(date -u +%s)
+    if [ "$now" -lt "$floor" ]; then
+        say 'The RTC predates this verified boot image. Advancing the session clock to its build time.'
+        date -u -s "@$floor" >/dev/null || { say 'Could not adjust the session clock.'; return 1; }
+    elif [ "$floor" -gt 0 ] && [ "$now" -gt $((floor+157788000)) ]; then
+        say 'The UTC clock is more than five years past the image build. Check the time if TLS fails.'
+    fi
+}
+correct_clock() {
+    say "Current UTC: $(date -u '+%Y-%m-%d %H:%M:%S')"
+    ask 'Enter current UTC as YYYY-MM-DD HH:MM:SS (blank to cancel): ' || return 1
+    [ -n "$reply" ] || return 0
+    if ! printf '%s\n' "$reply" | grep -Eq '^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}$'; then
+        say 'Invalid UTC date/time format.'; return 1
+    fi
+    epoch=$(date -u -d "$reply" +%s 2>/dev/null) || { say 'Invalid UTC date/time.'; return 1; }
+    if [ "$epoch" -lt "${floor:-0}" ]; then
+        say 'The supplied time predates the verified image build.'; return 1
+    fi
+    date -u -s "@$epoch" >/dev/null || return 1
+    say "Session UTC set to $(date -u '+%Y-%m-%d %H:%M:%S')."
 }
 fetch_release() {
     release=/etc/ace-netboot/release
@@ -171,15 +324,41 @@ fetch_release() {
     dir=$media/$livepath; mkdir -p "$dir"
     ca=/etc/ssl/certs/ca-certificates.crt
     if [ -s /etc/ace-netboot/ca.crt ]; then ca=/etc/ace-netboot/ca.crt; fi
+    clock_floor || { umount "$media"; return 1; }
     say "Downloading $bytes bytes from $url"
-    if curl -q --fail --show-error --progress-bar --proto "$proto" --proto-redir "$proto" --cacert "$ca" --location --max-redirs 3 --connect-timeout 20 --speed-limit 1024 --speed-time 90 --max-filesize "$bytes" --output "$dir/payload.part" "$url" &&
-        [ "$(wc -c <"$dir/payload.part")" -eq "$bytes" ] &&
-        printf '%s  %s\n' "$expected" "$dir/payload.part" | sha256sum -c -; then
+    say "Current UTC: $(date -u '+%Y-%m-%d %H:%M:%S')"
+    curl -q --silent --show-error --fail --proto "$proto" --proto-redir "$proto" --cacert "$ca" --location --max-redirs 3 --connect-timeout 20 --speed-limit 1024 --speed-time 90 --max-filesize "$bytes" --write-out '%{http_code}' --output "$dir/payload.part" "$url" >"$state/http-code" 2>"$state/curl-error" &
+    fetch_pid=$!
+    while kill -0 "$fetch_pid" 2>/dev/null; do
+        if [ -f "$dir/payload.part" ]; then printf '\rReceived %s / %s bytes' "$(wc -c <"$dir/payload.part")" "$bytes"; fi
+        sleep 1
+    done
+    curl_rc=0; wait "$fetch_pid" || curl_rc=$?; fetch_pid=
+    printf '\n'
+    actual=0; [ ! -f "$dir/payload.part" ] || actual=$(wc -c <"$dir/payload.part")
+    if [ "$curl_rc" -ne 0 ]; then
+        case "$curl_rc" in
+            35|51|58|59|60|66|77|80|82|83|90|91)
+                say "TLS certificate or handshake failure for $url (curl $curl_rc)."
+                say "Verification clock UTC: $(date -u '+%Y-%m-%d %H:%M:%S')"
+                [ ! -f /etc/ace-netboot/ca-info ] || head -n 2 /etc/ace-netboot/ca-info ;;
+            22) say "HTTP failure from $url: status $(cat "$state/http-code")." ;;
+            18|63) say "Release size failure: received $actual of $bytes bytes." ;;
+            6) say "DNS resolution failed for $url." ;;
+            7|28|52|55|56) say "Network connection failed for $url (curl $curl_rc)." ;;
+            *) say "Could not download $url (curl $curl_rc)." ;;
+        esac
+        head -n 1 "$state/curl-error"
+    elif [ "$actual" -ne "$bytes" ]; then
+        say "Release size mismatch: expected $bytes bytes, received $actual."
+    elif ! printf '%s  %s\n' "$expected" "$dir/payload.part" | sha256sum -c -; then
+        say "Release SHA-256 mismatch; expected $expected."
+    else
         mv "$dir/payload.part" "$dir/filesystem.squashfs"
         say "Verified release SHA-256 $expected. Starting Ace OS."
         return 0
     fi
-    say 'Release download, TLS, size or SHA-256 verification failed. Discarding the download.'
+    say 'Discarding the unverified download.'
     rm -f "$dir/payload.part"
     umount "$media"
     return 1
@@ -190,8 +369,10 @@ cleanup() {
         wait "$touch_pid" 2>/dev/null || :
     fi
     [ -z "${tty_saved:-}" ] || stty "$tty_saved"
+    if [ -n "${fetch_pid:-}" ]; then kill "$fetch_pid" 2>/dev/null || :; fi
     stop_wifi
-    rm -f "$state/scan" "$state/ssids" "$state/scan-error" "$state/radios"
+    forget_wifi
+    rm -f "$state/curl-error" "$state/http-code" "$state/scan" "$state/ssids" "$state/scan-error" "$state/radios"
 }
 case "${1:-}" in
     bound|renew|deconfig|nak|leasefail) dhcp_event "$1"; exit ;;
@@ -213,12 +394,39 @@ if [ -x /usr/lib/ace-netboot/ace-touch ]; then
     touch_pid=$!
 fi
 say 'Ace OS network boot'
+connected=no
 while :; do
-    if [ "$transport" = wifi ]; then
-        rc=0; wifi || rc=$?
-        case "$rc" in 0) connected=yes ;; 3) /usr/lib/ace-netboot/ace-firmware || :; continue ;; 2) transport=ethernet; continue ;; *) connected=no ;; esac
-    elif ethernet; then connected=yes; else connected=no; fi
-    if [ "$connected" = yes ] && fetch_release "$medium" "$path"; then exit 0; fi
-    ask 'Retry [w] Wi-Fi, [u] signed firmware, [e] Ethernet or [q] cancel: ' || exit 1
-    case "$reply" in q) exit 1 ;; u) /usr/lib/ace-netboot/ace-firmware || :; transport=wifi ;; e) transport=ethernet ;; *) transport=wifi ;; esac
+    if [ "$connected" != yes ]; then
+        if [ "$transport" = wifi ]; then
+            rc=0; wifi || rc=$?
+            case "$rc" in
+                0) connected=yes ;;
+                4) exit 1 ;;
+                3) /usr/lib/ace-netboot/ace-firmware || :; continue ;;
+                2) stop_wifi; forget_wifi; transport=ethernet; continue ;;
+            esac
+        elif ethernet; then connected=yes; fi
+    fi
+    if [ "$connected" = yes ]; then
+        if fetch_release "$medium" "$path"; then exit 0; fi
+        say 'The current network connection is being kept for retry.'
+    fi
+    ask 'Retry download [r], set UTC [t], Wi-Fi [w], forget Wi-Fi [f], firmware [u], Ethernet [e] or cancel [q]: ' || exit 1
+    case "$reply" in
+        q) exit 1 ;;
+        t) correct_clock || : ;;
+        f) stop_wifi; forget_wifi; connected=no; transport=wifi ;;
+        w) connected=no; transport=wifi ;;
+        u) /usr/lib/ace-netboot/ace-firmware || :; connected=no; transport=wifi ;;
+        e) stop_wifi; forget_wifi; connected=no; transport=ethernet ;;
+    esac
+    if [ "$connected" = yes ]; then
+        if [ "$transport" = wifi ]; then
+            if ! radio_name || ! wpa_cli -p "$state/ctrl" -i "$radio" status 2>/dev/null | grep -qx 'wpa_state=COMPLETED'; then
+                connected=no
+            fi
+        elif [ "$(cat "/sys/class/net/$wired/carrier" 2>/dev/null || :)" != 1 ]; then
+            connected=no
+        fi
+    fi
 done
