@@ -11,7 +11,8 @@ import tkinter as tk
 from tkinter import ttk
 
 from desktop import capabilities, dialog, theme as t
-from install_profiles import APPS, PROFILES, RECOMMENDED, app_fit, bundle_sizes, compatible, selected_bundle_sizes
+from install_profiles import (APPS, PROFILES, RECOMMENDED, app_fit, bundle_sizes, compatible,
+                              profile_sizes, selected_bundle_sizes)
 
 
 def main():
@@ -180,6 +181,8 @@ def main():
         tooltip(control, detail)
         profile_controls.append(control)
     tk.Label(group, textvariable=recommendation, bg=t.PANEL, fg=t.MUTED, anchor="w").pack(fill="x")
+    base_cost = tk.StringVar()
+    tk.Label(group, textvariable=base_cost, bg=t.PANEL, fg=t.CYAN, anchor="w").pack(fill="x")
     app_group = section(group, "OPTIONAL DESKTOP APPS")
     query = tk.StringVar()
     search = tk.Entry(app_group, textvariable=query, width=30)
@@ -221,11 +224,14 @@ def main():
     for key, control in app_controls.items():
         tooltip(control, APPS[key][2])
         tooltip(recommended_icons[key], "Recommended for this installation profile.")
-    steam_available = Path("/run/live/medium/install/steam-component").is_file() and shutil.which("steam") is not None
     cpu = platform.machine()
+    steam_available = (cpu in {"x86_64", "amd64"}
+                       and Path("/run/live/medium/install/steam-component").is_file()
+                       and shutil.which("steam") is not None)
     render_device = any(Path("/dev/dri").glob("renderD*"))
     bundle_root = Path("/run/live/medium/install/apps")
     bundles = {key: bundle_sizes(bundle_root / key) for key in APPS}
+    base_sizes = profile_sizes(bundle_root.parent / "profile-sizes")
     app_cost = tk.StringVar()
     tk.Label(app_group, textvariable=app_cost, bg=t.PANEL, fg=t.CYAN, anchor="w").pack(fill="x")
 
@@ -239,6 +245,14 @@ def main():
         if unmeasured:
             parts.append("Extra sizes vary for " + ", ".join(APPS[key][0] for key in unmeasured))
         return " · ".join(parts)
+
+    def storage_summary(mode, apps):
+        base = base_sizes.get(mode)
+        if base is None:
+            return "Base system size unavailable on this image"
+        _, installed, unmeasured = selected_bundle_sizes(apps, bundles)
+        extra = " + unmeasured extras" if unmeasured else ""
+        return f"Estimated system files · {(base + installed) / 1024**2:,.0f} MiB{extra}"
 
     def update_profile(*_):
         mode = profile.get()
@@ -270,11 +284,15 @@ def main():
             fit, reason = app_fit(key, memory, cpu, render_device, steam_available)
             if missing_bundle:
                 fit, reason = "Not on this image", "Use Ace Store on the installed desktop."
+            elif key == "ge-proton" and steam_available and not selections["steam"].get():
+                fit, reason = "Requires Steam", "Select Steam first to enable this optional compatibility tool."
             fits[key].configure(text=fit)
             fits[key].grid(row=row, column=2, sticky="w", padx=(0, 12))
             reasons[key].configure(text=reason)
             reasons[key].grid(row=row, column=3, sticky="w")
-        app_cost.set(size_summary([key for key in available if selections[key].get()]))
+        chosen_apps = [key for key in available if selections[key].get()]
+        app_cost.set(size_summary(chosen_apps))
+        base_cost.set(storage_summary(mode, chosen_apps))
         if available:
             app_group.pack(anchor="w", fill="x", pady=6)
         else:
@@ -342,7 +360,7 @@ def main():
                 choices.clear()
                 for disk in payload:
                     name = f'{disk["path"]}  ·  {disk["size"] / 1024**3:g} GiB  ·  {disk["serial"]}'
-                    choices[name] = disk["path"]
+                    choices[name] = disk
                 picker.configure(values=list(choices), state="readonly")
                 selection.set(next(iter(choices)) if len(choices) == 1 else "")
                 state.set("Choose the target disk. Installation creates EFI and Linux partitions."
@@ -360,13 +378,17 @@ def main():
         chosen = choices.get(selection.get())
         if busy or not chosen:
             return
+        path = chosen["path"]
+        capacity = chosen["size"] / 1024**3
         apps = [key for key in compatible(profile.get()) if selections[key].get()]
         details = ", ".join(APPS[key][0] for key in apps) or "None"
         if dialog.confirm(root, "Confirm VM disk installation",
-                          f"Partition {chosen} and install {PROFILES[profile.get()][0]}?\n\n"
-                          f"Optional apps: {details}\n{size_summary(apps)}", "Install"):
+                          f"Partition {path} and install {PROFILES[profile.get()][0]}?\n\n"
+                          f"Optional apps: {details}\n{size_summary(apps)}\n\n"
+                          f"{storage_summary(profile.get(), apps)}\nTarget capacity: {capacity:g} GiB.\n"
+                          "Estimates exclude filesystem overhead and future downloads.", "Install"):
             state.set("Starting installation…")
-            request("install", chosen, apps)
+            request("install", path, apps)
 
     def refresh_disks():
         if not busy:

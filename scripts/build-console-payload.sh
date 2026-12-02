@@ -32,3 +32,6 @@ systemctl --root="$root" enable systemd-networkd.service
 systemctl --root="$root" enable systemd-resolved.service
 ln -s /run/systemd/resolve/stub-resolv.conf "$root/etc/resolv.conf"
 mksquashfs "$root" "$out" -noappend -comp zstd -processors 4 -no-progress
+if [[ $# == 3 ]]; then
+    printf 'console %s\n' "$(du -sb "$root" | cut -f1)" >"$3"
+fi

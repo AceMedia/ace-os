@@ -29,7 +29,8 @@ mkdir -p install
 if [[ -x root/usr/games/steam || -x root/usr/bin/steam ]]; then
     touch install/steam-component
 fi
-bash "$repo/scripts/build-console-payload.sh" install/console.squashfs root/usr/share/keyrings/debian-archive-keyring.gpg
+bash "$repo/scripts/build-console-payload.sh" install/console.squashfs \
+    root/usr/share/keyrings/debian-archive-keyring.gpg install/profile-sizes
 bash "$repo/scripts/bundle-install-apps.sh" root install/apps
 chroot root apt-get clean
 rm -f root/usr/sbin/policy-rc.d
@@ -75,6 +76,8 @@ sed -e 's/top = 34%/top = 29%/' -e 's/height = 48%/height = 54%/' \
     -e 's/Starting in %d seconds/Starting in %d s/' -e 's/item_height = 34/item_height = 31/' -e 's/item_padding = 8/item_padding = 6/' \
     ace-theme.txt >boot/grub/ace-theme.txt
 grub-script-check boot/grub/grub.cfg
+desktop_bytes=$(du -sb root | cut -f1)
+printf 'light %s\nfull %s\n' "$desktop_bytes" "$desktop_bytes" >>install/profile-sizes
 mksquashfs root live/filesystem.squashfs -comp zstd -Xcompression-level 5 -processors 8 -no-progress
 grep -vE '(live/filesystem\.squashfs|boot/grub/(grub\.cfg|ace-theme\.txt))$' manifest >checksums
 sha256sum ./live/filesystem.squashfs ./boot/grub/{grub.cfg,ace-theme.txt} >>checksums

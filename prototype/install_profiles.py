@@ -60,6 +60,22 @@ def app_fit(app, memory_mib, cpu, render_device, steam_available):
     return "Lightweight", APPS[app][2]
 
 
+def profile_sizes(path):
+    try:
+        values = {}
+        for line in path.read_text().splitlines():
+            key, size = line.split()
+            if key not in PROFILES or key in values or not size.isascii() or not size.isdecimal():
+                return {}
+            amount = int(size)
+            if amount <= 0:
+                return {}
+            values[key] = amount
+        return values if values.keys() == PROFILES.keys() else {}
+    except (OSError, ValueError):
+        return {}
+
+
 def bundle_sizes(directory):
     """Index the compressed and installed bytes of each package in an offline bundle."""
     try:
