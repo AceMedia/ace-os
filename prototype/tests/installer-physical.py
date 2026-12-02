@@ -16,7 +16,8 @@ import installer_backend as backend
 
 
 disk = dict(path="/dev/test-disk", size=128_000_000_000, model="Fixture SSD",
-            serial="QA", identity="fixture-identity", has_partitions=True, windows_possible=True)
+            serial="QA", identity="fixture-identity", has_partitions=True, windows_possible=True,
+            partitions=[dict(device="/dev/test-disk1",size_bytes=16_000_000_000,fstype="ntfs",label="Windows")])
 password = secrets.token_urlsafe(18)
 requests = queue.SimpleQueue()
 
@@ -72,6 +73,10 @@ def check(root):
         elements = list(descendants(dialog))
         labels = ' '.join(x['text'] for x in elements if isinstance(x, tk.Label))
         assert disk['identity'] in labels and 'Windows' in labels and 'erased' in labels
+        assert "128 MiB FAT32" in labels and "ext4" in labels
+        existing = next(x for x in elements if isinstance(x,tk.Text))
+        assert "/dev/test-disk1" in existing.get("1.0","end") and "ntfs" in existing.get("1.0","end")
+        assert dialog.winfo_reqheight() < root.winfo_screenheight()
         fields = [x for x in elements if isinstance(x, ttk.Entry)]
         assert fields[1]['show'] and fields[2]['show']
         if cancel:

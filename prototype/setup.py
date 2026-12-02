@@ -4,7 +4,7 @@ import random
 import subprocess
 import tkinter as tk
 from pathlib import Path
-from desktop import theme as t
+from desktop import capabilities, diagnostics, theme as t
 
 ASSETS = Path(__file__).resolve().parent / "brand"
 BG, INK, MUTED, ORANGE = "#1a1b1e", "#eeeef0", "#a9aab2", "#f39510"
@@ -85,10 +85,10 @@ def setup(event=None):
         widget.pack(anchor="w", pady=gap)
         labels.append((widget, face, size, gap))
 
-    def finish():
+    def finish(layout=None):
         preference = Path.home() / ".config/ace-os/layout"
         preference.parent.mkdir(parents=True, exist_ok=True)
-        preference.write_text(mode.get() + "\n")
+        preference.write_text((layout or mode.get()) + "\n")
         root.destroy()
         os.execv("/usr/bin/python3", ["python3", str(Path(__file__).with_name("shell.py"))])
 
@@ -97,30 +97,59 @@ def setup(event=None):
     mark.image = compact_logo
     mark.pack(anchor="w")
     label("ACE AIO OS / SETUP", PIXEL, 12, ORANGE, 12)
-    label("Set up this computer", FONT, 32)
-    label(f"Detected: {profile}\n{model}\n{details}", FONT, 15, MUTED)
-    label("Choose your desktop layout", FONT, 19, INK, 10)
-    for name in ("Desktop", "Lightweight"):
-        radio = tk.Radiobutton(panel, text=name, value=name, variable=mode, bg=BG, fg=INK,
-                               selectcolor="#37383f", activebackground=BG, activeforeground=INK,
-                               highlightthickness=0, font=(FONT, 15))
-        radio.pack(anchor="w")
-        radios.append(radio)
-    scope = "Preferences are saved." if installed or persistent else "Preferences apply to this live session."
-    label(scope, FONT, 13, MUTED, 12)
-    actions = tk.Frame(panel, bg=BG)
-    actions.pack(anchor="w")
-    can_install = (not installed and Path("/run/live").is_dir()
-                   and Path("/opt/ace-os/install-to-uefi-target.sh").is_file())
-    button = t.primary_button(actions, text="Try Ace OS" if can_install else "Continue to Ace AIO OS", command=finish,
-                              font=(PIXEL, 9), padx=18, pady=8)
-    button.pack(side="left")
-    if can_install:
-        def launch_installer():
+    live = not installed and Path("/run/live").is_dir()
+    label("Choose how to use Ace OS" if live else "Set up this computer", FONT, 28)
+    label(f"Detected: {profile}\n{model}\n{details}", FONT, 13, MUTED)
+    if live:
+        actions = tk.Frame(panel, bg=BG)
+        actions.pack(fill="x", pady=(6, 0))
+        for col in range(2):
+            actions.columnconfigure(col, weight=1, uniform="actions")
+        def daughter(*args):
+            subprocess.Popen(["/usr/bin/python3", *args], cwd=Path(__file__).parent)
+
+        def leave_for(name):
             root.destroy()
-            os.execv("/usr/bin/python3", ["python3", str(Path(__file__).with_name("installer.py"))])
-        t.secondary_button(actions, text="Install Ace OS", command=launch_installer,
-                           font=(PIXEL, 9), padx=12, pady=8).pack(side="left", padx=(8, 0))
+            os.execv("/usr/bin/python3", ["python3", str(Path(__file__).with_name(name))])
+
+        menu = tk.Menu(actions, tearoff=False)
+        menu.add_command(label="Hardware capabilities", command=lambda: capabilities.open_status(root))
+        menu.add_command(label="System monitor", command=lambda: daughter("-m", "desktop.monitor"))
+        menu.add_command(label="Terminal", command=lambda: daughter(str(Path(__file__).with_name("ace-terminal-gui"))))
+
+        def utilities():
+            anchor = controls[-1]
+            menu.tk_popup(anchor.winfo_rootx(), anchor.winfo_rooty() + anchor.winfo_height())
+
+        choices = [("Try Full desktop", lambda: finish("Desktop")),
+                   ("Try Light desktop", lambda: finish("Lightweight")),
+                   ("Install Ace OS", lambda: leave_for("installer.py")),
+                   ("File recovery", lambda: leave_for("recovery.py")),
+                   ("Diagnostics", lambda: diagnostics.open_diagnostics(root)),
+                   ("Utilities", utilities)]
+        controls = []
+        for index, (title, command) in enumerate(choices):
+            make = t.primary_button if index == 0 else t.secondary_button
+            control = make(actions, text=title, command=command, font=(PIXEL, 9), padx=12, pady=8)
+            control.grid(row=index//2,column=index%2,sticky="ew",padx=3,pady=3)
+            controls.append(control)
+        if not Path("/opt/ace-os/install-to-uefi-target.sh").is_file():
+            controls[2].configure(state="disabled")
+        label("File recovery includes backup and read-only drive checks.", FONT, 11, MUTED, 6)
+        button = controls[1] if use_light else controls[0]
+    else:
+        label("Choose your desktop layout", FONT, 19, INK, 10)
+        for name in ("Desktop", "Lightweight"):
+            radio = tk.Radiobutton(panel, text=name, value=name, variable=mode, bg=BG, fg=INK,
+                                   selectcolor="#37383f", activebackground=BG, activeforeground=INK,
+                                   highlightthickness=0, font=(FONT, 15))
+            radio.pack(anchor="w")
+            radios.append(radio)
+        label("Preferences are saved." if installed or persistent else "Preferences apply to this live session.",
+              FONT, 13, MUTED, 12)
+        button = t.primary_button(panel, text="Continue to Ace AIO OS", command=finish,
+                                  font=(PIXEL, 9), padx=18, pady=8)
+        button.pack(anchor="w")
     button.focus_set()
     def continue_with_return(event):
         button.invoke()

@@ -30,6 +30,19 @@ def physical_confirmation(parent, disk, profile, apps):
 
     line(f"Erase {disk['model']} · {disk['size'] / 1024**3:,.1f} GiB", t.ORANGE)
     line(f"{disk['path']} · {disk['identity']}")
+    partitions = disk.get("partitions", [])
+    if partitions:
+        listing = tk.Text(body, width=40, height=min(3, len(partitions)), wrap="word")
+        listing.pack(fill="x")
+        for part in partitions:
+            listing.insert("end", f"{part['device']}  {part['size_bytes']/1024**3:,.2f} GiB  "
+                           f"{part.get('fstype') or 'unknown filesystem'}  {part.get('label') or ''}\n")
+        listing.configure(state="disabled")
+    elif disk.get("has_partitions"):
+        line("Existing partitions detected; their details are unavailable.")
+    else:
+        line("No existing partitions detected.")
+    line("Proposed GPT layout: 128 MiB FAT32 EFI System Partition, then ext4 Ace root in the remaining space.")
     if disk["windows_possible"]:
         line("Windows-compatible partitions detected. Windows, recovery partitions and personal files on this drive will be erased.", t.ORANGE)
     else:
