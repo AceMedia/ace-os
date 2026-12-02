@@ -1,0 +1,190 @@
+#!/usr/bin/env python3
+"""Exercise a pinned installer against a fresh, disposable QEMU disk."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import secrets
+import socket
+import struct
+import subprocess
+import sys
+import tempfile
+import time
+
+iso = Path(sys.argv[1]).resolve(strict=True)
+assert hashlib.file_digest(iso.open("rb"), "sha256").hexdigest() == (
+    "8c493ec2d196ab75585487599c342f0e8569afa913b68cb6799146967453fd55"
+)
+firmware = Path("/usr/share/OVMF")
+password = secrets.token_hex(8)
+username = "surfaceqa"
+trace = Path("surface-vm-evidence").resolve()
+trace.mkdir(exist_ok=True)
+keyboard = {" ": "spc", ".": "dot", "/": "slash", "-": "minus", "_": "shift+minus",
+            ":": "shift+semicolon", "=": "equal", "'": "apostrophe", '"': "shift+apostrophe",
+            "(": "shift+9", ")": "shift+0", ",": "comma", ";": "semicolon"}
+
+
+class Guest:
+    def __init__(self, folder, phase):
+        self.phase = phase
+        self.screenshot = trace / f"{phase}.png"
+        self.serial = trace / f"{phase}.serial"
+        qmp = folder / "control"
+        qmp.unlink(missing_ok=True)
+        self.log = (trace / f"{phase}.log").open("w")
+        fast = os.access("/dev/kvm", os.R_OK | os.W_OK)
+        base = [
+            "qemu-system-x86_64", "-machine", "q35,smm=on", "-accel", "kvm" if fast else "tcg",
+            "-cpu", "host" if fast else "max", "-smp", "2", "-m", "2304", "-no-reboot",
+            "-nodefaults", "-display", "none", "-device", "VGA", "-device", "qemu-xhci",
+            "-device", "usb-tablet", "-serial", f"file:{self.serial}",
+            "-qmp", f"unix:{qmp},server=on,wait=off",
+            "-global", "driver=cfi.pflash01,property=secure,value=on",
+            "-drive", f"if=pflash,format=raw,readonly=on,file={firmware / 'OVMF_CODE_4M.secboot.fd'}",
+            "-drive", f"if=pflash,format=raw,file={folder / 'vars.fd'}",
+            "-drive", f"if=none,id=target,format=qcow2,file={folder / 'disk.qcow2'}",
+            "-device", "virtio-blk-pci,drive=target,serial=ACE-INSTALL-VM,bootindex=2",
+            "-netdev", "user,id=net", "-device", "virtio-net-pci,netdev=net",
+        ]
+        if phase == "installer":
+            base.extend(["-drive", f"if=none,id=media,format=raw,readonly=on,file={iso}",
+                         "-device", "usb-storage,drive=media,bootindex=1"])
+        self.proc = subprocess.Popen(base, stdout=self.log, stderr=subprocess.STDOUT)
+        for _ in range(100):
+            if self.proc.poll() is not None:
+                raise RuntimeError(f"QEMU exited. See {self.log.name}")
+            if qmp.exists():
+                break
+            time.sleep(.1)
+        self.sock = socket.socket(socket.AF_UNIX)
+        self.sock.settimeout(20)
+        self.sock.connect(str(qmp))
+        self.stream = self.sock.makefile("rb")
+        self.stream.readline()
+        self.send("qmp_capabilities")
+        print(f"{phase}: {'KVM' if fast else 'TCG'}", flush=True)
+
+    def send(self, execute, **arguments):
+        self.sock.sendall((json.dumps(dict(execute=execute, arguments=arguments)) + "\n").encode())
+        while line := self.stream.readline():
+            packet = json.loads(line)
+            if "error" in packet:
+                raise RuntimeError(packet["error"])
+            if "return" in packet:
+                return packet["return"]
+        raise RuntimeError("QEMU closed its control connection")
+
+    def snap(self):
+        self.send("screendump", filename=str(self.screenshot), format="png")
+        return struct.unpack(">II", self.screenshot.read_bytes()[16:24])
+
+    def wait_screen(self, phrase, timeout=1500):
+        until = time.monotonic() + timeout
+        while time.monotonic() < until:
+            self.snap()
+            text = subprocess.check_output(["tesseract", str(self.screenshot), "stdout", "--psm", "11"],
+                                           text=True, stderr=subprocess.DEVNULL)
+            if phrase.casefold() in " ".join(text.casefold().split()):
+                print(f"{self.phase}: visible {phrase}", flush=True)
+                return
+            time.sleep(4)
+        raise RuntimeError(f"{self.phase}: did not see {phrase}")
+
+    def click(self, x, y):
+        width, height = self.snap()
+        coordinates = [("x", x, width), ("y", y, height)]
+        self.send("input-send-event", events=[
+            {"type": "abs", "data": {"axis": axis, "value": round(value * 32767 / size)}}
+            for axis, value, size in coordinates])
+        time.sleep(.08)
+        for down in (True, False):
+            self.send("input-send-event", events=[{"type": "btn", "data": {"button": "left", "down": down}}])
+            time.sleep(.08)
+
+    def key(self, value):
+        self.send("send-key", keys=[{"type": "qcode", "data": key} for key in value.split("+")], **{"hold-time": 30})
+        time.sleep(.08)
+
+    def type(self, value):
+        for char in value:
+            key = keyboard.get(char, char.lower())
+            self.key(f"shift+{key}" if char.isupper() else key)
+
+    def done(self):
+        if self.proc.poll() is None:
+            try:
+                self.send("quit")
+                self.proc.wait(10)
+            except (OSError, RuntimeError, subprocess.TimeoutExpired):
+                self.proc.kill()
+                self.proc.wait()
+        self.stream.close()
+        self.sock.close()
+        self.log.close()
+
+
+with tempfile.TemporaryDirectory(prefix="ace-install-qa-") as tmp:
+    folder = Path(tmp)
+    subprocess.run(["qemu-img", "create", "-f", "qcow2", str(folder / "disk.qcow2"), "16G"], check=True)
+    (folder / "vars.fd").write_bytes((firmware / "OVMF_VARS_4M.ms.fd").read_bytes())
+    live = Guest(folder, "installer")
+    try:
+        live.wait_screen("Choose how to use Ace OS")
+        live.click(400, 532)
+        live.wait_screen("Installation profile")
+        live.click(1228, 179)
+        live.key("down")
+        live.key("ret")
+        live.click(1186, 770)
+        live.wait_screen("review installation and create your account", 90)
+        for field in (username, password, password, "ERASE"):
+            live.type(field)
+            if field != "ERASE":
+                live.key("tab")
+        live.click(780, 650)
+        live.wait_screen("installation complete")
+        live.click(380, 770)
+        live.proc.wait(120)
+    finally:
+        live.done()
+
+    subprocess.run(["qemu-img", "check", "-q", str(folder / "disk.qcow2")], check=True)
+    guest = Guest(folder, "installed")
+    try:
+        guest.wait_screen("enter your password")
+        guest.type(username)
+        guest.key("tab")
+        guest.type(password)
+        guest.key("ret")
+        time.sleep(12)
+        # The desktop's taskbar only exists after the application session starts.
+        guest.click(21, 780)
+        guest.wait_screen("search apps and tools", 120)
+        print("Graphical sign-in passed on the installed disk without the ISO.", flush=True)
+        guest.key("ctrl+alt+f3")
+        guest.wait_screen("ace-os login", 100)
+        guest.type(username)
+        guest.key("ret")
+        time.sleep(2)
+        guest.type(password)
+        guest.key("ret")
+        time.sleep(4)
+        verifier = (
+            "cd /opt/ace-os; "
+            "sudo -S /usr/bin/python3 -c 'from desktop.release_channel import check, installed;"
+            " result=check(); candidate=result[1].get(\"available\") if result[0] else None;"
+            " applied=check(candidate) if candidate else result;"
+            " assert applied[0] and installed()==\"0.1.11\",applied;"
+            " print(\"ACE SIGNED UPDATE VERIFIED\")'"
+        )
+        guest.type(verifier)
+        guest.key("ret")
+        time.sleep(2)
+        guest.type(password)
+        guest.key("ret")
+        guest.wait_screen("ace signed update verified", 420)
+    finally:
+        guest.done()
+
