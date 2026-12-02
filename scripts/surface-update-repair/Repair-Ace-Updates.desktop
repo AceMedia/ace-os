@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Repair Ace Updates
+Comment=Restore the signed update service for your installed administrator account
+Icon=system-software-update
+Terminal=false
+Exec=/usr/bin/python3 -I -c "import pathlib,runpy,sys,urllib.parse; p=urllib.parse.urlparse(sys.argv[1]); f=urllib.parse.unquote(p.path) if p.scheme=='file' else sys.argv[1]; runpy.run_path(str(pathlib.Path(f).with_name('repair.py')),run_name='__main__')" %k
+Categories=System;
