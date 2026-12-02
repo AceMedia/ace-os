@@ -50,15 +50,39 @@ def candidates():
     return result
 
 
+def check_open_devices(path, lock_fd=None):
+    """Detect read-only raw users too, including an imaging/backup process."""
+    disk = Path("/sys/class/block", Path(path).name)
+    devices = {os.stat(path).st_rdev}
+    for part in disk.glob("*/partition"):
+        major, minor = (part.parent / "dev").read_text().strip().split(":")
+        devices.add(os.makedev(int(major), int(minor)))
+    exempt = {os.getpid(), os.getppid()}
+    for process in Path("/proc").glob("[0-9]*"):
+        try:
+            for fd in (process / "fd").iterdir():
+                if fd.name == lock_fd and int(process.name) in exempt:
+                    continue
+                try:
+                    info = fd.stat()
+                except FileNotFoundError:
+                    continue
+                if stat.S_ISBLK(info.st_mode) and info.st_rdev in devices:
+                    raise SystemExit("A process still has the selected disk or a partition open.")
+        except (FileNotFoundError, ProcessLookupError):
+            continue
+
+
 def main(argv):
     if argv == ["list"]:
         print(json.dumps(candidates()))
         return
-    if len(argv) != 3 or argv[0] != "check":
+    if len(argv) not in (3, 4) or argv[0] != "check":
         raise SystemExit("Usage: physical_targets.py list | check DEVICE IDENTITY")
-    _, path, identity = argv
+    _, path, identity = argv[:3]
     if not any(d["device"] == path and d["identity"] == identity for d in candidates()):
         raise SystemExit("Target changed, is busy, or is ineligible.")
+    check_open_devices(path, argv[3] if len(argv) == 4 else None)
     fd = os.open(path, os.O_RDONLY | os.O_EXCL | os.O_NOFOLLOW)
     try:
         if not stat.S_ISBLK(os.fstat(fd).st_mode):

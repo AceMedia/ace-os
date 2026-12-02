@@ -88,7 +88,7 @@ if (( physical )); then
     # Lock through partitioning and check that this is still the selected disk.
     exec {diskfd}<"$device"
     flock --exclusive --nonblock "$diskfd"
-    python3 "$(dirname "$0")/physical_targets.py" check "$device" "$ACE_INSTALL_IDENTITY"
+    python3 "$(dirname "$0")/physical_targets.py" check "$device" "$ACE_INSTALL_IDENTITY" "$diskfd"
     [[ $(stat -Lc %t:%T "/proc/self/fd/$diskfd") == "$(stat -Lc %t:%T "$device")" ]]
 fi
 stage 'Partitioning the selected disk'
