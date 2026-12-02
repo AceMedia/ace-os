@@ -1,0 +1,25 @@
+#!/bin/sh
+set -eu
+case "${1:-}" in prereqs) exit 0 ;; esac
+. /usr/share/initramfs-tools/hook-functions
+for name in iw ip wpa_supplicant wpa_cli wpa_passphrase curl sha256sum; do
+    copy_exec "$(command -v "$name")"
+done
+if command -v udhcpc >/dev/null; then
+    copy_exec "$(command -v udhcpc)"
+elif ! busybox --list | grep -qx udhcpc; then
+    echo 'Ace network boot requires udhcpc.' >&2
+    exit 1
+fi
+copy_file config /etc/ssl/certs/ca-certificates.crt
+copy_file config /etc/ace-netboot/release
+copy_file script /usr/lib/ace-netboot/ace-netboot
+copy_file script /usr/lib/ace-netboot/9999-ace-netboot /lib/live/boot/9999-ace-netboot
+if [ -f /etc/ace-netboot/ca.crt ]; then
+    copy_file config /etc/ace-netboot/ca.crt
+fi
+copy_file script /usr/lib/ace-netboot/ace-firmware
+if [ -f /etc/ace-netboot/firmware-key.pem ]; then
+    copy_file config /etc/ace-netboot/firmware-key.pem
+    copy_exec "$(command -v openssl)"
+fi

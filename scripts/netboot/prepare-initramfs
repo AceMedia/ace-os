@@ -1,0 +1,85 @@
+#!/bin/bash
+# Invoked only inside the extracted, disposable release root.
+set -euo pipefail
+release=$1
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C
+# Download the explicitly required packages using this release's own apt sources.
+# Extracting them avoids starting services or rebuilding the full desktop initrd.
+apt-get -o Acquire::Check-Valid-Until=false update
+mkdir -p /var/tmp/ace-netboot-debs/partial
+packages=(wpasupplicant iw udhcpc wireless-regdb)
+if [[ -x /usr/bin/buffyboard ]]; then packages+=(libinih1 libinput10 libudev1); fi
+apt-get -o Acquire::Check-Valid-Until=false -o Dir::Cache::archives=/var/tmp/ace-netboot-debs \
+    --download-only --no-install-recommends -y install "${packages[@]}"
+shopt -s nullglob
+for deb in /var/tmp/ace-netboot-debs/*.deb; do dpkg-deb -x "$deb" /; done
+# MODULES=list selects the bootstrap drivers. The generic live hook also forces
+# all Ethernet drivers and filesystems, so replace it in this private root.
+for hook in kms live plymouth resume fsck; do
+    if [[ -e /usr/share/initramfs-tools/hooks/$hook ]]; then chmod -x "/usr/share/initramfs-tools/hooks/$hook"; fi
+done
+# The bootstrap uses the firmware framebuffer and an ordinary local console.
+# Exclude Plymouth boot scripts when its graphics runtime is absent.
+find /usr/share/initramfs-tools/scripts -name '*plymouth*' -type f -delete
+cat >/etc/initramfs-tools/modules <<'MODULES'
+loop
+squashfs
+overlay
+virtio_pci
+virtio_net
+xhci_pci
+ehci_pci
+uhci_hcd
+usb_storage
+uas
+sd_mod
+vfat
+nls_cp437
+nls_ascii
+nls_iso8859_1
+usbhid
+hid_generic
+hid_microsoft
+hid_multitouch
+i2c_hid_acpi
+atkbd
+evdev
+uinput
+surface_kbd
+surface_hid
+surface_aggregator_registry
+mwifiex_usb
+mwifiex_pcie
+mwifiex_sdio
+iwlwifi
+iwlmvm
+sdhci_pci
+sdhci_acpi
+cdc_ether
+r8152
+asix
+ax88179_178a
+MODULES
+cat >/etc/initramfs-tools/conf.d/ace-netboot <<'CONF'
+MODULES=list
+COMPRESS=xz
+COMPRESSLEVEL=3
+BUSYBOX=y
+RESUME=none
+CONF
+# Keep the Intel firmware generations used in common portable 7265/8265,
+# 9000, AX200 and AX201 radios. Other Intel generations can use the full image.
+for file in /usr/lib/firmware/iwlwifi-*; do
+    case "$(basename "$file")" in
+        iwlwifi-7265-17.ucode|iwlwifi-7265D-29.ucode|iwlwifi-8000C-36.ucode|iwlwifi-8265-36.ucode|iwlwifi-9000-pu-b0-jf-b0-46.ucode|iwlwifi-9260-th-b0-jf-b0-46.ucode|iwlwifi-cc-a0-77.ucode|iwlwifi-Qu*-77.ucode) ;;
+        *) rm -f -- "$file" ;;
+    esac
+done
+# Check the exact kernel can supply the advertised primary USB/PCI/SDIO radios.
+for module in mwifiex_usb mwifiex_pcie mwifiex_sdio hid_microsoft usbhid; do
+    modinfo -k "$release" "$module" >/dev/null
+done
+for firmware in usb8797_uapsta.bin pcie8897_uapsta.bin sd8897_uapsta.bin; do
+    test -s "/lib/firmware/mrvl/$firmware"
+done
+mkinitramfs -m list -o /boot/ace-network.initrd "$release"

@@ -1,0 +1,12 @@
+#!/bin/sh
+case "$(cat /sys/class/dmi/id/product_name 2>/dev/null)" in Surface*) ;; *) exit 0 ;; esac
+case "$(cat /sys/class/tty/console/active 2>/dev/null)" in *tty0|*tty[1-9]) ;; *) exit 0 ;; esac
+[ -c /dev/fb0 ] || exit 0
+for dev in /dev/input/event*; do
+    [ -c "$dev" ] || continue
+    if udevadm info -q property -n "$dev" | grep -qx ID_INPUT_TOUCHSCREEN=1; then
+        modprobe uinput 2>/dev/null || :
+        [ -c /dev/uinput ] || exit 0
+        exec /usr/bin/buffyboard </dev/tty0 >/dev/null 2>&1
+    fi
+done

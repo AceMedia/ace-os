@@ -1,0 +1,23 @@
+#!/bin/sh
+set -eu
+case "${1:-}" in prereqs) exit 0 ;; esac
+. /usr/share/initramfs-tools/hook-functions
+copy_exec /usr/bin/buffyboard
+copy_file script /usr/lib/ace-netboot/ace-touch
+copy_file config /usr/lib/udev/rules.d/60-input-id.rules || [ -e "$DESTDIR/usr/lib/udev/rules.d/60-input-id.rules" ]
+for file in /usr/share/libinput/*.quirks; do
+    copy_file config "$file"
+done
+manual_add_modules uinput
+manual_add_modules evdev
+manual_add_modules hid_multitouch
+mkdir -p "$DESTDIR/etc"
+cat > "$DESTDIR/etc/buffyboard.conf" <<'EOF'
+[keyboard]
+haptic_feedback=false
+[input]
+pointer=false
+touchscreen=true
+[quirks]
+ignore_unused_terminals=false
+EOF

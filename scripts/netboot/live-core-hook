@@ -1,0 +1,14 @@
+#!/bin/sh
+# Files required by Debian live-boot to mount the verified SquashFS overlay.
+set -eu
+case "${1:-}" in prereqs) exit 0 ;; esac
+. /usr/share/initramfs-tools/hook-functions
+copy_exec /usr/bin/live-boot
+mkdir -p "$DESTDIR/usr/lib/live"
+cp -a /usr/lib/live/boot "$DESTDIR/usr/lib/live/"
+for command in losetup blkid blockdev; do copy_exec "$(command -v "$command")"; done
+mkdir -p "$DESTDIR/usr/lib/firmware"
+for file in /usr/lib/firmware/regulatory.db /usr/lib/firmware/regulatory.db.p7s; do
+    if [ -r "$file" ]; then cp -L "$file" "$DESTDIR/usr/lib/firmware/"; fi
+done
+printf 'hosts: files dns\n' >"$DESTDIR/etc/nsswitch.conf"

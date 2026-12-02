@@ -1,0 +1,224 @@
+#!/bin/sh
+# Runs in the bootstrap RAM filesystem. Secrets never enter the boot command line.
+set -eu
+set +x
+umask 077
+self=$(readlink -f "$0")
+state=/run/ace-netboot
+say() { printf '%s\n' "$*"; }
+ask() { printf '%s' "$1"; IFS= read -r reply; }
+hex() { od -An -tx1 -v | tr -d ' \n'; }
+stop_wifi() {
+    if [ -f "$state/wpa.pid" ]; then
+        pid=$(cat "$state/wpa.pid")
+        case "$pid" in *[!0-9]*|'') ;; *)
+            if [ "$(cat "/proc/$pid/comm" 2>/dev/null || :)" = wpa_supplicant ]; then
+                kill "$pid" 2>/dev/null || :
+            fi ;;
+        esac
+        rm -f "$state/wpa.pid"
+    fi
+    rm -f "$state/wpa.conf"
+}
+# iw escapes non-printing octets, trailing spaces and backslashes as \xHH.
+scan_hex() {
+    LC_ALL=C od -An -tu1 -v | awk '
+        {for(i=1;i<=NF;i++) a[++n]=$i}
+        END { for(i=1;i<=n;i++) {
+            if(a[i]==92 && a[i+1]==120 && i+3<=n) {
+                h=sprintf("%c%c",a[i+2],a[i+3])
+                if(h ~ /^[[:xdigit:]][[:xdigit:]]$/) {printf "%s",h; i+=3; continue}
+            }
+            printf "%02x",a[i]
+        }}'
+}
+dhcp_event() {
+    case "$1" in bound|renew) ;; *) return 0 ;; esac
+    ip link set "$interface" up
+    ip addr replace "$ip/${mask:-24}" dev "$interface"
+    for gw in ${router:-}; do ip route replace default via "$gw" dev "$interface" && break; done
+    : >/etc/resolv.conf
+    for ns in ${dns:-}; do
+        case "$ns" in ''|*[!0-9.]*) continue ;; esac
+        printf 'nameserver %s\n' "$ns" >>/etc/resolv.conf
+    done
+}
+lease() {
+    say "Requesting a network address on $1…"
+    if command -v udhcpc >/dev/null; then
+        udhcpc -n -q -i "$1" -t 5 -T 3 -s "$self"
+    else
+        busybox udhcpc -n -q -i "$1" -t 5 -T 3 -s "$self"
+    fi
+}
+choose_radio() {
+    iw dev | awk '$1=="Interface"{print $2}' >"$state/radios"
+    count=$(wc -l <"$state/radios")
+    case "$count" in
+        0) return 1 ;;
+        1) radio=$(cat "$state/radios") ;;
+        *) awk '{print NR ") " $0}' "$state/radios"
+           ask 'Wi-Fi adapter number: ' || return 1
+           case "$reply" in ''|*[!0-9]*) return 1 ;; esac
+           radio=$(sed -n "${reply}p" "$state/radios")
+           [ -n "$radio" ] || return 1 ;;
+    esac
+}
+credentials() {
+    ask 'Security [2 WPA2 personal, 3 WPA3 personal, o open] (2): ' || return 1
+    mode=${reply:-2}
+    case "$mode" in 2|3|o) ;; *) say 'Choose 2, 3 or o.'; return 1 ;; esac
+    { printf 'ctrl_interface=%s/ctrl\nnetwork={\n  ssid=%s\n  scan_ssid=1\n' "$state" "$ssidhex"; } >"$state/wpa.conf"
+    if [ "$mode" = o ]; then
+        printf '  key_mgmt=NONE\n' >>"$state/wpa.conf"
+    else
+        printf 'Passphrase: '
+        tty_saved=$(stty -g) || return 1
+        stty -echo
+        IFS= read -r secret || { stty "$tty_saved"; tty_saved=; return 1; }
+        stty "$tty_saved"; tty_saved=; printf '\n'
+        if [ "$mode" = 3 ]; then
+            [ -n "$secret" ] || { say 'A passphrase is required.'; return 1; }
+            printf '  key_mgmt=SAE\n  ieee80211w=2\n  sae_password=%s\n' "$(printf '%s' "$secret" | hex)" >>"$state/wpa.conf"
+        else
+            # Reconstruct the selected SSID for PBKDF2. Trailing marker preserves spaces.
+            ssid=$(printf '%s' "$ssidhex" | awk '{for(i=1;i<=length;i+=2){a=index("0123456789abcdef",tolower(substr($0,i,1)))-1;b=index("0123456789abcdef",tolower(substr($0,i+1,1)))-1;printf "%c",a*16+b}printf "."}')
+            ssid=${ssid%.}
+            key=$(printf '%s\n' "$secret" | wpa_passphrase "$ssid" 2>/dev/null | sed -n 's/^[[:space:]]*psk=\([0-9a-f]\{64\}\)$/\1/p')
+            unset secret
+            [ -n "$key" ] || { say 'WPA2 requires an 8 to 63 byte passphrase.'; return 1; }
+            printf '  key_mgmt=WPA-PSK\n  psk=%s\n' "$key" >>"$state/wpa.conf"; unset key
+        fi
+        unset secret
+    fi
+    printf '}\n' >>"$state/wpa.conf"
+}
+wifi() {
+    radio=${1:-}
+    if [ -z "$radio" ]; then
+        if ! choose_radio; then
+            say 'No usable Wi-Fi adapter detected. Check the wireless switch or reconnect a USB adapter, then rescan.'
+            say 'For missing drivers, use another computer to copy an updated, checksum-verified Ace network bootstrap image onto the Flipper card. You can also choose Ethernet.'
+            dmesg | grep -Ei 'firmware.*(fail|not found)|direct firmware load.*failed' | tail -5 || :
+            return 1
+        fi
+    fi
+    ip link set "$radio" up || { say 'The radio could not be enabled. Check the wireless switch or rfkill.'; return 1; }
+    while :; do
+        stop_wifi
+        say "Scanning for Wi-Fi on $radio…"
+        if ! iw dev "$radio" scan >"$state/scan" 2>"$state/scan-error"; then
+            cat "$state/scan-error"; : >"$state/scan"
+        fi
+        sed -n 's/^[[:space:]]*SSID: //p' "$state/scan" | awk 'length && !seen[$0]++' >"$state/ssids"
+        awk '{print NR ") " $0}' "$state/ssids"
+        ask 'Network number, h hidden, r rescan, u signed firmware, e Ethernet: ' || return 1
+        case "$reply" in
+            h) ask 'Hidden SSID: ' || return 1; ssidhex=$(printf '%s' "$reply" | hex) ;;
+            r) continue ;; u) return 3 ;; e) return 2 ;;
+            ''|*[!0-9]*) continue ;;
+            *) name=$(sed -n "${reply}p" "$state/ssids"); ssidhex=$(printf '%s' "$name" | scan_hex) ;;
+        esac
+        [ -n "$ssidhex" ] && [ "${#ssidhex}" -le 64 ] || continue
+        credentials || { unset secret; rm -f "$state/wpa.conf"; continue; }
+        if ! wpa_supplicant -B -P "$state/wpa.pid" -D nl80211 -i "$radio" -c "$state/wpa.conf" >/dev/null 2>&1; then
+            say 'The supplicant could not start with this security mode.'; continue
+        fi
+        rm -f "$state/wpa.conf"
+        say 'Connecting…'
+        tries=0
+        while [ "$tries" -lt 25 ]; do
+            if wpa_cli -p "$state/ctrl" -i "$radio" status 2>/dev/null | grep -qx "wpa_state=COMPLETED"; then
+                if lease "$radio"; then return 0; fi
+                say 'Address request failed.'; break
+            fi
+            tries=$((tries+1)); sleep 1
+        done
+        say 'Connection unsuccessful. Check the passphrase and security mode, then retry.'
+    done
+}
+ethernet() {
+    for nic in /sys/class/net/*; do
+        name=${nic##*/}
+        [ "$name" != lo ] && [ ! -d "$nic/wireless" ] && [ ! -e "$nic/phy80211" ] || continue
+        ip link set "$name" up 2>/dev/null || continue
+        sleep 1
+        [ "$(cat "$nic/carrier" 2>/dev/null || :)" = 1 ] || continue
+        if lease "$name"; then return 0; fi
+    done
+    say 'No Ethernet link obtained a network address.'; return 1
+}
+fetch_release() {
+    release=/etc/ace-netboot/release
+    [ -r "$release" ] || { say 'Missing bootstrap release manifest.'; return 1; }
+    url=$(sed -n '1p' "$release")
+    expected=$(sed -n '2p' "$release")
+    bytes=$(sed -n '3p' "$release"); bytes=${bytes:-1166565376}
+    case "$url" in https://*) proto='=https' ;; http://*) proto='=http,https' ;; *) say 'Invalid pinned release URL.'; return 1 ;; esac
+    case "$expected" in *[!0-9a-f]*|'') return 1 ;; esac
+    [ "${#expected}" -eq 64 ] || return 1
+    case "$bytes" in ''|0|*[!0-9]*) return 1 ;; esac
+    media=$1; livepath=${2#/}
+    case "$livepath" in live) ;; *) say 'Unsupported live media path.'; return 1 ;; esac
+    mkdir -p "$media"
+    # Size cap applies even where older curl lacks streaming max-filesize enforcement.
+    capacity=$(( (bytes+1048575)/1048576+8 ))
+    available=$(awk '/^MemAvailable:/{print $2}' /proc/meminfo)
+    if [ "$available" -lt $((capacity*1024+192*1024)) ]; then
+        say "Insufficient available RAM for the $bytes-byte release and live filesystem."; return 1
+    fi
+    mount -t tmpfs -o "mode=0755,size=${capacity}m" ace-netboot "$media" || return 1
+    dir=$media/$livepath; mkdir -p "$dir"
+    ca=/etc/ssl/certs/ca-certificates.crt
+    if [ -s /etc/ace-netboot/ca.crt ]; then ca=/etc/ace-netboot/ca.crt; fi
+    say "Downloading $bytes bytes from $url"
+    if curl -q --fail --show-error --progress-bar --proto "$proto" --proto-redir "$proto" --cacert "$ca" --location --max-redirs 3 --connect-timeout 20 --speed-limit 1024 --speed-time 90 --max-filesize "$bytes" --output "$dir/payload.part" "$url" &&
+        [ "$(wc -c <"$dir/payload.part")" -eq "$bytes" ] &&
+        printf '%s  %s\n' "$expected" "$dir/payload.part" | sha256sum -c -; then
+        mv "$dir/payload.part" "$dir/filesystem.squashfs"
+        say "Verified release SHA-256 $expected. Starting Ace OS."
+        return 0
+    fi
+    say 'Release download, TLS, size or SHA-256 verification failed. Discarding the download.'
+    rm -f "$dir/payload.part"
+    umount "$media"
+    return 1
+}
+cleanup() {
+    if [ -n "${touch_pid:-}" ]; then
+        kill "$touch_pid" 2>/dev/null || :
+        wait "$touch_pid" 2>/dev/null || :
+    fi
+    [ -z "${tty_saved:-}" ] || stty "$tty_saved"
+    stop_wifi
+    rm -f "$state/scan" "$state/ssids" "$state/scan-error" "$state/radios"
+}
+case "${1:-}" in
+    bound|renew|deconfig|nak|leasefail) dhcp_event "$1"; exit ;;
+    wifi|boot) ;;
+    *) say 'Usage: ace-netboot boot MOUNTPOINT live | wifi [INTERFACE]'; exit 2 ;;
+esac
+mkdir -p "$state"; chmod 700 "$state"
+trap cleanup EXIT
+trap 'exit 130' INT TERM HUP
+if [ "$1" = wifi ]; then wifi "${2:-}"; exit; fi
+[ "$#" -eq 3 ] || exit 2
+medium=$2; path=$3
+transport=wifi
+case " $(cat /proc/cmdline) " in *' ace.netboot.transport=ethernet '*) transport=ethernet ;; esac
+# Return Plymouth to text mode so early keyboard input goes directly to this console.
+if command -v plymouth >/dev/null 2>&1; then plymouth quit 2>/dev/null || :; fi
+if [ -x /usr/lib/ace-netboot/ace-touch ]; then
+    /usr/lib/ace-netboot/ace-touch &
+    touch_pid=$!
+fi
+say 'Ace OS network boot'
+while :; do
+    if [ "$transport" = wifi ]; then
+        rc=0; wifi || rc=$?
+        case "$rc" in 0) connected=yes ;; 3) /usr/lib/ace-netboot/ace-firmware || :; continue ;; 2) transport=ethernet; continue ;; *) connected=no ;; esac
+    elif ethernet; then connected=yes; else connected=no; fi
+    if [ "$connected" = yes ] && fetch_release "$medium" "$path"; then exit 0; fi
+    ask 'Retry [w] Wi-Fi, [u] signed firmware, [e] Ethernet or [q] cancel: ' || exit 1
+    case "$reply" in q) exit 1 ;; u) /usr/lib/ace-netboot/ace-firmware || :; transport=wifi ;; e) transport=ethernet ;; *) transport=wifi ;; esac
+done

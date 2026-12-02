@@ -1,0 +1,85 @@
+#!/bin/sh
+# Overlay only signed firmware blobs in RAM. Kernel modules stay in the bootstrap.
+set -eu
+umask 077
+key=/etc/ace-netboot/firmware-key.pem
+say() { printf '%s\n' "$*"; }
+allowed() {
+    case "$1" in ''|/*|*..*|*//*|*/|*[!a-zA-Z0-9_./+-]*) return 1 ;; esac
+    case "$1" in mrvl/*|mediatek/*|intel/*|iwlwifi-*|ath10k/*|ath11k/*|ath12k/*|rtlwifi/*|rtw88/*|rtw89/*|brcm/*) ;;
+        *) return 1 ;; esac
+    case "$1" in *.bin|*.ucode|*.pnvm|*.clm_blob|*.txt|*.bin.xz|*.ucode.xz|*.pnvm.xz|*.bin.zst|*.ucode.zst|*.pnvm.zst) ;;
+        *) return 1 ;; esac
+}
+copy_bundle() {
+    base=$1; dest=$2; want_kernel=$3; want_release=$4
+    m=$base/manifest; sig=$base/manifest.sig
+    [ -f "$m" ] && [ ! -L "$m" ] && [ -f "$sig" ] && [ ! -L "$sig" ] || return 1
+    [ "$(wc -c <"$m")" -le 65536 ] && [ "$(wc -c <"$sig")" -eq 384 ] || return 1
+    # Verify the copy, then parse exactly those bytes if removable media changes.
+    cp "$m" "$dest/manifest" && cp "$sig" "$dest/manifest.sig" || return 1
+    openssl dgst -sha256 -verify "$key" -signature "$dest/manifest.sig" "$dest/manifest" || return 1
+    exec 3<"$dest/manifest"
+    IFS= read -r line <&3 && [ "$line" = "ACE-FIRMWARE-1 $want_kernel $want_release" ] || return 1
+    total=0; files=0
+    while IFS=' ' read -r hash bytes path extra <&3; do
+        [ -z "$extra" ] && allowed "$path" || return 1
+        case "$hash" in ''|*[!0-9a-f]*) return 1 ;; esac
+        [ "${#hash}" -eq 64 ] || return 1
+        case "$bytes" in ''|0*|*[!0-9]*) return 1 ;; esac
+        [ "${#bytes}" -le 8 ] && [ "$bytes" -le 33554432 ] || return 1
+        total=$((total+bytes)); files=$((files+1))
+        [ "$total" -le 67108864 ] && [ "$files" -le 512 ] || return 1
+        from="$base/files/$path"; to="$dest/files/$path"
+        [ "$(readlink -f "$from")" = "$from" ] && [ -f "$from" ] && [ ! -e "$to" ] || return 1
+        [ "$(wc -c <"$from")" -eq "$bytes" ] || return 1
+        mkdir -p "$(dirname "$to")" && cp "$from" "$to" || return 1
+        [ "$(wc -c <"$to")" -eq "$bytes" ] && printf '%s  %s\n' "$hash" "$to" | sha256sum -c - || return 1
+    done
+    exec 3<&-
+    [ "$files" -gt 0 ]
+}
+reprobe() {
+    # Rebind only known Wi-Fi drivers, with one attempt per device, bounded to eight.
+    n=0
+    for dev in /sys/bus/usb/devices/* /sys/bus/pci/devices/* /sys/bus/sdio/devices/*; do
+        [ -f "$dev/modalias" ] || continue
+        driver=$(readlink -f "$dev/driver" 2>/dev/null || :)
+        if [ -L "$dev/driver" ]; then candidates=${driver##*/}; else
+            candidates=$(modprobe -R "$(cat "$dev/modalias")" 2>/dev/null || :)
+        fi
+        for name in $candidates; do
+            case "$name" in mwifiex_usb|usb8xxx|mwifiex_pcie|mwifiex_sdio|iwlwifi|mt76*|mt79*|ath10k*|ath11k*|rtw88*|rtw89*|brcmfmac) ;; *) continue ;; esac
+            [ "$n" -lt 8 ] || return 0
+            id=${dev##*/}; n=$((n+1))
+            if [ -L "$dev/driver" ]; then
+                printf '%s' "$id" >"$driver/unbind" && printf '%s' "$id" >"$driver/bind" || :
+            else
+                modprobe "$name" || :
+                printf '%s' "$id" >"$(dirname "$(dirname "$dev")")/drivers_probe" || :
+            fi
+            break
+        done
+    done
+}
+activate() {
+    [ -r "$key" ] || { say 'This bootstrap has no firmware update public key.'; return 1; }
+    volume=/dev/disk/by-label/ACE_WIFI
+    [ -b "$volume" ] || { say 'Connect a FAT USB volume labelled ACE_WIFI containing the signed Ace firmware companion, then try again.'; return 1; }
+    mkdir -p /run/ace-netboot
+    stage=$(mktemp -d /run/ace-netboot/fw-XXXXXX)
+    mounted=no; active=no
+    trap 'if [ "$mounted" = yes ]; then umount "$stage/media" || :; fi; if [ "$active" = no ]; then rm -rf "$stage"; fi' EXIT
+    mkdir "$stage/media"
+    mount -t vfat -o ro,nosuid,nodev,noexec "$volume" "$stage/media" || return 1
+    mounted=yes
+    copy_bundle "$stage/media/ace-firmware" "$stage" "$(uname -r)" "$(sed -n '2p' /etc/ace-netboot/release)" || {
+        say 'Rejected firmware companion. Check its signature, release, kernel and file hashes.'; return 1;
+    }
+    umount "$stage/media" || return 1; mounted=no
+    printf '%s' "$stage/files" >/sys/module/firmware_class/parameters/path || return 1
+    active=yes
+    reprobe
+    say 'Verified firmware is active in RAM. Rescanning Wi-Fi adapters.'
+}
+activate

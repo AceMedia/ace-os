@@ -1,0 +1,20 @@
+# Hook into Debian live-boot only on this bootstrap's menu entry.
+case " $(cat /proc/cmdline) " in
+    *' netboot=ace '*)
+        # Debian's Ethernet discovery can wait indefinitely with no radio or
+        # wired adapter. The Ace picker must still offer rescan and firmware.
+        Select_eth_device() {
+            NETBOOT=ace
+            export NETBOOT
+            modprobe af_packet 2>/dev/null || :
+            if command -v udevadm >/dev/null 2>&1; then
+                udevadm trigger --action=add --subsystem-match=net 2>/dev/null || :
+                udevadm settle --timeout=3 2>/dev/null || :
+            fi
+            return 0
+        }
+        do_netmount() {
+            /usr/lib/ace-netboot/ace-netboot boot "${mountpoint:?}" "${LIVE_MEDIA_PATH:-live}" </dev/console >/dev/console 2>&1
+        }
+        ;;
+esac
