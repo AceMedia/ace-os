@@ -8,7 +8,7 @@ import socket
 import struct
 import subprocess
 from pathlib import Path
-from . import release_channel
+from . import release_channel, update_activation
 from .catalogue import APPS, MODULES, PACKAGE_NAME
 
 
@@ -31,8 +31,11 @@ def update_packages(action):
     if not names:
         return reply(True, "Your installed packages are up to date for this archive.")
     if action == "upgrade":
+        before = update_activation.boot_package_versions()
         result = subprocess.run([*upgrade[:1], "-y", *upgrade[1:]], capture_output=True,
                                 text=True, timeout=350, env=environment)
+        if before != update_activation.boot_package_versions():
+            update_activation.BOOT_PACKAGES_CHANGED.touch(mode=0o644)
         if result.returncode:
             return reply(False, (result.stderr or result.stdout).strip()[-500:])
     state = "Installed" if action == "upgrade" else "Available"

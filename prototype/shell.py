@@ -1,4 +1,6 @@
 """Ace desktop surface and lightweight application session."""
+import os
+import sys
 import shutil
 import subprocess
 import tkinter as tk
@@ -38,6 +40,7 @@ status = tk.StringVar(value=session_label)
 popup = None
 workspace = None
 panel_window = root if light else panel.dock(root)
+root.ace_panel_window = panel_window
 root.ace_appearance = preferences
 root.ace_persistent = persistent
 root.ace_status = status
@@ -204,3 +207,11 @@ root.bind("<Control-period>", lambda _: store.open_store(root))
 if restored_resolution and shutil.which("xrefresh"):
     root.after(800, lambda: subprocess.Popen(["xrefresh"]))
 root.mainloop()
+if getattr(root, "ace_apply_update", False):
+    # exec keeps the session supervisor and independent applications in place.
+    capture = getattr(panel_window, "ace_capture", None)
+    if capture is not None:
+        capture.stop_on_exit()
+    if preferences:
+        preferences.chrome.stop()
+    os.execv(sys.executable, [sys.executable, *sys.argv])

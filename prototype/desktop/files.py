@@ -369,7 +369,7 @@ def open_files(parent, directory=None):
             else:
                 copied.put((finished, None, destination))
 
-        threading.Thread(target=worker, daemon=True).start()
+        threading.Thread(target=worker, name="ace-file-copy", daemon=True).start()
         window.after(100, check_copy)
 
     def check_copy():

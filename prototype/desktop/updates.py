@@ -9,7 +9,7 @@ import threading
 import tkinter as tk
 from tkinter import ttk
 
-from . import dialog, feedback, release_channel, store, theme as t
+from . import dialog, feedback, release_channel, store, theme as t, update_activation
 from .catalogue import MODULES
 
 BUILD_REVISION = Path("/etc/ace-os/build-revision")
@@ -63,6 +63,8 @@ class Updates:
         self.release_text = tk.StringVar(master=root, value="No Ace release check has run.")
         self.release_available = tk.StringVar(master=root)
         self.announced_release = ""
+        self.running_version = update_activation.desktop_version()
+        self.action_row = None
         self.root.after(6_000, self.check_release)
         self.root.after(60_000, self.schedule)
 
@@ -140,9 +142,9 @@ class Updates:
                     if available != self.announced_release:
                         self.root.ace_status.set(f"Signed Ace update {available} available")
                     self.announced_release = available
-                elif result.get("restart"):
-                    self.release_text.set(f"Ace {version} installed and verified. Restart to load the updated desktop.")
-                    self.root.ace_status.set(f"Ace {version} installed · restart to finish")
+                elif action == "install-ace":
+                    self.release_text.set(f"Ace {version} installed and verified.")
+                    self.root.ace_status.set(f"Ace {version} installed and verified")
                     self.announced_release = ""
                 else:
                     self.release_text.set(f"Ace {version} is current on the signed channel.")
@@ -172,6 +174,57 @@ class Updates:
                 self.remember("last_repository_head", head)
                 if head != built:
                     self.root.ace_status.set(f"Ace development activity · main {head[:8]}")
+
+        self.update_actions()
+        if package and package[0] and str(package[1]).startswith("Installed") and not update_activation.pending(self.running_version)[0]:
+            self.package_text.set(f"{package[1]}\nUpdates are installed. Reopen any updated apps already in use.")
+
+    def update_actions(self):
+        mode, message = update_activation.pending(self.running_version)
+        row = self.action_row
+        if not row or not row.winfo_exists():
+            if message:
+                self.root.ace_status.set(message)
+            return
+        for child in row.winfo_children():
+            child.destroy()
+        if not mode:
+            return
+        tk.Label(row, text=message, anchor="w", justify="left", wraplength=500).pack(fill="x")
+        buttons = tk.Frame(row)
+        buttons.pack(fill="x")
+        if mode == "restart":
+            from . import power
+            t.primary_button(buttons, text="Restart now", command=lambda: power.request(self.window, "reboot")).pack(side="left")
+        else:
+            t.primary_button(buttons, text="Apply now", command=self.apply_desktop).pack(side="left")
+        def later():
+            self.root.ace_status.set(message)
+            self.window.destroy()
+        t.secondary_button(buttons, text="Later", command=later).pack(side="left", padx=6)
+
+    def apply_desktop(self):
+        if update_activation.pending(self.running_version)[0] != "apply":
+            self.update_actions()
+            return
+        panel = self.root.ace_panel_window
+        capture = getattr(panel, "ace_capture", None)
+        if self.active or (capture and capture.process is not None) or any(
+                thread.name == "ace-file-copy" for thread in threading.enumerate()):
+            self.release_text.set("Finish the current update, file copy or screen capture before applying.")
+            return
+        allowed = {panel, self.window, getattr(panel, "ace_notifications", None)}
+        def open_windows(widget):
+            for child in widget.winfo_children():
+                if isinstance(child, tk.Toplevel) and child not in allowed and not child.overrideredirect():
+                    yield child.title() or "Ace window"
+                yield from open_windows(child)
+        windows = list(open_windows(self.root))
+        if windows:
+            self.release_text.set("Save and close these Ace windows, then choose Apply now: " + ", ".join(windows))
+            return
+        self.root.ace_apply_update = True
+        self.root.quit()
 
     def open(self):
         if self.window is not None and self.window.winfo_exists():
@@ -211,6 +264,9 @@ class Updates:
         else:
             tk.Label(frame, text="No signed Ace channel configured for this session.",
                      fg=t.MUTED).pack(anchor="w")
+        self.action_row = tk.Frame(frame)
+        self.action_row.pack(fill="x", pady=3)
+        self.update_actions()
         tk.Label(frame, text="System packages and apps", font=(t.BODY, 19)).pack(anchor="w", pady=(12, 4))
         status = tk.Text(frame, height=3, relief="flat", borderwidth=0, wrap="word", padx=6, pady=4)
         status.pack(fill="both", expand=True)
