@@ -1,5 +1,6 @@
 """NetworkManager's system bus API. Credentials only travel in the activation request."""
-import getpass
+import os
+import pwd
 from time import monotonic, sleep
 from uuid import uuid4
 
@@ -110,7 +111,7 @@ class Network:
 
     def set_radio(self, enabled):
         self.interface(ROOT, "org.freedesktop.DBus.Properties").Set(SERVICE, "WirelessEnabled",
-                                                                 self.dbus.Boolean(enabled), timeout=8)
+                                                                 self.dbus.Boolean(enabled, variant_level=1), timeout=8)
 
     def disconnect(self, device):
         self.interface(device, DEVICE).Disconnect(timeout=8)
@@ -130,7 +131,7 @@ class Network:
         raise ValueError("Connection timed out. Check the signal, DHCP service or cable.")
 
     def activate(self, profile, device):
-        self.wait_active(self.interface(ROOT, SERVICE).ActivateConnection(profile, device, "/", timeout=10))
+        self.wait_active(self.interface(ROOT, SERVICE).ActivateConnection(self.dbus.ObjectPath(profile), self.dbus.ObjectPath(device), self.dbus.ObjectPath("/"), timeout=10))
 
     def join(self, device, ssid=None, mode=None, password="", ap="/", remember=True, hidden=False):
         d = self.dbus
@@ -141,7 +142,7 @@ class Network:
             raise ValueError("Use an existing profile configured for this network’s authentication method.")
         c = {"id": ssid.decode(errors="replace") if ssid is not None else "Wired connection",
              "uuid": str(uuid4()), "type": con_type, "autoconnect": d.Boolean(remember),
-             "permissions": d.Array(["user:" + getpass.getuser() + ":"], signature="s")}
+             "permissions": d.Array(["user:" + pwd.getpwuid(os.getuid()).pw_name + ":"], signature="s")}
         settings = {"connection": c, "ipv4": {"method": "auto"}, "ipv6": {"method": "auto"}}
         if ssid is not None:
             settings[WIFI] = {"ssid": d.ByteArray(ssid), "mode": "infrastructure", "hidden": d.Boolean(hidden)}
@@ -156,7 +157,7 @@ class Network:
         manager = self.interface(ROOT, SERVICE)
         encoded = d.Dictionary({k: d.Dictionary(v, signature="sv") for k, v in settings.items()}, signature="sa{sv}")
         profile, active, _ = manager.AddAndActivateConnection2(
-            encoded, device, ap, d.Dictionary({"persist": "disk" if remember else "volatile"}, signature="sv"), timeout=10)
+            encoded, d.ObjectPath(device), d.ObjectPath(ap), d.Dictionary({"persist": "disk" if remember else "volatile"}, signature="sv"), timeout=10)
         try:
             self.wait_active(active)
         except Exception:
