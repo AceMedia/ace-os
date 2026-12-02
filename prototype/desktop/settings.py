@@ -54,23 +54,24 @@ def open_settings(parent, persistent=False, page="System"):
     parent._ace_settings = window
     window.title("Ace Settings")
     window.geometry(f"{min(680, parent.winfo_screenwidth()-32)}x{min(490, parent.winfo_screenheight()-64)}")
-    header = tk.Frame(window, bg=t.PANEL, padx=16, pady=12)
+    header = tk.Frame(window, bg=t.PANEL)
     header.pack(fill="x")
-    tk.Label(header, text="ACE SETTINGS", fg=t.ORANGE, bg=t.PANEL,
-             font=(t.PIXEL, 12)).pack(anchor="w")
-    rule = tk.Canvas(window, height=3, bg=t.BG, borderwidth=0, highlightthickness=0)
-    rule.pack(fill="x")
+    edge = tk.Canvas(header, height=8, bg=t.PANEL, borderwidth=0, highlightthickness=0)
+    edge.pack(fill="x")
+    tk.Label(header, text="ACE SETTINGS", fg=t.INK, bg=t.PANEL,
+             font=(t.PIXEL, 12)).pack(anchor="w", padx=16, pady=(4, 10))
 
-    def draw_rule(_=None):
-        rule.configure(bg=t.BG)
-        rule.delete("all")
-        for x in range(0, rule.winfo_width(), 4):
-            y = (x // 4) % 2
-            rule.create_rectangle(x, y, x + 2, y + 1, fill=t.INK, outline="")
+    def draw_edge(_=None):
+        edge.delete("all")
+        width = edge.winfo_width()
+        edge.create_rectangle(0, 0, width, 2, fill=t.LINE, outline="")
+        for y, step, offset in ((2, 4, 0), (4, 8, 2), (6, 16, 6)):
+            for x in range(offset, width, step):
+                edge.create_rectangle(x, y, x + 2, y + 2, fill=t.LINE, outline="")
 
-    rule.bind("<Configure>", draw_rule)
-    window.bind("<<AceThemeChanged>>", draw_rule, add="+")
-    tabs = ttk.Notebook(window, style="Ace.TNotebook")
+    edge.bind("<Configure>", draw_edge)
+    window.bind("<<AceThemeChanged>>", draw_edge, add="+")
+    tabs = ttk.Notebook(window, style="Settings.Ace.TNotebook")
     tabs.pack(fill="both", expand=True)
     pages = {}
 
@@ -90,16 +91,32 @@ def open_settings(parent, persistent=False, page="System"):
         if desktop_widgets is not None:
             desktop_widgets.populate(add_tab("Widgets"))
 
+    tab_style = ttk.Style(window)
+
+    def size_tabs(event):
+        compact = event.width < 560
+        tab_style.configure("Settings.Ace.TNotebook.Tab",
+                            padding=(3 if compact else 14, 7),
+                            font=(t.BODY, 10 if compact else 12))
+
+    tabs.bind("<Configure>", size_tabs)
+
     def show_page(name):
         tabs.select(pages.get(name, system))
 
     window.ace_show_page = show_page
     show_page(page)
-    tk.Label(content, text="Display resolution", fg=t.INK, bg=t.BG,
-             font=(t.BODY, 22)).pack(anchor="w", pady=(14, 6))
+    def page_controls(page, heading):
+        controls = tk.Frame(page, bg=t.BG)
+        controls.pack(fill="x", padx=16, pady=14)
+        tk.Label(controls, text=heading, fg=t.INK, bg=t.BG,
+                 font=(t.BODY, 20), padx=0).pack(anchor="w", pady=(0, 10))
+        return controls
+
+    display_controls = page_controls(content, "Display resolution")
     selected = tk.StringVar()
     status = tk.StringVar()
-    picker = ttk.Combobox(content, textvariable=selected, state="readonly", width=22)
+    picker = ttk.Combobox(display_controls, textvariable=selected, state="readonly", width=22)
     picker.pack(anchor="w")
     timer = None
     pending = None
@@ -186,23 +203,28 @@ def open_settings(parent, persistent=False, page="System"):
         except (OSError, subprocess.SubprocessError) as error:
             report(error)
 
-    row = tk.Frame(content, bg=t.BG)
+    row = tk.Frame(display_controls, bg=t.BG)
     row.pack(anchor="w", pady=10)
     apply = t.primary_button(row, text="Apply", command=change, state="disabled", padx=12)
     keep_button = tk.Button(row, text="Keep", command=lambda: finish(True), state="disabled")
     revert_button = tk.Button(row, text="Revert", command=lambda: finish(False), state="disabled")
     for button in (apply, keep_button, revert_button):
         button.pack(side="left", padx=(0, 8))
-    tk.Label(content, textvariable=status, fg=t.CYAN, bg=t.BG, anchor="w",
-             font=(t.BODY, 13), wraplength=480).pack(fill="x")
-    tk.Label(system, text="Session", fg=t.INK, bg=t.BG, font=(t.BODY, 22)).pack(anchor="w", pady=(22, 6))
-    session = tk.Frame(system, bg=t.BG)
-    session.pack(anchor="w")
-    tk.Button(session, text="Restart", command=lambda: power("reboot")).pack(side="left", padx=(0, 8))
-    tk.Button(session, text="Shut down", command=lambda: power("poweroff")).pack(side="left")
-    tk.Button(session, text="Sound", command=lambda: sound.open_sound(window)).pack(side="left", padx=8)
-    if hasattr(parent, "ace_open_updates"):
-        tk.Button(session, text="Updates", command=parent.ace_open_updates).pack(side="left", padx=8)
+    message = tk.Label(display_controls, textvariable=status, fg=t.CYAN, bg=t.BG,
+                       anchor="w", justify="left", padx=0, font=(t.BODY, 13))
+    message.pack(fill="x")
+    message.bind("<Configure>", lambda event: message.configure(wraplength=max(1, event.width)))
+
+    session = page_controls(system, "Session")
+    for actions in (
+        (("Restart", lambda: power("reboot")), ("Shut down", lambda: power("poweroff"))),
+        (("Sound", lambda: sound.open_sound(window)), ("Updates", getattr(parent, "ace_open_updates", None))),
+    ):
+        group = tk.Frame(session, bg=t.BG)
+        group.pack(anchor="w", pady=(0, 8))
+        for label, command in actions:
+            if command is not None:
+                tk.Button(group, text=label, command=command).pack(side="left", padx=(0, 8))
     window.protocol("WM_DELETE_WINDOW", close)
     window.bind("<Escape>", lambda _: close())
     def enter(_):
