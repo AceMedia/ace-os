@@ -1,6 +1,6 @@
 # Desktop appearance
 
-I added wallpaper and taskbar controls under **Settings → Desktop appearance**. I can choose a PNG, GIF, PPM or PGM image, restore the Ace dither, or hide the taskbar until I move the pointer down to the bottom edge. The desktop keeps these choices in my Ace settings folder. They carry over on the persistent desktop.
+I set my wallpaper under **Settings → Desktop** and manage the panel under **Settings → Taskbar**. I can choose a PNG, GIF, PPM or PGM image, restore the Ace dither, or hide the taskbar until I move the pointer down to the bottom edge. The desktop keeps these choices in my Ace settings folder. They carry over on the persistent desktop.
 
 I tested selecting a PNG and restoring the dither in a separate VM. I also checked that the taskbar hid, returned at the bottom edge, and let the desktop take back the space while it was hidden.
 
@@ -12,7 +12,11 @@ I tested selecting a PNG and restoring the dither in a separate VM. I also check
 
 ## Ace Kit themes
 
-I brought the Ace Kit colours into the full desktop and gave its Tk buttons, entries and selection states shared defaults. I can switch between light and dark in **Settings → Desktop appearance**. The wallpaper follows the theme when I use my built-in dither. I added a full-screen pixel ripple to the switch and a pixel rain screensaver preview in the same settings window. The preview exits with a key, click or pointer movement.
+I brought the Ace Kit colours into the full desktop and gave its Tk buttons, entries and selection states shared defaults. I can switch between light and dark in **Settings → Desktop**. The wallpaper follows the theme when I use my built-in dither. I added a full-screen pixel ripple to the switch and a pixel rain screensaver preview in the same settings window. The preview exits with a key, click or pointer movement.
+
+I use the orange Arc key for the main action and a neutral key for the other actions. They have stepped corners and a dithered lower edge like the buttons on my plugin sites. On the installer I can tab to Install and press Return to review my choices. The confirmation opens with Cancel focused. [Arc button reference](https://arc.acemedia.ninja/)
+
+When I add an Ace Tk app I call `theme.apply(root, mode)` before making the controls. I use `theme.primary_button` or `theme.secondary_button` for actions. Both take the usual ttk button command and state. Entries, dropdowns and spinners pick up the shared field and focus colours automatically. I use `python3 scripts/check-desktop.py` from an X11 session to check the keyboard behaviour and the colours after a theme switch.
 
 I kept appearance, wallpaper and effects in separate modules, following the component boundaries I liked in COSMIC. I opened [#24](https://github.com/AceMedia/ace-os/issues/24) to build on the Xfce panel and wallpaper controls and [#25](https://github.com/AceMedia/ace-os/issues/25) to evaluate a Bazzite-style Steam session on suitable hardware.
 
@@ -22,7 +26,7 @@ I moved the Workspace shortcuts into their own window and added a Places sidebar
 
 I put the wallpaper and optional desktop widgets on the X11 desktop layer so they stay behind ordinary windows. I moved process and CPU monitoring into Ace Workspace, which opens from its own taskbar button. Start uses a small pixel alien icon of its own. I can click it to search and open apps, then press Escape to close it.
 
-Drag the dotted handle or an empty part of the taskbar to the bottom, top, left or right edge. I can also choose an edge under **Settings → Desktop appearance**. The taskbar remembers its edge in the installed or persistent desktop and reserves space for maximised windows when auto-hide is off. The clock uses the larger Ace body font, with a smaller upper-case pixel date and Notices alongside it.
+Drag the dotted handle or an empty part of the taskbar to the bottom, top, left or right edge. I can also choose an edge under **Settings → Desktop**. The taskbar remembers its edge in the installed or persistent desktop and reserves space for maximised windows when auto-hide is off. The clock uses the larger Ace body font, with a smaller upper-case pixel date and Notices alongside it.
 
 ## Wallpaper pixel size
 
@@ -42,7 +46,7 @@ I put Ace Kit's pixel moon and sun beside the clock. The pixels morph as I switc
 
 ## Tester feedback and game crashes
 
-I enable **Show tester feedback button** in Desktop appearance when I want to send reports from the taskbar. I can write what I tried, expected and saw, then preview the optional screenshot and session diagnostics. For a game crash I can choose a Proton or game text log and edit the last part of it before attaching it.
+I enable **Show tester feedback button** under **Settings → Taskbar** when I want to send reports from the taskbar. I can write what I tried, expected and saw, then preview the optional screenshot and session diagnostics. For a game crash I can choose a Proton or game text log and edit the last part of it before attaching it.
 
 I can open a GitHub draft or submit from the form using my own signed-in GitHub CLI. The repository is private and my GitHub account needs access. With GitHub CLI 2.99 or later and repository push access, the form can upload the screenshot with the issue. The browser draft path saves the PNG so I can attach it in GitHub. The form only sends the evidence I select.
 
