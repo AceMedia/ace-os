@@ -8,9 +8,10 @@ import subprocess
 import threading
 import tkinter as tk
 from pathlib import Path
-from tkinter import messagebox
+from tkinter import messagebox, ttk
 from python_packages import main as package_main, piwheels_eligible
 from . import theme as t
+from .hardware_checks import input_status, power_status, presentation_status
 
 
 def render_devices(drm=Path("/sys/class/drm"), dev=Path("/dev/dri")):
@@ -67,13 +68,15 @@ def vulkan_status():
     return "\n".join(rows)
 
 
-def populate_vulkan(label, window):
+def display_result(label, window, probe, button=None):
     results = queue.SimpleQueue()
-    threading.Thread(target=lambda: results.put(vulkan_status()), daemon=True).start()
+    threading.Thread(target=lambda: results.put(probe()), daemon=True).start()
 
     def check():
         try:
             label.configure(text=results.get_nowait())
+            if button is not None:
+                button.configure(state="normal")
         except queue.Empty:
             window.after(120, check)
     window.after(120, check)
@@ -94,25 +97,34 @@ def open_status(parent):
     window = t.app_window(parent)
     window.title("Device capabilities")
     window.geometry(f"{min(690, window.winfo_screenwidth()-24)}x{min(565, window.winfo_screenheight()-48)}")
-    frame = tk.Frame(window, bg=t.BG)
-    frame.pack(fill="both", expand=True)
-    t.secondary_button(frame, text="Test WebGPU and WebGL",
-                       command=lambda: open_browser_graphics(window)).pack(anchor="w", pady=(0, 8))
+    tabs = ttk.Notebook(window, style="Ace.TNotebook")
+    tabs.pack(fill="both", expand=True)
+
+    def page(title):
+        frame = tk.Frame(tabs, bg=t.PANEL, padx=10, pady=6)
+        frame.columnconfigure(1, weight=1)
+        tabs.add(frame, text=title)
+        return frame
+
+    hardware = page("Hardware")
+    graphics = page("Graphics")
+    software = page("Software")
+
     arch = platform.machine()
     render = render_devices()
     rows = [
-        ("Platform", f"{arch}  /  Python {platform.python_version()}"),
-        ("Vulkan devices", "Checking the Vulkan loader…"),
-        ("Graphics devices", "\n".join(render) or "No DRM render device found."),
-        ("PyPI", "Available in a project virtual environment on all profiles with Python and pip."),
-        ("piwheels", "Eligible for opt-in installs in a virtual environment" if piwheels_eligible()
+        (hardware, "Platform", f"{arch}  /  Python {platform.python_version()}"),
+        (hardware, "Power", power_status()),
+        (hardware, "Touch and pen", input_status()),
+        (graphics, "Vulkan devices", "Checking the Vulkan loader…"),
+        (hardware, "Graphics devices", "\n".join(render) or "No DRM render device found."),
+        (software, "PyPI", "Available in a project virtual environment on all profiles with Python and pip."),
+        (software, "piwheels", "Eligible for opt-in installs in a virtual environment" if piwheels_eligible()
          else "Unavailable for this OS, architecture or Python version"),
-        ("Steam", "Client found" if shutil.which("steam") else "Client absent from this live image"),
+        (software, "Steam", "Client found" if shutil.which("steam") else "Client absent from this live image"),
     ]
-    details = tk.Frame(frame, bg=t.PANEL, padx=10, pady=6)
-    details.pack(fill="x")
-    details.columnconfigure(1, weight=1)
-    for row, (title, detail) in enumerate(rows):
+    for details, title, detail in rows:
+        row = details.grid_size()[1]
         tk.Label(details, text=title, bg=t.PANEL, fg=t.CYAN, font=(t.BODY, 12)).grid(
             row=row, column=0, sticky="nw", padx=(0, 10), pady=4)
         detail_label = tk.Label(details, text=detail, bg=t.PANEL, fg=t.INK, font=(t.BODY, 12),
@@ -121,7 +133,24 @@ def open_status(parent):
         detail_label.bind("<Configure>", lambda event: event.widget.configure(
             wraplength=max(1, event.width - 4)))
         if title == "Vulkan devices":
-            populate_vulkan(detail_label, window)
+            display_result(detail_label, window, vulkan_status)
+
+    row = graphics.grid_size()[1]
+    result = tk.Label(graphics, text="", bg=t.PANEL, fg=t.INK, justify="left",
+                      anchor="w", font=(t.BODY, 12))
+    result.grid(row=row + 1, column=0, columnspan=2, sticky="ew")
+    result.bind("<Configure>", lambda event: result.configure(wraplength=max(1, event.width - 4)))
+
+    def test_cube():
+        button.configure(state="disabled")
+        result.configure(text="Rendering 60 frames…")
+        display_result(result, window, presentation_status, button)
+
+    button = t.secondary_button(graphics, text="Test Vulkan presentation", command=test_cube)
+    button.grid(row=row, column=0, columnspan=2, sticky="w", pady=(8, 4))
+    t.secondary_button(graphics, text="Test WebGPU and WebGL",
+                       command=lambda: open_browser_graphics(window)).grid(
+                           row=row + 2, column=0, columnspan=2, sticky="w", pady=8)
 
 
 
