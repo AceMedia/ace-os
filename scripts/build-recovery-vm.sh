@@ -20,7 +20,8 @@ install -m644 "$repo"/prototype/desktop/{theme,pixel_keys,chrome}.py root/opt/ac
 cat >root/etc/systemd/system/ace-recovery.socket <<'EOF'
 [Unit]
 Description=Ace recovery request socket
-ConditionKernelCommandLine=ace.recovery=1
+ConditionKernelCommandLine=|ace.recovery=1
+ConditionKernelCommandLine=|boot=live
 [Socket]
 ListenStream=/run/ace-recovery.sock
 SocketMode=0666
