@@ -17,7 +17,7 @@ I booted the `469f09b` USB image in QEMU with Microsoft-enrolled OVMF. Ace Setup
 
 ## Can I boot this from a Flipper Zero?
 
-I copy the verified `Ace-Surface-Installer.img` to `/ext/apps_data/mass_storage/` on the microSD. In **Apps → USB → Mass Storage → Select disk image**, I choose that file and connect the Flipper to the powered-off Surface with a USB data cable. I follow the Volume Down and Power steps above, choose Wi-Fi and select my network. I keep the Flipper connected until the desktop opens.
+I copy the verified `Ace-Network-Installer.img` to `/ext/apps_data/mass_storage/` on the microSD. In **Apps → USB → Mass Storage → Select disk image**, I choose that file and connect the Flipper to the powered-off Surface with a USB data cable. I follow the Volume Down and Power steps above, choose Wi-Fi and select my network. I keep the Flipper connected until the desktop opens.
 
 Each Mini live boot downloads the desktop again. [Wi-Fi bootstrap guide](wifi-bootstrap.md) · [Mass Storage app](https://lab.flipper.net/apps/mass_storage)
 

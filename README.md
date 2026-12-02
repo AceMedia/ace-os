@@ -1,6 +1,6 @@
 # Ace AIO OS
 
-I can boot the x64 installer from a Flipper Zero or USB drive. The 49 MiB Mini downloads the live desktop over Wi-Fi. The full ISO carries the same desktop for offline installation. [Download the Surface installer preview](https://github.com/AceMedia/ace-os/releases/tag/surface-installer-preview-2) · [Boot instructions](docs/wifi-bootstrap.md)
+I can boot the x64 installer from a Flipper Zero or USB drive. The network mini downloads the live system over Wi-Fi or Ethernet. The full ISO carries the same desktop for offline installation. [Download the x64 network installer](https://github.com/AceMedia/ace-os/releases/tag/network-installer-preview-3) · [Boot instructions](docs/wifi-bootstrap.md)
 
 I'm building Ace AIO OS as a modular Linux system for my PCs and smaller devices. This x86-64 UEFI preview is based on Debian 13. I can try either desktop, back up files in graphical Recovery, run diagnostics, or replace the contents of an eligible drive after reviewing the partitions and confirming its identity.
 

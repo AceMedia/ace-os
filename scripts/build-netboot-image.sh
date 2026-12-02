@@ -2,13 +2,7 @@
 # Make a small x64 UEFI disk from the signed boot chain of an Ace release.
 set -euo pipefail
 if [[ ${1:-} == --inside-build-mounts ]]; then shift; mounted_namespace=yes; else mounted_namespace=no; fi
-# With just the source ISO and destination, use the public Surface preview.
-# Pin the tag and payload together so a later upload cannot silently change it.
-if [[ $# == 2 ]]; then
-    set -- "$1" 'https://github.com/AceMedia/ace-os/releases/download/surface-installer-preview-2/filesystem.squashfs' \
-        'a13bf107d35b45fcf0dd264aa62203dc5c106a1ee1c9fa688377ac59f6b97201' "$2"
-fi
-if [[ $# -lt 4 || $# -gt 5 || $EUID != 0 ]]; then
+if [[ ( $# != 2 && $# != 4 && $# != 5 ) || $EUID != 0 ]]; then
     echo "Usage (as root): $0 source.iso new.img" >&2
     echo "Custom release: $0 source.iso squashfs-url squashfs-sha256 new.img [private-ca.pem]" >&2
     exit 2
@@ -18,6 +12,25 @@ if [[ $mounted_namespace == no ]]; then
 fi
 repo=$(cd "$(dirname "$0")/.." && pwd)
 iso=$(realpath -e "$1")
+# Two-argument builds recognise the ISO bytes, including previous releases.
+# Every payload is checked against its own pinned digest before extraction.
+if [[ $# == 2 ]]; then
+    iso_hash=$(sha256sum < "$iso")
+    case ${iso_hash%% *} in
+        8c493ec2d196ab75585487599c342f0e8569afa913b68cb6799146967453fd55)
+            tag=network-installer-preview-3
+            payload=75b931a53be8fa149a7da016d7ef1c9d83d4fd159c866ea38348cbd5561a3279 ;;
+        f5338a0fae7771fbe1bf223c773605e6370caf578d831af513dd7ab2551cbfe6)
+            tag=surface-installer-preview-2
+            payload=a13bf107d35b45fcf0dd264aa62203dc5c106a1ee1c9fa688377ac59f6b97201 ;;
+        88b871a044431822fd93591079fe20b1da372267b876d6ae277b3de2a6250fd6)
+            tag=surface-preview-0a4b915
+            payload=676613a16cb53edcafa29736bd21771b8e48725cd4c08b8560b224cc79327c12 ;;
+        *) echo 'Unrecognised ISO. Supply the release payload URL and its trusted SHA-256.' >&2
+           exit 2 ;;
+    esac
+    set -- "$iso" "https://github.com/AceMedia/ace-os/releases/download/$tag/filesystem.squashfs" "$payload" "$2"
+fi
 url=$2
 digest=$3
 out=$(realpath -m "$4")

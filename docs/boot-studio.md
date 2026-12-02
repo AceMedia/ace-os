@@ -2,13 +2,13 @@
 
 Run Boot Studio on Windows, Linux or macOS to assemble an image for another computer. Select the target hardware, choose the boot modes, then choose the release files and a new output filename. The tool verifies the source files and writes an image, a SHA-256 sidecar and a build manifest.
 
-For an x64 build I use `Ace-Surface-Installer.img` for the Wi-Fi Mini, `Ace-installer-preview.iso` for offline modes, or both for a combined menu. Boot Studio recognises these release files and checks their pinned SHA-256 digests. For a board build I need the matching board release manifest and media. [Download the release files](https://github.com/AceMedia/ace-os/releases/tag/surface-installer-preview-2)
+For an x64 build I use `Ace-Network-Installer.img` for the Wi-Fi Mini, `Ace-installer-preview.iso` for offline modes, or both for a combined menu. Boot Studio recognises these release files and checks their pinned SHA-256 digests. For a board build I need the matching board release manifest and media. [Download the release files](https://github.com/AceMedia/ace-os/releases/tag/network-installer-preview-3)
 
 ## One USB drive for network and offline boot
 
 I choose **Auto-detect**, then **Everything**, supply both release files and write the verified result to a spare USB drive using the Imager handoff. The UEFI menu offers Wi-Fi and Ethernet network boot alongside the offline desktops, installation, Recovery and diagnostics. **Custom selection** lets me keep just the entries I want. A persistent desktop also needs a configured persistence volume.
 
-The network mini in this release keeps its original Surface filename. It boots on compatible x86-64 UEFI hardware from ordinary USB storage. Flipper Mass Storage can present the same image. I use a board-specific release for a different boot architecture. The combined image shares one boot menu and its files across the selected modes.
+The network mini boots on compatible x86-64 UEFI hardware from ordinary USB storage. Boot Studio also recognises the original Surface downloads, `Ace-Surface-WiFi.img` and `Ace-Surface-Installer.img`, using their respective published checksums. Flipper Mass Storage can present the same image. I use a board-specific release for a different boot architecture. The combined image shares one boot menu and its files across the selected modes.
 
 ## Run from source
 

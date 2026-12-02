@@ -10,7 +10,7 @@ Maintainers select licensed firmware from a verified distribution package for th
 
 ```sh
 python3 sign-firmware.py --kernel 6.12.117+deb13-amd64 \
-  --release-sha256 a13bf107d35b45fcf0dd264aa62203dc5c106a1ee1c9fa688377ac59f6b97201 \
+  --release-sha256 75b931a53be8fa149a7da016d7ef1c9d83d4fd159c866ea38348cbd5561a3279 \
   --private-key ~/.local/share/ace-netboot-signing/firmware.key \
   --firmware-root /path/to/extracted/firmware --output ./ace-firmware \
   mrvl/usb8797_uapsta.bin

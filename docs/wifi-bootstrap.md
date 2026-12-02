@@ -1,10 +1,12 @@
-# Boot the Surface preview from a Flipper or USB drive
+# Network installer for x64 UEFI
 
-The network bootstrap presents an x64 UEFI disk to the computer through the Flipper Mass Storage app. Its ESP contains the release's signed Debian shim, GRUB and Linux kernel. A compact initramfs asks for Wi-Fi, downloads the live desktop into RAM and checks its exact length and SHA-256 before handing it to Debian live-boot. Keep the Flipper connected until the desktop has started. The desktop download happens again at each boot.
+I can start the network installer from an ordinary USB drive or a Flipper Zero running Mass Storage. The mini image includes the signed Debian shim, GRUB and Linux kernel. I need a compatible x64 UEFI computer, a supported Wi-Fi or Ethernet adapter and enough memory to run the downloaded system.
 
-I download **Ace-Surface-Installer.img** (49 MiB) and check it against the SHA-256 published on the release page. On the Flipper I put the image in `/ext/apps_data/mass_storage/`, open Mass Storage and select it. On a powered-off Intel Surface I hold volume down, tap Power and release volume down when the Surface logo appears. [Get the preview from GitHub Releases](https://github.com/AceMedia/ace-os/releases/tag/surface-installer-preview-2)
+1. I download **Ace-Network-Installer.img** and check its SHA-256 against the published checksums. [Network installer release](https://github.com/AceMedia/ace-os/releases/tag/network-installer-preview-3)
+2. For USB I write the image to a spare drive and select it in the computer’s UEFI boot menu. To include both network and offline boot choices I combine the mini with `Ace-installer-preview.iso` in Boot Studio. [Boot Studio guide](boot-studio.md)
+3. On a Flipper Zero I copy the image file to `/ext/apps_data/mass_storage/` and select it in **Apps → USB → Mass Storage**. On my powered-off Intel Surface I hold Volume Down, tap Power and release Volume Down when the logo appears. I keep the Flipper connected until the live system starts.
 
-I pick a network using the Type Cover. The Surface downloads the 1,724,764,160-byte desktop filesystem straight from GitHub over HTTPS. The installer follows the secure release-asset redirect, checks the exact size and SHA-256, then starts the live system. For offline setup I download `Ace-installer-preview.iso` from the same release. I can install the bundled apps offline. Selecting an app marked **Internet required** downloads and verifies its Debian packages before the installer erases the selected drive.
+I choose Wi-Fi or Ethernet. The mini downloads the 1,726,255,104-byte filesystem from the pinned GitHub release over HTTPS and checks its length and SHA-256. For offline setup I boot the full ISO or an offline entry on my combined drive. Apps marked **Internet required** download and verify their Debian packages before the installer erases the selected disk.
 
 If the download fails, **r** retries over the same connection. Wi-Fi details for the current network stay in RAM during setup. A rejected password prompts for a replacement. Switching networks or choosing **Forget** clears the retained details. After a successful download the live desktop can reconnect using a temporary NetworkManager profile in RAM. When I start a disk installation while this profile is active, the installer saves that one connection for my installed system. NetworkManager can reconnect on first boot. The saved keyfile is readable only by root. If certificate verification reports a bad clock, **t** lets me correct UTC before retrying.
 
@@ -14,13 +16,13 @@ On an x86-64 Debian or Ubuntu build machine I need root, initramfs-tools in the 
 
 With the matching preview ISO, this command builds the GitHub version using Debian's public CA bundle. The builder checks the source filesystem against the pinned release digest before making the image.
 
-    sudo scripts/build-netboot-image.sh Ace-installer-preview.iso Ace-Surface-Installer.img
+    sudo scripts/build-netboot-image.sh Ace-installer-preview.iso Ace-Network-Installer.img
 
 For a different release, pass its HTTPS payload URL and trusted filesystem SHA-256 explicitly. A final public CA file is available for private test hosts. The initramfs stores the URL, byte count, digest and build time. It can advance a stale live-session clock before checking the server certificate. Keep a trusted copy of the finished boot image because its configuration is editable.
 
-The default boot entry waits for late Wi-Fi devices and follows interface renames. Press **d** at the network prompt for driver and radio details. Ethernet is available from GRUB and the network picker. The Surface needs enough memory for the compressed desktop and the running live session.
+The default boot entry waits for late Wi-Fi devices and follows interface renames. Press **d** at the network prompt for driver and radio details. Ethernet is available from GRUB and the network picker. The computer needs enough memory for the compressed desktop and the running live session.
 
-The early drivers cover Marvell USB, PCIe and SDIO, including USB8797 and PCIe8897 firmware, plus selected Intel 7265, 8265, 9000, AX200 and AX201 firmware. USB HID and common Surface keyboard drivers are included. On the retry prompt, press **u** for the offline signed firmware companion. Attach the companion as a separate FAT USB volume labelled ACE_WIFI. It is checked against the embedded public key, running kernel and pinned release. A new kernel driver requires an updated bootstrap. Actual wireless connectivity and input depend on the Surface model.
+The early drivers cover Marvell USB, PCIe and SDIO, including USB8797 and PCIe8897 firmware, plus selected Intel 7265, 8265, 9000, AX200 and AX201 firmware. USB HID and common Surface keyboard drivers are included. On the retry prompt, press **u** for the offline signed firmware companion. Attach the companion as a separate FAT USB volume labelled ACE_WIFI. It is checked against the embedded public key, running kernel and pinned release. A new kernel driver requires an updated bootstrap. The Wi-Fi adapter and input hardware determine which of these drivers the computer uses.
 
 
 ## Optional early touchscreen keyboard

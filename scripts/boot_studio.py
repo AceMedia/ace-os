@@ -171,17 +171,45 @@ ICONS = {
 }
 BG, RAIL, FACE, EDGE = "#191b1c", "#101415", "#222627", "#424a49"
 INK, MUTED, ORANGE, MINT = "#f1eee9", "#b0b9b5", "#ffa52d", "#91dece"
-RELEASES = "https://github.com/AceMedia/ace-os/releases/tag/surface-installer-preview-2"
+RELEASES = "https://github.com/AceMedia/ace-os/releases/tag/network-installer-preview-3"
+# The name and byte count select the published digest. compose() checks the
+# complete file against it before reading the boot configuration or payload.
 KNOWN = {
     "full": (
-        "f5338a0fae7771fbe1bf223c773605e6370caf578d831af513dd7ab2551cbfe6",
-        ("Ace-installer-preview.iso",),
+        ("Ace-installer-preview.iso", 1920729088, "8c493ec2d196ab75585487599c342f0e8569afa913b68cb6799146967453fd55"),
+        ("Ace-installer-preview.iso", 1919221760, "f5338a0fae7771fbe1bf223c773605e6370caf578d831af513dd7ab2551cbfe6"),
+        ("ace-uefi-usb-0a4b915.iso", 1915027456, "88b871a044431822fd93591079fe20b1da372267b876d6ae277b3de2a6250fd6"),
     ),
     "mini": (
-        "075772ea176cb8792c9ed9075eb78a66b6d68c4104f1e1f8cddf8080b22eea99",
-        ("Ace-Surface-Installer.img",),
+        ("Ace-Network-Installer.img", 51380224, "8c98a12b6d8583cd83979da7c71a75b99f5e6a105ecdcb8829fef3e3aaf73d69"),
+        ("Ace-Surface-Installer.img", 51380224, "075772ea176cb8792c9ed9075eb78a66b6d68c4104f1e1f8cddf8080b22eea99"),
+        ("Ace-Surface-WiFi.img", 51380224, "3a99acb2d603c5dee9e7587f608e1ff190e7c551116124bdf14e5626de202628"),
     ),
 }
+
+
+def published_digest(role, filename):
+    if not filename:
+        return ""
+    path = Path(filename)
+    try:
+        size = path.stat().st_size
+        eligible = {digest for _, length, digest in KNOWN[role] if length == size}
+        if not eligible:
+            return ""
+        named = {digest for name, length, digest in KNOWN[role]
+                 if length == size and name.casefold() == path.name.casefold()}
+        if len(named) == 1:
+            return named.pop()
+        # A renamed file can use its sidecar to identify a recognised release.
+        sidecar = Path(str(path) + ".sha256")
+        if sidecar.is_file() and sidecar.stat().st_size < 4096:
+            fields = sidecar.read_text().split()
+            if fields and fields[0].lower() in eligible:
+                return fields[0].lower()
+    except (OSError, UnicodeError):
+        pass
+    return ""
 
 
 def label(parent, text, size=11, colour=INK, bold=False, bg=BG, **options):
@@ -254,7 +282,7 @@ class Studio:
             "full": options.full or "",
             "board": "",
         }
-        self.hashes = {role: KNOWN[role][0] for role in KNOWN}
+        self.hashes = {role: published_digest(role, self.files[role]) for role in KNOWN}
         self.output = ""
         self.write_drive = False
         self.step = 0
@@ -503,10 +531,10 @@ class Studio:
                     MUTED,
                     wraplength=530,
                 ).pack(fill="x")
-            self.file_row(parent, role)
-            if role != "board":
+            value = tk.StringVar(value=self.hashes[role]) if role != "board" else None
+            self.file_row(parent, role, value)
+            if value is not None:
                 label(parent, "Expected SHA-256", 9, MUTED).pack(fill="x", pady=(5, 2))
-                value = tk.StringVar(value=self.hashes[role])
                 value.trace_add(
                     "write",
                     lambda *_, k=role, v=value: self.hashes.update(
@@ -528,11 +556,16 @@ class Studio:
             highlightcolor=MINT,
         )
 
-    def file_row(self, parent, role):
+    def file_row(self, parent, role, digest):
         row = tk.Frame(parent, bg=BG)
         row.pack(fill="x", pady=3)
         value = tk.StringVar(value=self.files[role])
-        value.trace_add("write", lambda *_: self.files.update({role: value.get()}))
+        def changed(*_):
+            self.files[role] = value.get()
+            if digest is not None:
+                digest.set(published_digest(role, self.files[role]))
+
+        value.trace_add("write", changed)
         self.entry(row, value).pack(side="left", fill="x", expand=True, ipady=6)
 
         def pick():
@@ -542,17 +575,6 @@ class Studio:
             if not path:
                 return
             value.set(path)
-            if role != "board":
-                side = Path(path + ".sha256")
-                if Path(path).name.casefold() in {n.casefold() for n in KNOWN[role][1]}:
-                    self.hashes[role] = KNOWN[role][0]
-                elif side.is_file() and side.stat().st_size < 4096:
-                    match = re.fullmatch(
-                        r"([a-fA-F0-9]{64})(?:\s+[^\r\n]+)?", side.read_text().strip()
-                    )
-                    if match:
-                        self.hashes[role] = match[1].lower()
-                self.render()
 
         button(row, "Browse", pick).pack(side="right", padx=(6, 0))
 
