@@ -31,6 +31,7 @@ if [[ "$profile" == console ]]; then
     payload="$install_media/console.squashfs"
 fi
 [[ -s "$payload" ]]
+online=()
 steam=0
 for app in "$@"; do
     if [[ "$profile:$app" == full:steam ]]; then
@@ -47,6 +48,13 @@ for app in "$@"; do
         full:blender|full:freecad|full:kdenlive|full:audacity|light:vlc|full:vlc|light:mpv|full:mpv) ;;
         *) exit 2 ;;
     esac
+    case "$app" in
+        blender|freecad|kdenlive|audacity|vlc|mpv)
+            if [[ ! -f "$install_media/apps/$app/Packages" ]]; then
+                online+=("$app")
+                continue
+            fi ;;
+    esac
     packages=("$install_media/apps/$app/"*.deb)
     [[ -f "${packages[0]}" && -f "$install_media/apps/$app/Packages" ]]
     if [[ $app == nexus ]]; then [[ -f /opt/ace-os/ace-gaming.py ]]; fi
@@ -59,11 +67,90 @@ done
 for app in "$@"; do
     if [[ "$app" == ge-proton ]]; then [[ $steam == 1 ]]; fi
 done
+cache=
 scratch=$(mktemp -d)
 target="$scratch/root"
 esp="$scratch/efi"
 mkdir "$target" "$esp"
-trap 'if mountpoint -q "$target/proc"; then umount "$target/proc"; fi; if mountpoint -q "$esp"; then umount "$esp"; fi; if mountpoint -q "$target"; then umount "$target"; fi; rmdir "$esp" "$target" "$scratch"' EXIT
+trap 'if [[ -n ${cache:-} ]]; then if mountpoint -q "$cache"; then umount "$cache"; fi; rmdir "$cache"; fi; if mountpoint -q "$target/proc"; then umount "$target/proc"; fi; if mountpoint -q "$esp"; then umount "$esp"; fi; if mountpoint -q "$target"; then umount "$target"; fi; rmdir "$esp" "$target" "$scratch"' EXIT
+
+# Resolve against the immutable deployment root, not the live overlay.
+if (( ${#online[@]} )); then
+    printf 'ACE_PHASE Downloading signed Debian packages before erasing the target…\n'
+    [[ $(findmnt -nro FSTYPE -T /run) == tmpfs ]]
+    cache=$(mktemp -d /run/ace-install-debs.XXXXXXXX)
+    # /run itself is often capped at 10% of RAM. Reserve headroom for the
+    # running desktop and APT, and let tmpfs allocate only the bytes used.
+    limit=$(awk '/^MemAvailable:/ {print int(($2 - 384*1024)*0.8)}' /proc/meminfo)
+    if (( limit < 128*1024 )); then
+        echo "Too little free RAM to stage Internet-required apps. Deselect them or close unused programs and retry before erasing." >&2
+        exit 1
+    fi
+    mount -t tmpfs -o "nodev,nosuid,noexec,mode=0700,size=${limit}k" tmpfs "$cache"
+    mkdir -p "$cache"/{lists/partial,archives/partial}
+    # Isolate this read-only resolver from desktop APT hooks and caches.
+    printf 'Dir::Etc::parts "-";\nDir::Etc::main "-";\n' >"$cache/apt.conf"
+    prepare_apt() { APT_CONFIG="$cache/apt.conf" apt-get "${options[@]}" "$@" 3<&-; }
+    unsquashfs -cat "$payload" var/lib/dpkg/status >"$cache/status"
+    grep -qx 'Package: base-files' "$cache/status"
+    printf '%s\n' 'deb [arch=amd64,i386 signed-by=/usr/share/keyrings/debian-archive-keyring.gpg] https://deb.debian.org/debian trixie main' \
+        'deb [arch=amd64,i386 signed-by=/usr/share/keyrings/debian-archive-keyring.gpg] https://deb.debian.org/debian-security trixie-security main' >"$cache/sources.list"
+    options=(-o APT::Architectures::=amd64 -o APT::Architectures::=i386
+        -o "Dir::Etc::sourcelist=$cache/sources.list" -o Dir::Etc::sourceparts=-
+        -o "Dir::State::lists=$cache/lists" -o "Dir::State::status=$cache/status"
+        -o "Dir::Cache::archives=$cache/archives" -o Dir::Cache::pkgcache= -o Dir::Cache::srcpkgcache=
+        -o Acquire::Languages=none -o Acquire::Retries=1 -o Acquire::https::Timeout=25
+        -o APT::Update::Error-Mode=any -o APT::Get::AllowUnauthenticated=false)
+    if ! prepare_apt update ||
+       ! prepare_apt --no-remove --download-only --no-install-recommends -y install "${online[@]}"; then
+        echo "The drive has not been erased. Check the network and available RAM, then retry or deselect Internet-required apps." >&2
+        exit 1
+    fi
+    : >"$cache/archives/Packages"
+    for deb in "$cache"/archives/*.deb; do
+        [[ -f $deb ]] || continue
+        { dpkg-deb -f "$deb"
+          printf 'Filename: ./%s\nSize: %s\nSHA256: %s\n\n' "${deb##*/}" "$(stat -c%s "$deb")" "$(sha256sum "$deb" | cut -d' ' -f1)"
+        } >>"$cache/archives/Packages"
+    done
+    # Check the exact joint selection against only the packages available
+    # locally. The target can then finish with its network disconnected.
+    printf 'deb [trusted=yes] file:%s/archives ./\n' "$cache" >"$cache/local.list"
+    requested=()
+    for app in "$@"; do
+        case "$app" in
+            steam|ge-proton) continue ;;
+            iga) requested+=(python3-pyqt6.qtwebengine) ;;
+            nexus) requested+=(libnss3) ;;
+            *) requested+=("$app") ;;
+        esac
+        [[ " ${online[*]} " == *" $app "* ]] && continue
+        printf 'deb [trusted=yes] file:%s/apps/%s ./\n' "$install_media" "$app" >>"$cache/local.list"
+    done
+    mkdir -p "$cache/local-lists/partial"
+    options+=(-o "Dir::Etc::sourcelist=$cache/local.list" -o "Dir::State::lists=$cache/local-lists")
+    if ! prepare_apt update ||
+       ! prepare_apt --simulate --no-remove --no-install-recommends install "${requested[@]}"; then
+        echo "The selected packages cannot be installed together. The drive has not been erased. Change the selection and retry." >&2
+        exit 1
+    fi
+    download_space=$(awk '/^Size: / {sum+=$2} /^Installed-Size: / {sum+=$2*1024} END {printf "%.0f",sum}' "$cache/archives/Packages")
+    if (( ! physical )); then
+        base=$(awk -v profile="$profile" '$1 == profile {print $2}' "$install_media/profile-sizes")
+        [[ $base =~ ^[1-9][0-9]*$ ]]
+        if (( $(blockdev --getsize64 "$device") < base + download_space + 1073741824 )); then
+            echo "The disk is too small for the selected downloads. Deselect apps and refresh the drive list." >&2
+            exit 1
+        fi
+        python3 - "$device" <<'CHECK_VM'
+import sys
+sys.path.insert(0, "/opt/ace-os")
+from installer_backend import eligible_disks
+if sys.argv[1] not in {item["path"] for item in eligible_disks()}:
+    sys.exit("The selected VM disk changed while downloading packages. Refresh the drive list.")
+CHECK_VM
+    fi
+fi
 
 if (( physical )); then
     for source in /opt/ace-os/install-efi/{shimx64,grubx64}.efi; do [[ -s $source ]]; done
@@ -77,7 +164,7 @@ if (( physical )); then
     done
     required=$(awk -v profile="$profile" '$1 == profile && $2 ~ /^[0-9]+$/ {print $2}' "$install_media/profile-sizes")
     [[ "$required" =~ ^[1-9][0-9]*$ ]]
-    extra=0
+    extra=${download_space:-0}
     for app in "$@"; do
         if [[ -f "$install_media/apps/$app/Packages" ]]; then
             bytes=$(awk '/^Installed-Size: / {s+=$2} END {printf "%.0f",s*1024}' "$install_media/apps/$app/Packages")
@@ -126,7 +213,17 @@ if (( $# )); then
     sources="$target$app_root/sources.list"
     : >"$sources"
     packages=()
+    if (( ${#online[@]} )); then
+        mkdir "$target$app_root/online"
+        cp -- "$cache/archives/Packages" "$target$app_root/online/"
+        for deb in "$cache"/archives/*.deb; do
+            [[ ! -f $deb ]] || cp -- "$deb" "$target$app_root/online/"
+        done
+        printf 'deb [trusted=yes] file:%s/online ./\n' "$app_root" >>"$sources"
+        packages+=("${online[@]}")
+    fi
     for app in "$@"; do
+        [[ " ${online[*]} " == *" $app "* ]] && continue
         [[ $app == steam || $app == ge-proton ]] && continue
         mkdir "$target$app_root/$app"
         cp -- "$install_media/apps/$app/"{*.deb,Packages} "$target$app_root/$app/"
@@ -146,7 +243,7 @@ if (( $# )); then
         chmod 755 "$target/usr/sbin/policy-rc.d"
         chroot "$target" apt-get "${apt_options[@]}" update
         chroot "$target" env DEBIAN_FRONTEND=noninteractive apt-get "${apt_options[@]}" \
-            -y --no-install-recommends install "${packages[@]}"
+            -y --no-remove --no-install-recommends install "${packages[@]}"
         rm -f "$target/usr/sbin/policy-rc.d"
         umount "$target/proc"
     fi

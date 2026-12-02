@@ -377,7 +377,8 @@ def main():
             unavailable = key == "steam" and not steam_available
             unavailable |= key == "ge-proton" and not selections["steam"].get()
             missing_bundle = key not in {"steam", "ge-proton"} and not (bundle_root / key / "Packages").is_file()
-            unavailable |= missing_bundle
+            online = missing_bundle and key in {"blender", "freecad", "kdenlive", "audacity", "vlc", "mpv"}
+            unavailable |= missing_bundle and not online
             if unavailable:
                 selections[key].set(False)
             haystack = f"{name} {detail}".casefold()
@@ -391,7 +392,9 @@ def main():
             control.configure(state="disabled" if unavailable or busy else "normal")
             control.grid(row=row, column=0, sticky="ew", padx=(0, 9), pady=(0, 2))
             fit, reason = app_fit(key, memory, cpu, render_device, steam_available)
-            if missing_bundle:
+            if online:
+                fit, reason = "Internet required", "Downloads verified Debian packages before erasing the drive. Leave unchecked for offline setup."
+            elif missing_bundle:
                 fit, reason = "Not on this image", "Use Ace Store on the installed desktop."
             elif key == "ge-proton" and steam_available and not selections["steam"].get():
                 fit, reason = "Requires Steam", "Select Steam first to enable this optional compatibility tool."
