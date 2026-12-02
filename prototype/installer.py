@@ -1,4 +1,4 @@
-"""Guided first installation for the disposable Ace virtual target."""
+"""Guided installation from the Ace live desktop."""
 import json
 import platform
 import shutil
@@ -12,7 +12,67 @@ from tkinter import ttk
 
 from desktop import capabilities, dialog, theme as t
 from install_profiles import (APPS, PROFILES, RECOMMENDED, app_fit, bundle_sizes, compatible,
-                              profile_sizes, selected_bundle_sizes)
+                              profile_sizes, selected_bundle_sizes, validate_account)
+
+
+def physical_confirmation(parent, disk, profile, apps):
+    result = None
+    window = tk.Toplevel(parent)
+    window.title("Review installation and create your account")
+    window.transient(parent)
+    body = tk.Frame(window, bg=t.PANEL, padx=18, pady=12)
+    body.pack(fill="both", expand=True)
+    width = min(510, parent.winfo_screenwidth() - 60)
+
+    def line(text, colour=t.INK):
+        tk.Label(body, text=text, bg=t.PANEL, fg=colour, anchor="w", justify="left",
+                 wraplength=width).pack(fill="x")
+
+    line(f"Erase {disk['model']} · {disk['size'] / 1024**3:,.1f} GiB", t.ORANGE)
+    line(f"{disk['path']} · {disk['identity']}")
+    if disk["windows_possible"]:
+        line("Windows-compatible partitions detected. Windows, recovery partitions and personal files on this drive will be erased.", t.ORANGE)
+    else:
+        line("All partitions and files on this drive will be erased.", t.ORANGE)
+    line(f"Install {PROFILES[profile][0]} with " + (", ".join(APPS[a][0] for a in apps) or "no optional apps") + ".")
+    fields = []
+    for title, masked in (("Primary username", False), ("Password", True),
+                          ("Confirm password", True), ("Type ERASE to confirm this drive", False)):
+        line(title)
+        field = ttk.Entry(body, show="*" if masked else "")
+        field.pack(fill="x", pady=(1, 5))
+        fields.append(field)
+    error = tk.StringVar()
+    tk.Label(body, textvariable=error, fg=t.ORANGE, bg=t.PANEL, wraplength=width).pack(fill="x")
+
+    def accept():
+        nonlocal result
+        username, password, confirmation, erase = (field.get() for field in fields)
+        try:
+            validate_account(username, password)
+            if password != confirmation:
+                raise ValueError("The two passwords must match.")
+            if erase != "ERASE":
+                raise ValueError("Type ERASE to confirm the selected drive.")
+        except ValueError as exc:
+            error.set(str(exc))
+            return
+        result = [disk["identity"], username, password]
+        window.destroy()
+
+    actions = tk.Frame(body, bg=t.PANEL)
+    actions.pack(fill="x")
+    t.secondary_button(actions, text="Cancel", command=window.destroy).pack(side="left")
+    t.primary_button(actions, text="Erase and install", command=accept).pack(side="right")
+    window.bind("<Escape>", lambda _: window.destroy())
+    window.update_idletasks()
+    window.geometry(f"+{max(0,(parent.winfo_screenwidth()-window.winfo_reqwidth())//2)}"
+                    f"+{max(0,(parent.winfo_screenheight()-window.winfo_reqheight())//2)}")
+    window.wait_visibility()
+    window.grab_set()
+    fields[0].focus_set()
+    window.wait_window()
+    return result
 
 
 def main():
@@ -85,7 +145,7 @@ def main():
 
     heading = section(frame, "TARGET DRIVE")
     heading.pack(fill="x", pady=(0, 8))
-    tk.Label(heading, text="Choose a designated empty VM disk.", bg=t.PANEL, fg=t.MUTED).pack(anchor="w")
+    tk.Label(heading, text="Select the drive where Ace OS will be installed.", bg=t.PANEL, fg=t.MUTED).pack(anchor="w")
     status_card = tk.Frame(header if wide else root, bg=t.PANEL, padx=0 if wide else margin, pady=4)
     if wide:
         status_card.pack(side="right", anchor="e")
@@ -98,7 +158,7 @@ def main():
               fieldbackground=[("readonly", t.PANEL)])
     picker = ttk.Combobox(heading, state="readonly", textvariable=selection, width=44, style="Ace.TCombobox")
     picker.pack(fill="x", pady=(4, 0))
-    state = tk.StringVar(value="Looking for the Ace VM target…")
+    state = tk.StringVar(value="Checking available drives…")
     stage_text = tk.StringVar()
     stage_label = tk.Label(status_card, textvariable=stage_text, bg=t.PANEL, fg=t.ORANGE,
                            anchor="w", font=(t.PIXEL, 8))
@@ -199,7 +259,7 @@ def main():
         for event in ("<Leave>", "<Unmap>", "<ButtonPress>"):
             widget.bind(event, hide, add="+")
 
-    tooltip(picker, "Only an empty, explicitly marked QEMU test disk can appear here.")
+    tooltip(picker, "Choose a drive by model, capacity and device path. Review its identity before erasing it.")
     options = dict(image=unmarked, selectimage=marked, indicatoron=False, compound="left",
                    anchor="w", padx=8, pady=8, bg=t.BG, activebackground=t.LINE,
                    selectcolor=t.LINE, highlightthickness=1, highlightcolor=t.ORANGE, relief="flat", borderwidth=0)
@@ -258,6 +318,8 @@ def main():
                        and shutil.which("steam") is not None)
     render_device = any(Path("/dev/dri").glob("renderD*"))
     bundle_root = Path("/run/live/medium/install/apps")
+    if not bundle_root.is_dir() and Path("/opt/ace-os/install/apps").is_dir():
+        bundle_root = Path("/opt/ace-os/install/apps")
     bundles = {key: bundle_sizes(bundle_root / key) for key in APPS}
     base_sizes = profile_sizes(bundle_root.parent / "profile-sizes")
     app_cost = tk.StringVar()
@@ -337,16 +399,21 @@ def main():
             app_group.pack_forget()
 
     busy = False
-    profile.trace_add("write", update_profile)
+    def profile_defaults(*_):
+        for key, selected in selections.items():
+            selected.set(key == "iga" and profile.get() == "full")
+        update_profile()
+
+    profile.trace_add("write", profile_defaults)
     query.trace_add("write", update_profile)
     app_filter.trace_add("write", update_profile)
-    update_profile()
+    profile_defaults()
     actions = tk.Frame(root, bg=t.PANEL, padx=margin, pady=8)
     actions.grid(row=4, column=0, sticky="ew")
     responses = queue.SimpleQueue()
     choices = {}
 
-    def request(action, target="", apps=None):
+    def request(action, target="", apps=None, account=None):
         nonlocal busy
         busy = True
         choices.clear()
@@ -371,10 +438,15 @@ def main():
                 with socket.socket(socket.AF_UNIX) as client:
                     client.settimeout(15)
                     client.connect("/run/ace-installer.sock")
-                    if action == "install":
+                    if action in {"install", "install-physical"}:
                         # Copying the system can take longer than a fixed read timeout.
                         client.settimeout(None)
-                    client.sendall((json.dumps([action, target, selected_profile, apps or []]) + "\n").encode())
+                    packet = [action, target, selected_profile, apps or []]
+                    if account is not None:
+                        packet.append(account)
+                    client.sendall((json.dumps(packet) + "\n").encode())
+                    if account is not None:
+                        account.clear()
                     with client.makefile() as stream:
                         for line in stream:
                             kind, payload = json.loads(line)
@@ -414,12 +486,12 @@ def main():
             if kind == "disks":
                 choices.clear()
                 for disk in payload:
-                    name = f'{disk["path"]}  ·  {disk["size"] / 1024**3:g} GiB  ·  {disk["serial"]}'
+                    name = f'{disk["path"]}  ·  {disk["size"] / 1024**3:,.1f} GiB  ·  {disk.get("model") or disk["serial"]}'
                     choices[name] = disk
                 picker.configure(values=list(choices), state="readonly" if choices else "disabled")
-                selection.set(next(iter(choices)) if len(choices) == 1 else "")
+                selection.set(next(iter(choices)) if len(choices) == 1 and "identity" not in payload[0] else "")
                 state.set("Choose the target disk. Installation creates EFI and Linux partitions."
-                          if choices else "No eligible empty Ace VM disk was found.")
+                          if choices else "No eligible installation drive found. Close mounted drives, then refresh.")
                 if selection.get():
                     install.configure(state="normal")
             else:
@@ -438,6 +510,12 @@ def main():
         path = chosen["path"]
         capacity = chosen["size"] / 1024**3
         apps = [key for key in compatible(profile.get()) if selections[key].get()]
+        if "identity" in chosen:
+            account = physical_confirmation(root, chosen, profile.get(), apps)
+            if account:
+                state.set("Starting installation…")
+                request("install-physical", path, apps, account)
+            return
         details = ", ".join(APPS[key][0] for key in apps) or "None"
         if dialog.confirm(root, "Confirm VM disk installation",
                           f"Partition {path} and install {PROFILES[profile.get()][0]}?\n\n"
@@ -449,7 +527,7 @@ def main():
 
     def refresh_disks():
         if not busy:
-            state.set("Looking for the Ace VM target…")
+            state.set("Checking available drives…")
             request("disks")
 
     def leave():

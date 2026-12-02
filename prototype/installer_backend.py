@@ -10,10 +10,20 @@ import stat
 import struct
 import subprocess
 
-from install_profiles import valid_selection
+from install_profiles import valid_selection, validate_account
 
 MARKER = Path("/sys/firmware/qemu_fw_cfg/by_name/opt/ace/installer/raw")
 SERIAL = "ACE-INSTALL-VM"
+PHYSICAL_TARGETS = Path("/opt/ace-os/physical_targets.py")
+PHYSICAL_RUNNER = Path("/opt/ace-os/install-to-uefi-target.sh")
+
+
+def physical_disks():
+    if not PHYSICAL_TARGETS.is_file() or not PHYSICAL_RUNNER.is_file():
+        return []
+    return [dict(disk, path=disk["device"], size=disk["size_bytes"])
+            for disk in json.loads(run("/usr/bin/python3", str(PHYSICAL_TARGETS), "list"))
+            if disk["eligible"]]
 
 
 def report(kind, payload):
@@ -49,11 +59,35 @@ def install(target, profile, apps):
     if target not in {entry["path"] for entry in eligible_disks()}:
         report("error", "The selected disk is no longer an empty Ace VM target.")
         return
+    command = ["/bin/bash", "/opt/ace-os/install-to-vm-target.sh", target, profile, *apps]
+    run_install(command, "Ace AIO OS is installed. Shut down the VM, then start it from the new disk.")
+
+
+def install_physical(target, profile, apps, account):
+    identity, username, password = account
+    validate_account(username, password)
+    if not any(disk["path"] == target and disk["identity"] == identity for disk in physical_disks()):
+        report("error", "The selected drive changed or became unavailable. Refresh the drive list.")
+        return
+    command = ["/bin/bash", str(PHYSICAL_RUNNER), target, profile, identity, username, *apps]
+    run_install(command, "Installation complete. Shut down, remove the installation media and boot the selected drive.",
+                f"ERASE {identity}\n{password}\n", password)
+
+
+def run_install(command, completion, input_data=None, password=None):
     stage = ""
     tail = collections.deque(maxlen=6)
-    command = ["/bin/bash", "/opt/ace-os/install-to-vm-target.sh", target, profile, *apps]
-    with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) as proc:
+    with subprocess.Popen(command, stdin=subprocess.PIPE if input_data else None,
+                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) as proc:
+        if input_data:
+            try:
+                proc.stdin.write(input_data)
+                proc.stdin.close()
+            except BrokenPipeError:
+                pass
         for line in proc.stdout:
+            if password:
+                line = line.replace(password, "[redacted]")
             entry = re.fullmatch(r"ACE_STAGE (\d+)/(\d+) (.+)", line.rstrip())
             if entry:
                 number, total = map(int, entry.groups()[:2])
@@ -69,7 +103,7 @@ def install(target, profile, apps):
             detail = " ".join(tail)[-400:].strip()
             report("error", f"Installation stopped{location} (exit {proc.returncode}). {detail}".rstrip())
             return
-    report("done", "Ace AIO OS is installed. Shut down the VM, then start it from the new disk.")
+    report("done", completion)
 
 
 def main():
@@ -79,16 +113,21 @@ def main():
         if uid != pwd.getpwnam("ace").pw_uid:
             return
         with peer.makefile("rb") as reader:
-            request = json.loads(reader.readline(512))
-    if not isinstance(request, list) or len(request) not in (2, 3, 4):
+            request = json.loads(reader.readline(8192))
+    if not isinstance(request, list) or len(request) not in (2, 3, 4, 5):
         report("error", "Invalid installer request.")
         return
     action, target = request[:2]
     profile = request[2] if len(request) >= 3 else "full"
-    apps = request[3] if len(request) == 4 else []
+    apps = request[3] if len(request) >= 4 else []
     if action == "disks":
-        report("disks", eligible_disks())
-    elif action == "install" and isinstance(target, str) and valid_selection(profile, apps):
+        virtual = eligible_disks()
+        report("disks", virtual if virtual else physical_disks())
+    elif (action == "install-physical" and isinstance(target, str) and valid_selection(profile, apps)
+          and len(request) == 5 and isinstance(request[4], list) and len(request[4]) == 3
+          and all(isinstance(item, str) for item in request[4])):
+        install_physical(target, profile, apps, request[4])
+    elif action == "install" and len(request) <= 4 and isinstance(target, str) and valid_selection(profile, apps):
         install(target, profile, apps)
     else:
         report("error", "Invalid installer request.")

@@ -108,9 +108,19 @@ def setup(event=None):
         radios.append(radio)
     scope = "Preferences are saved." if installed or persistent else "Preferences apply to this live session."
     label(scope, FONT, 13, MUTED, 12)
-    button = t.primary_button(panel, text="Continue to Ace AIO OS", command=finish,
+    actions = tk.Frame(panel, bg=BG)
+    actions.pack(anchor="w")
+    can_install = (not installed and Path("/run/live").is_dir()
+                   and Path("/opt/ace-os/install-to-uefi-target.sh").is_file())
+    button = t.primary_button(actions, text="Try Ace OS" if can_install else "Continue to Ace AIO OS", command=finish,
                               font=(PIXEL, 9), padx=18, pady=8)
-    button.pack(anchor="w")
+    button.pack(side="left")
+    if can_install:
+        def launch_installer():
+            root.destroy()
+            os.execv("/usr/bin/python3", ["python3", str(Path(__file__).with_name("installer.py"))])
+        t.secondary_button(actions, text="Install Ace OS", command=launch_installer,
+                           font=(PIXEL, 9), padx=12, pady=8).pack(side="left", padx=(8, 0))
     button.focus_set()
     def continue_with_return(event):
         button.invoke()

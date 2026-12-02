@@ -23,7 +23,17 @@ APPS = {
        for key in ("vlc", "mpv")},
 }
 
-RECOMMENDED = {"console": (), "light": ("mousepad", "mpv"), "full": ("mousepad", "firefox-esr", "vlc")}
+RECOMMENDED = {"console": (), "light": ("mousepad", "mpv"), "full": ("iga", "mousepad", "firefox-esr", "vlc")}
+
+
+def validate_account(username, password):
+    import re
+    if (not isinstance(username, str) or not re.fullmatch(r"[a-z][a-z0-9_-]{0,30}", username)
+            or username in {"ace", "root", "nobody"}):
+        raise ValueError("Choose a new username beginning with a lowercase letter, up to 31 characters. The live account ace and system accounts are reserved.")
+    if (not isinstance(password, str) or not 8 <= len(password) <= 256
+            or any(char in password for char in "\r\n\x00:")):
+        raise ValueError("Use a password of 8 to 256 characters without a colon or line break.")
 
 
 def compatible(profile):

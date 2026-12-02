@@ -141,7 +141,7 @@ def check(root):
 
     refresh.invoke()
     replies.put(("disks", []))
-    until(lambda: shows("No eligible empty Ace VM disk was found."))
+    until(lambda: shows("No eligible installation drive found. Close mounted drives, then refresh."))
     assert not progress.winfo_ismapped() and picker.instate(["disabled"])
     refresh.invoke()
     replies.put(("disks", [disk]))
