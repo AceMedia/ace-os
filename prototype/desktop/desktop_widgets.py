@@ -168,8 +168,13 @@ class DesktopWidgets:
 
     def populate(self, parent):
         tk.Label(parent, text="Desktop widgets", font=(t.BODY, 18)).pack(anchor="w", pady=(8, 6))
-        listing = tk.Listbox(parent, height=7, exportselection=False)
-        listing.pack(fill="both", expand=True)
+        viewport = tk.Frame(parent)
+        viewport.pack(fill="both", expand=True)
+        listing = tk.Listbox(viewport, height=5, exportselection=False)
+        scroll = ttk.Scrollbar(viewport, command=listing.yview)
+        scroll.pack(side="right", fill="y")
+        listing.configure(yscrollcommand=scroll.set)
+        listing.pack(side="left", fill="both", expand=True)
         row = tk.Frame(parent)
         row.pack(fill="x", pady=8)
         kind = ttk.Combobox(row, values=KINDS, state="readonly", width=9)

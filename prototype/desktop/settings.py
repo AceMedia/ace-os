@@ -58,13 +58,24 @@ def open_settings(parent, persistent=False, page="System"):
     header.pack(fill="x")
     tk.Label(header, text="ACE SETTINGS", fg=t.ORANGE, bg=t.PANEL,
              font=(t.PIXEL, 12)).pack(anchor="w")
-    tk.Frame(window, height=1, bg=t.CYAN).pack(fill="x")
+    rule = tk.Canvas(window, height=3, bg=t.BG, borderwidth=0, highlightthickness=0)
+    rule.pack(fill="x")
+
+    def draw_rule(_=None):
+        rule.configure(bg=t.BG)
+        rule.delete("all")
+        for x in range(0, rule.winfo_width(), 4):
+            y = (x // 4) % 2
+            rule.create_rectangle(x, y, x + 2, y + 1, fill=t.INK, outline="")
+
+    rule.bind("<Configure>", draw_rule)
+    window.bind("<<AceThemeChanged>>", draw_rule, add="+")
     tabs = ttk.Notebook(window, style="Ace.TNotebook")
     tabs.pack(fill="both", expand=True)
     pages = {}
 
     def add_tab(name):
-        body = tk.Frame(tabs, bg=t.BG, padx=16, pady=8)
+        body = tk.Frame(tabs, bg=t.BG, borderwidth=0, highlightthickness=0)
         tabs.add(body, text=name)
         pages[name] = body
         return body

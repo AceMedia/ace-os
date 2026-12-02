@@ -5,6 +5,7 @@ import re
 import shutil
 import subprocess
 import tkinter as tk
+from tkinter import font as tkfont
 
 from . import feedback, notifications, panel_colours, settings, theme as t
 from .theme_icon import ThemeIcon
@@ -49,13 +50,13 @@ def start_icon(widget):
         "...oYYyYYYYYo...",
         "...oyYYopYYyo...",
         "....oYoppoYo....",
-        ".....oppppo.....",
-        "....obppppbo....",
+        ".....opbppo.....",
+        "....obpbbpbo....",
         "...ossbbbbsso...",
         "...osSSSSSSso...",
         "...oSKKSSKKSo...",
         "...oSKRSSRKSo...",
-        "....oSSKKSSo....",
+        "....oSsKKsSo....",
         "....oSSSSSSo....",
         ".....oooooo.....",
         "................",
@@ -111,8 +112,30 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
         pixels.bind("<ButtonRelease-3>", context)
         start.bind("<ButtonRelease-3>", context)
     clock_group = tk.Frame(bar, bg=t.PANEL)
-    clock = tk.Label(clock_group, font=(t.BODY, 16), bg=t.PANEL, fg=t.INK, pady=0)
-    date = tk.Label(clock_group, font=(t.PIXEL, -8), bg=t.PANEL, fg=t.MUTED, pady=0)
+    clock_font = tkfont.Font(root=clock_group, family=t.BODY, size=16)
+    date_font = tkfont.Font(root=clock_group, family=t.PIXEL, size=-8)
+    clock = tk.Label(clock_group, font=clock_font, bg=t.PANEL, fg=t.INK,
+                     padx=0, pady=0, borderwidth=0, highlightthickness=0)
+    date = tk.Canvas(clock_group, bg=t.PANEL, height=date_font.metrics("linespace"),
+                     borderwidth=0, highlightthickness=0)
+    date_ink = t.INK
+    stamp = None
+
+    def draw_date(now, width):
+        nonlocal stamp
+        label = now.strftime("%d %b").upper()
+        state = label, width, date_ink
+        if state == stamp:
+            return
+        stamp = state
+        date.configure(width=width)
+        date.delete("all")
+        widths = [date_font.measure(char) for char in label]
+        gap = max(0, width - sum(widths)) / max(1, len(label) - 1)
+        x = 0
+        for char, glyph_width in zip(label, widths):
+            date.create_text(x, 0, anchor="nw", text=char, fill=date_ink, font=date_font)
+            x += glyph_width + gap
     clock.pack(anchor="e")
     notes = deque(maxlen=30)
     actions = [start]
@@ -180,7 +203,7 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
     previous = None
 
     def arrange(edge):
-        nonlocal previous
+        nonlocal previous, date_ink
         show_notice = preferences is not None and preferences.values["notifications"]
         show_feedback = preferences is not None and preferences.values["tester_mode"]
         show_date = preferences is not None and preferences.values["show_date"]
@@ -209,7 +232,8 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
         bar.configure(bg=surface)
         clock_group.configure(bg=surface)
         clock.configure(bg=surface, fg=accent)
-        date.configure(bg=surface, fg=ink)
+        date.configure(bg=surface)
+        date_ink = ink
         pixels.configure(bg=surface, width=3 if vertical else 1, height=1 if vertical else 3)
         pixels.pack(side=("left" if edge == "right" else "right") if vertical else ("bottom" if edge == "top" else "top"),
                     fill="y" if vertical else "x")
@@ -246,14 +270,15 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
             grip.pack(side=trailing, fill=cross)
             grip_divider.pack(side=trailing, fill=cross)
         clock_group.pack(side=trailing, padx=5)
+        gap = {"pady": 2} if vertical else {"padx": 2}
         if theme_button is not None:
             theme_button.configure(bg=surface, fg=ink, activebackground=hover, activeforeground=hover_ink)
             theme_icon.show(t.mode, ink)
-            theme_button.pack(side=trailing, fill=cross)
+            theme_button.pack(side=trailing, fill=cross, **gap)
         if show_feedback:
-            feedback_button.pack(side=trailing, fill=cross)
+            feedback_button.pack(side=trailing, fill=cross, **gap)
         if show_notice:
-            notice.pack(side=trailing, fill=cross)
+            notice.pack(side=trailing, fill=cross, **gap)
         if tasks is not None:
             tasks.ace_vertical = vertical
             tasks.ace_layout = layout
@@ -265,8 +290,10 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
     def tick():
         now = datetime.now()
         arrange(preferences.values["taskbar_edge"] if preferences is not None else "bottom")
-        clock.configure(text=now.strftime("%H:%M"))
-        date.configure(text=now.strftime("%d %b").upper())
+        time = now.strftime("%H:%M")
+        clock.configure(text=time)
+        if date.winfo_manager():
+            draw_date(now, clock_font.measure(time))
         if notice is not None:
             notice.configure(text=str(len(notes)) if notes else "")
         clock.after(1000, tick)
