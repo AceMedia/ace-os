@@ -3,6 +3,7 @@ import platform
 import random
 import subprocess
 import tkinter as tk
+from tkinter import ttk
 from pathlib import Path
 from desktop import capabilities, diagnostics, theme as t
 
@@ -128,10 +129,13 @@ def setup(event=None):
                    ("Diagnostics", lambda: diagnostics.open_diagnostics(root)),
                    ("Utilities", utilities)]
         controls = []
+        action_style = ttk.Style(root)
+        large_logo = logo.zoom(2)
         for index, (title, command) in enumerate(choices):
             make = t.primary_button if index == 0 else t.secondary_button
             control = make(actions, text=title, command=command, font=(PIXEL, 9), padx=12, pady=8)
-            control.grid(row=index//2,column=index%2,sticky="ew",padx=3,pady=3)
+            control.ace_font_style = "Setup." + control.ace_font_style
+            control.grid(row=index//2, column=index%2, sticky="ew", padx=3, pady=3)
             controls.append(control)
         if not Path("/opt/ace-os/install-to-uefi-target.sh").is_file():
             controls[2].configure(state="disabled")
@@ -161,6 +165,39 @@ def setup(event=None):
         if event is not None and event.widget is not root:
             return
         width, height = root.winfo_width(), root.winfo_height()
+        if live and width > 1 and height > 1:
+            # Use viewport pixels throughout. X11 can report desktop DPI on a
+            # high-density tablet, leaving point-sized controls far too small.
+            scale = min(3, max(0.65, min(width / 980, height / 740)))
+            short = height < 540
+            columns = 1 if width < 480 else 2
+            margin = max(8, round(24 * scale))
+            panel_width = min(width, round(880 * scale) + 2 * margin)
+            panel.place(relx=.5, rely=.5, x=0, y=0, anchor="center",
+                        width=panel_width, relwidth="", relheight="", height="")
+            panel.configure(padx=margin, pady=0)
+            content_width = panel_width - 2 * margin
+            if height < 415 or (columns == 1 and short):
+                mark.pack_forget()
+            else:
+                mark.configure(image=large_logo if scale >= 1.7 else
+                               compact_logo if scale < 0.95 else logo)
+                mark.pack(before=labels[0][0], anchor="w")
+            for widget, face, size, gap in labels:
+                widget.configure(font=(face, -max(10, round(size * 1.4 * scale))),
+                                 wraplength=content_width - 4)
+                widget.pack_configure(pady=round(gap * scale * (0.35 if short else .75)))
+            actions.columnconfigure(1, weight=int(columns == 2),
+                                    uniform="actions" if columns == 2 else "")
+            for index, control in enumerate(controls):
+                action_style.configure(control.ace_font_style,
+                                       font=(PIXEL, -max(10, round(14 * scale))))
+                t.pixel_keys.set_padding(control, round(12 * scale),
+                                         max(11, round(13 * scale)))
+                control.grid_configure(row=index // columns, column=index % columns,
+                                       padx=max(2, round(4 * scale)),
+                                       pady=max(2, round(4 * scale)))
+            return
         compact = height < 660 or width < 740
         if compact:
             panel.place_configure(x=0, y=0, relx=0, rely=0, relwidth=1, relheight=1, anchor="nw")
