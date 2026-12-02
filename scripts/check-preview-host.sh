@@ -8,7 +8,7 @@ fi
 : "${DISPLAY:?Use a private X11 test display}"
 tests=(installed-wifi hardware-profile input-settings network-panel recovery-controls
        installer-progress installer-physical physical-targets setup-live-hub
-       start-power touch-layout touch-context update-activation)
+       start-power taskbar-activity touch-layout touch-context update-activation)
 for test in "${tests[@]}"; do
     printf '\n[ %s ]\n' "$test"
     python3 "prototype/tests/$test.py"

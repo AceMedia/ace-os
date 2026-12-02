@@ -1,4 +1,5 @@
 """Window listing and activation through the EWMH window manager."""
+from concurrent.futures import ThreadPoolExecutor
 import os
 import re
 import shutil
@@ -8,9 +9,10 @@ from . import launcher, panel_colours
 from . import theme as t
 
 
-def query():
-    client_list = subprocess.check_output(
-        ["xprop", "-root", "-notype", "_NET_CLIENT_LIST"], text=True, timeout=2)
+def query(client_list=None):
+    if client_list is None:
+        client_list = subprocess.check_output(
+            ["xprop", "-root", "-notype", "_NET_CLIENT_LIST"], text=True, timeout=2)
     items = []
     for window_id in re.findall(r"0x[0-9a-f]+", client_list):
         properties = subprocess.run(
@@ -22,6 +24,15 @@ def query():
         if titles and titles[0] not in {"Applications", "Ace AIO OS Desktop"}:
             items.append((window_id, titles[0]))
     return items
+
+
+def query_activity():
+    root = subprocess.check_output(
+        ["xprop", "-root", "-notype", "_NET_CLIENT_LIST", "_NET_ACTIVE_WINDOW"],
+        text=True, timeout=2)
+    properties = dict(line.split(" = ", 1) for line in root.splitlines() if " = " in line)
+    active = re.search(r"0x[0-9a-f]+", properties.get("_NET_ACTIVE_WINDOW", ""))
+    return query(properties.get("_NET_CLIENT_LIST", "")), active[0] if active else None
 
 
 def activate(window_id):
@@ -109,8 +120,13 @@ def watch_root(widget, properties, callback):
 def taskbar(frame, context, preferences, status):
     shown = None
     icons = {}
-    pending = None
+    pending = poll = None
+    active = None
+    items = []
     interval = 1500
+    executor = ThreadPoolExecutor(max_workers=1)
+    future = None
+    requested = False
 
     def request(_=None):
         nonlocal pending
@@ -119,23 +135,40 @@ def taskbar(frame, context, preferences, status):
         pending = frame.after(85, refresh)
 
     def refresh():
-        nonlocal shown, pending
-        pending = frame.after(interval, refresh)
-        try:
-            items = query()
-            active = subprocess.check_output(
-                ["xprop", "-root", "-notype", "_NET_ACTIVE_WINDOW"], text=True, timeout=2)
-            active_id = re.search(r"0x[0-9a-f]+", active)
-        except (OSError, subprocess.SubprocessError):
-            items, active_id = [], None
+        nonlocal pending, future, requested, poll
+        pending = None
+        if future is not None:
+            requested = True
+            return
+        future = executor.submit(query_activity)
+        poll = frame.after(50, harvest)
 
+    def harvest():
+        nonlocal future, requested, pending, poll, items, active
+        if not future.done():
+            poll = frame.after(50, harvest)
+            return
+        poll = None
+        try:
+            items, active = future.result()
+        except (OSError, subprocess.SubprocessError):
+            # Keep the last list if X reports a transient error while changing screens.
+            pass
+        future = None
+        render()
+        if pending is None:
+            pending = frame.after(0 if requested else interval, refresh)
+        requested = False
+
+    def render(_=None):
+        nonlocal shown
         vertical = getattr(frame, "ace_vertical", False)
         layout = getattr(frame, "ace_layout", "Left")
         icon_only = getattr(frame, "ace_icon_only", False)
         capacity = frame.winfo_height() // 30 if vertical else frame.winfo_width() // (36 if icon_only else 128)
         pins = tuple(preferences.values["taskbar_pins"][:capacity])
         visible = items[:min(12, capacity - len(pins))]
-        focused = active_id[0] if active_id else None
+        focused = active
         surface, ink, hover, divider, accent, accent_ink = getattr(frame, "ace_colours", None) or panel_colours.palette(t.PANEL)
         state = (pins, visible, focused, vertical, layout, icon_only, surface, ink, hover, divider, accent, accent_ink)
         if state != shown:
@@ -194,14 +227,17 @@ def taskbar(frame, context, preferences, status):
                 separator()
             shown = state
     def stop(event):
-        if event.widget is frame and pending is not None:
-            frame.after_cancel(pending)
+        if event.widget is frame:
+            for timer in (pending, poll):
+                if timer is not None:
+                    frame.after_cancel(timer)
+            executor.shutdown(wait=False, cancel_futures=True)
 
     frame.bind("<Destroy>", stop, add="+")
     if watch_root(frame, ("_NET_CLIENT_LIST", "_NET_ACTIVE_WINDOW"), request):
         interval = 5000
-    frame.bind("<Configure>", request, add="+")
-    frame.bind("<<AceTaskbarLayout>>", request, add="+")
+    frame.bind("<Configure>", render, add="+")
+    frame.bind("<<AceTaskbarLayout>>", render, add="+")
     request()
 
 
