@@ -184,14 +184,13 @@ class Updates:
         window.geometry(f"{width}x{min(740, self.root.winfo_screenheight() - 45)}")
         frame = tk.Frame(window, padx=14, pady=10)
         frame.pack(fill="both", expand=True)
-        tk.Label(frame, text="ACE UPDATES", font=(t.PIXEL, 12), fg=t.ORANGE).pack(anchor="w")
         tk.Label(frame, text="Signed Ace releases", font=(t.BODY, 19)).pack(anchor="w", pady=(8, 2))
         if self.package_service and release_channel.SOURCE.is_file():
             tk.Label(frame, textvariable=self.release_text, justify="left",
                      wraplength=width - 28).pack(anchor="w")
             release_row = tk.Frame(frame)
             release_row.pack(fill="x", pady=(3, 0))
-            tk.Button(release_row, text="Check Ace channel", command=self.check_release).pack(side="left")
+            t.secondary_button(release_row, text="Check Ace channel", command=self.check_release).pack(side="left")
 
             def install_release():
                 version = self.release_available.get()
@@ -199,7 +198,7 @@ class Updates:
                                               "Install Ace update"):
                     self.run("install-ace", version)
 
-            install = tk.Button(release_row, text="Install Ace update", command=install_release)
+            install = t.primary_button(release_row, text="Install Ace update", command=install_release)
             install.pack(side="left", padx=6)
 
             def enable_install(*_):
@@ -229,13 +228,13 @@ class Updates:
         row = tk.Frame(frame)
         row.pack(fill="x", pady=4)
         package_state = "normal" if self.package_service else "disabled"
-        tk.Button(row, text="Check for updates", state=package_state,
+        t.secondary_button(row, text="Check for updates", state=package_state,
                   command=lambda: self.run("check")).pack(side="left")
-        tk.Button(row, text="Install updates", state=package_state,
+        t.primary_button(row, text="Install updates", state=package_state,
                   command=lambda: self.run("upgrade") if dialog.confirm(
                       window, "Install package updates", "Update installed packages from the configured Debian archive?",
                       "Install updates") else None).pack(side="left", padx=6)
-        tk.Button(frame, text="Manage optional apps",
+        t.secondary_button(frame, text="Manage optional apps",
                   command=lambda: store.open_store(self.root)).pack(anchor="w", pady=(3, 6))
         daily = tk.BooleanVar(value=self.preferences.values["daily_updates"])
         auto = tk.BooleanVar(value=self.preferences.values["auto_install_updates"])
@@ -269,7 +268,7 @@ class Updates:
                                                        "Remove module"):
                     self.run("remove-module", modules[label])
 
-            remove = tk.Button(module_row, text="Remove module", state=package_state, command=remove_module)
+            remove = t.secondary_button(module_row, text="Remove module", state=package_state, command=remove_module)
             remove.pack(side="left", padx=(8, 0))
 
             def reload_modules(_):
@@ -283,5 +282,5 @@ class Updates:
 
         tk.Label(frame, text="Ace development on GitHub", font=(t.BODY, 17)).pack(anchor="w", pady=(10, 2))
         tk.Label(frame, textvariable=self.source_text, justify="left", wraplength=width - 25).pack(anchor="w")
-        tk.Button(frame, text="Check GitHub activity", command=lambda: self.run("source")).pack(anchor="w", pady=3)
+        t.secondary_button(frame, text="Check GitHub activity", command=lambda: self.run("source")).pack(anchor="w", pady=3)
         window.bind("<Escape>", lambda _: window.destroy())

@@ -55,16 +55,15 @@ def open_store(parent):
     frame.pack(fill="both", expand=True)
     header = tk.Frame(frame, bg=t.PANEL, padx=16, pady=10)
     header.pack(fill="x")
-    tk.Label(header, text="ACE STORE", font=(t.PIXEL, 15), bg=t.PANEL, fg=t.ORANGE).pack(anchor="w")
-    tk.Label(header, text="Discover apps and games", font=(t.BODY, 12),
+    tk.Label(header, text="Discover apps and games", font=(t.BODY, 17),
              bg=t.PANEL, fg=t.MUTED).pack(anchor="w", pady=(3, 0))
     tk.Frame(frame, bg=t.CYAN, height=1).pack(fill="x")
     featured = tk.Frame(frame, bg=t.PANEL, padx=16, pady=10)
     featured.pack(fill="x")
     tk.Label(featured, text="BUILT FOR ACE", bg=t.PANEL, fg=t.CYAN,
              font=(t.PIXEL, 11)).pack(side="left", padx=(0, 12))
-    tk.Button(featured, text="Ace Files", command=lambda: files.open_files(parent)).pack(side="left")
-    tk.Button(featured, text="Python & device support",
+    t.secondary_button(featured, text="Ace Files", command=lambda: files.open_files(parent)).pack(side="left")
+    t.secondary_button(featured, text="Python & device support",
               command=lambda: capabilities.open_status(parent)).pack(side="left", padx=8)
 
     filters = tk.Frame(frame, bg=t.BG, pady=7)

@@ -34,8 +34,9 @@ def open_monitor(window, parent=None):
                         f"{min(535, window.winfo_screenheight() - 95)}")
     frame = tk.Frame(parent or window, bg=t.BG, padx=20, pady=16)
     frame.pack(fill="both", expand=True)
-    tk.Label(frame, text="SYSTEM MONITOR", bg=t.BG, fg=t.ORANGE,
-             font=(t.PIXEL, 12)).pack(anchor="w")
+    if parent is not None:
+        tk.Label(frame, text="SYSTEM MONITOR", bg=t.BG, fg=t.ORANGE,
+                 font=(t.PIXEL, 12)).pack(anchor="w")
     stats = tk.StringVar(value="Collecting system data…")
     tk.Label(frame, textvariable=stats, bg=t.BG, fg=t.INK,
              font=(t.BODY, 14)).pack(anchor="w", pady=(8, 4))

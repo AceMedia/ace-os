@@ -79,9 +79,9 @@ def rendered_preview(window, read, render_image, heading, package, paginated=Fal
     if paginated:
         controls = tk.Frame(window, bg=t.PANEL)
         controls.pack(fill="x")
-        previous = tk.Button(controls, text="Previous", command=lambda: start(number - 1))
+        previous = t.secondary_button(controls, text="Previous", command=lambda: start(number - 1))
         previous.pack(side="left")
-        following = tk.Button(controls, text="Next", command=lambda: start(number + 1))
+        following = t.secondary_button(controls, text="Next", command=lambda: start(number + 1))
         following.pack(side="right")
         page_info = tk.Label(controls, bg=t.PANEL, fg=t.INK)
         page_info.pack()
@@ -169,7 +169,7 @@ def preview(parent, name, size, read=None, kind="File"):
     header.pack(fill="x")
     tk.Label(header, text=name, bg=t.PANEL, fg=t.INK, font=(t.BODY, 18),
              wraplength=480, justify="left").pack(side="left")
-    tk.Button(header, text="Close", command=window.destroy).pack(side="right")
+    t.secondary_button(header, text="Close", command=window.destroy).pack(side="right")
     tk.Frame(window, height=1, bg=t.CYAN).pack(fill="x")
     tk.Label(window, text=f"{kind}  ·  {size:,} bytes", bg=t.BG, fg=t.CYAN,
              padx=16, pady=8).pack(fill="x", anchor="w")
@@ -321,7 +321,7 @@ def browse_archive(parent, path):
     mailbox = queue.SimpleQueue()
     last_progress = (0, 0)
 
-    tk.Button(header, text="Up", command=lambda: show(current[:-1])).pack(side="left", padx=(0, 10))
+    t.secondary_button(header, text="Up", command=lambda: show(current[:-1])).pack(side="left", padx=(0, 10))
     tk.Label(header, textvariable=location, bg=t.PANEL, fg=t.INK,
              font=(t.BODY, 14), anchor="w").pack(side="left", fill="x", expand=True)
     format_name = "ZIP" if archive_suffix(path) == ".zip" else "TAR"
@@ -331,9 +331,9 @@ def browse_archive(parent, path):
     actions.pack(fill="x")
     extract = t.primary_button(actions, text="Extract all…", command=lambda: start_extract(()))
     extract.pack(side="left")
-    selected_button = tk.Button(actions, text="Extract selected…", command=lambda: start_extract(selected_key()))
+    selected_button = t.secondary_button(actions, text="Extract selected…", command=lambda: start_extract(selected_key()))
     selected_button.pack(side="left", padx=6)
-    stop = tk.Button(actions, text="Cancel extraction", command=cancel.set, state="disabled")
+    stop = t.secondary_button(actions, text="Cancel extraction", command=cancel.set, state="disabled")
     stop.pack(side="left")
     tk.Label(window, textvariable=status, bg=t.BG, fg=t.CYAN, padx=12, pady=5,
              wraplength=680).pack(side="bottom", fill="x")

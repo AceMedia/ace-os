@@ -115,9 +115,8 @@ def open_task_manager():
     workspace.geometry(f"{min(800, root.winfo_screenwidth() - 20)}x{min(680, root.winfo_screenheight() - 65)}")
     section = tk.Frame(workspace, bg=t.BG)
     section.pack(fill="both", expand=True)
-    tk.Label(section, text="ACE TASK MANAGER", fg=t.ORANGE, font=(t.PIXEL, 12)).pack(anchor="w")
     stripe = tk.Frame(section, bg=t.BG)
-    stripe.pack(fill="x", pady=(12, 14))
+    stripe.pack(fill="x", pady=(0, 8))
     for colour in (t.ORANGE, t.LIME, t.CYAN, t.VIOLET):
         tk.Frame(stripe, bg=colour, height=3).pack(side="left", fill="x", expand=True)
     tools = (("Files", lambda: files.open_files(root)),
@@ -131,9 +130,8 @@ def open_task_manager():
     for column in range(2):
         controls.columnconfigure(column, weight=1)
     for index, (label, action) in enumerate(tools):
-        tk.Button(controls, text=label, command=action, bg=t.PANEL, fg=t.INK,
-                  anchor="w", padx=12, pady=6).grid(row=index // 2, column=index % 2,
-                                                    sticky="ew", padx=4, pady=4)
+        control = t.secondary_button(controls, text=label, command=action)
+        control.grid(row=index // 2, column=index % 2, sticky="ew", padx=4, pady=4)
     tk.Label(section, textvariable=status, bg=t.BG, fg=t.MUTED).pack(side="bottom", anchor="w")
     monitor.open_monitor(workspace, parent=section)
 

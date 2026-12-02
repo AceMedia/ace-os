@@ -96,10 +96,8 @@ def open_status(parent):
     window.geometry(f"{min(690, window.winfo_screenwidth()-24)}x{min(565, window.winfo_screenheight()-48)}")
     frame = tk.Frame(window, bg=t.BG)
     frame.pack(fill="both", expand=True)
-    tk.Label(frame, text="DEVICE CAPABILITIES", bg=t.BG, fg=t.ORANGE,
-             font=(t.PIXEL, 12)).pack(anchor="w", pady=(0, 8))
-    tk.Button(frame, text="Test WebGPU and WebGL", bg=t.PANEL, fg=t.INK,
-              command=lambda: open_browser_graphics(window)).pack(anchor="w", pady=(0, 8))
+    t.secondary_button(frame, text="Test WebGPU and WebGL",
+                       command=lambda: open_browser_graphics(window)).pack(anchor="w", pady=(0, 8))
     arch = platform.machine()
     render = render_devices()
     rows = [

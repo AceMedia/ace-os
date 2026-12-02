@@ -110,7 +110,6 @@ def open_feedback(root, preferences):
     frame = tk.Frame(window, padx=12, pady=8)
     frame.pack(fill="both", expand=True)
     width = min(640, max(380, root.winfo_screenwidth() - 30))
-    tk.Label(frame, text="ACE FEEDBACK", font=(t.PIXEL, 11), fg=t.ORANGE).pack(anchor="w")
     tk.Label(frame, text="Send an issue to the Ace OS repository. A GitHub account with access is needed.",
              wraplength=width - 30, justify="left").pack(anchor="w", pady=(4, 8))
 
