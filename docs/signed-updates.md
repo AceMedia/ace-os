@@ -76,3 +76,9 @@ I installed the public 0.1.8 update from the original 0.1.1 Surface image in a d
 ## Wi-Fi taskbar update
 
 From desktop 0.1.8 I use **Check Ace channel**, then **Install Ace update** to install 0.1.9. I restart to load the new panel. Tapping the network icon shows the connection and its IPv4 address. I can tap an address to copy it, or open **Network settings** for the full connection controls.
+
+## Applying desktop updates
+
+I install 0.1.10 from 0.1.9 in Ace Updates, then restart once to load the new panel. For subsequent desktop updates I can choose **Apply now** to reload the Ace desktop while other applications stay open. If an Ace window or an active operation needs attention, the updater explains what to finish first. I can come back to Ace Updates later.
+
+When system components need a restart, Ace Updates explains why and lets me restart or leave it until later. I can also use **Start → Power** to restart, shut down or enter standby on supported hardware. The speaker beside the clock opens the volume slider, mute button and sound settings.
