@@ -54,16 +54,19 @@ class Network:
                       name="", carrier=False, wired_connected=False,
                       enabled=bool(manager["WirelessEnabled"]), hardware=bool(manager["WirelessHardwareEnabled"]))
         result["addresses"] = []
+        result["ipv6"] = []
         for path, d in self.devices():
             if not d["Managed"]:
                 continue
             connected = int(d["State"]) == 100
             if connected and int(d["DeviceType"]) in (1, 2):
-                ip = str(d.get("Ip4Config", "/"))
-                if ip != "/":
-                    for entry in self.props(ip, SERVICE + ".IP4Config").get("AddressData", ()):
-                        if entry.get("address"):
-                            result["addresses"].append((str(d["Interface"]), str(entry["address"])))
+                for family, field in ((4, "addresses"), (6, "ipv6")):
+                    config = f"Ip{family}Config"
+                    ip = str(d.get(config, "/"))
+                    if ip != "/":
+                        for entry in self.props(ip, f"{SERVICE}.IP{family}Config").get("AddressData", ()):
+                            if entry.get("address"):
+                                result[field].append((str(d["Interface"]), str(entry["address"])))
             if int(d["DeviceType"]) == 1:
                 carrier = bool(self.props(path, DEVICE + ".Wired")["Carrier"])
                 if not result["wired"] or (carrier and not result["carrier"]) or connected:
@@ -71,8 +74,8 @@ class Network:
             elif int(d["DeviceType"]) == 2 and (not result["wifi"] or connected):
                 result["wifi"] = path
                 result["wireless_connected"] = connected
-                ap = self.props(path, WIRELESS)["ActiveAccessPoint"]
-                if connected and str(ap) != "/":
+                ap = self.props(path, WIRELESS)["ActiveAccessPoint"] if connected else "/"
+                if str(ap) != "/":
                     attrs = self.props(ap, SERVICE + ".AccessPoint")
                     result.update(signal=int(attrs["Strength"]), name=bytes(attrs["Ssid"]).decode(errors="replace"))
         result["connected"] = "Ethernet" if result["wired_connected"] else "Wi-Fi" if result["wireless_connected"] else ""

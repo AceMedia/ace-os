@@ -84,9 +84,10 @@ class DesktopWidgets:
         self.editor_update()
 
     def sample(self):
-        if self.records:
+        if self.records and self.backdrop.winfo_viewable():
             try:
-                fields = list(map(int, Path("/proc/stat").read_text().splitlines()[0].split()[1:9]))
+                with Path("/proc/stat").open() as stats:
+                    fields = list(map(int, stats.readline().split()[1:9]))
                 total, idle = sum(fields), sum(fields[3:5])
                 if self.cpu and total > self.cpu[0]:
                     fraction = 1 - (idle - self.cpu[1]) / (total - self.cpu[0])
@@ -117,8 +118,12 @@ class DesktopWidgets:
             accent = {"CPU": t.ORANGE, "Memory": t.CYAN, "Storage": t.LIME}[kind]
             title.configure(fg=accent)
             value.configure(text=self.values.get(kind, (0, "Waiting for data"))[1])
+            if style == "Value":
+                if chart.find_all():
+                    chart.delete("all")
+                continue
             chart.delete("all")
-            if not self.samples[kind] or style == "Value":
+            if not self.samples[kind]:
                 continue
             w, h = max(1, chart.winfo_width()), max(1, chart.winfo_height())
             if style == "Bar":

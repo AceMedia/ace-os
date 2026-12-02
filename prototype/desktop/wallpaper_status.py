@@ -87,15 +87,17 @@ def attach(canvas, appearance):
     backdrop = None
     font = "monospace"
     items = []
+    rendered = None
 
     def animate():
-        nonlocal phase, info, previous_columns, next_refresh, backdrop
+        nonlocal phase, info, previous_columns, next_refresh, backdrop, rendered
         visible = appearance.values["wallpaper_status"] and canvas.winfo_viewable()
         if not visible:
             if items:
                 canvas.delete("wallpaper-status")
                 items.clear()
                 backdrop = None
+                rendered = None
             canvas.after(500, animate)
             return
         width, height = canvas.winfo_width(), canvas.winfo_height()
@@ -117,6 +119,12 @@ def attach(canvas, appearance):
         except (OSError, ValueError, KeyError, subprocess.SubprocessError):
             canvas.after(1000, animate)
             return
+        key = (width, height, motion, info, t.mode, appearance.values["wallpaper_status_contrast"],
+               appearance.values["wallpaper_status_position"])
+        if not motion and key == rendered:
+            canvas.after(300, animate)
+            return
+        rendered = key
         if not items:
             backdrop = canvas.create_rectangle(0, 0, 0, 0, tags="wallpaper-status", width=0)
             items.extend(canvas.create_text(0, 0, tags="wallpaper-status") for _ in range(5))

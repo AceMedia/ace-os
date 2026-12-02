@@ -82,3 +82,12 @@ From desktop 0.1.8 I use **Check Ace channel**, then **Install Ace update** to i
 I install 0.1.10 from 0.1.9 in Ace Updates, then restart once to load the new panel. For subsequent desktop updates I can choose **Apply now** to reload the Ace desktop while other applications stay open. If an Ace window or an active operation needs attention, the updater explains what to finish first. I can come back to Ace Updates later.
 
 When system components need a restart, Ace Updates explains why and lets me restart or leave it until later. I can also use **Start → Power** to restart, shut down or enter standby on supported hardware. The speaker beside the clock opens the volume slider, mute button and sound settings.
+
+## Desktop preview 0.1.11
+
+- I can see battery charge on the taskbar and open a per-battery view with charging state and full capacity against design where the hardware reports it.
+- I can scroll the speaker icon to adjust volume in 5% steps, or middle-click it to mute. The existing slider and mute button are still available by tapping the speaker.
+- I can copy IPv4 and IPv6 addresses individually or copy my connection details from the network menu.
+- I can pause System Monitor, sort by PID, see the filtered process count and copy selected process details.
+
+I moved process sampling off the desktop thread and changed the process list to update existing rows. Hidden monitor and widget views skip sampling. Value-only widgets skip empty chart redraws, and a still ASCII wallpaper skips repaints while the displayed data is unchanged. The audio indicator reads level and mute together. Both network and audio icons skip redundant redraws, and a disconnected Wi-Fi radio avoids an unused access-point lookup. CPU sampling reads just the aggregate line of the kernel counters.

@@ -1,5 +1,6 @@
 """Ace System Monitor for live CPU, memory and process information."""
 from collections import deque
+from concurrent.futures import ThreadPoolExecutor
 import os
 from pathlib import Path
 import subprocess
@@ -10,7 +11,8 @@ from . import theme as t, widgets
 
 
 def cpu_times():
-    first = Path("/proc/stat").read_text().splitlines()[0]
+    with Path("/proc/stat").open() as stats:
+        first = stats.readline()
     counters = list(map(int, first.split()[1:9]))
     return sum(counters), counters[3] + counters[4]
 
@@ -50,7 +52,10 @@ def open_monitor(window, parent=None):
     tk.Entry(filters, textvariable=search, bg=t.PANEL, fg=t.INK,
              insertbackground=t.INK).pack(side="left", fill="x", expand=True, padx=(0, 12), ipady=3)
     sort = tk.StringVar(value="CPU avg")
-    chooser = ttk.Combobox(filters, values=("CPU avg", "Memory"), textvariable=sort,
+    paused = tk.BooleanVar(master=frame)
+    pause = tk.Checkbutton(filters, text="Pause", variable=paused)
+    pause.pack(side="right")
+    chooser = ttk.Combobox(filters, values=("CPU avg", "Memory", "PID"), textvariable=sort,
                            width=9, state="readonly")
     chooser.pack(side="right")
     table = tk.Frame(frame, bg=t.BG)
@@ -71,19 +76,58 @@ def open_monitor(window, parent=None):
     history = deque(maxlen=60)
     previous = None
     processes = []
+    counter = tk.Label(frame, anchor="w", fg=t.MUTED)
+    counter.pack(fill="x")
+    executor = ThreadPoolExecutor(max_workers=1)
+    pending = None
+
+    def close(event):
+        if event.widget is frame:
+            if pending is not None:
+                frame.after_cancel(pending)
+            executor.shutdown(wait=False, cancel_futures=True)
+
+    frame.bind("<Destroy>", close, add="+")
 
     def display_rows(*_):
         query = search.get().strip().casefold()
-        column = 3 if sort.get() == "CPU avg" else 4
+        column = {"CPU avg": 3, "Memory": 4, "PID": 0}[sort.get()]
         visible = sorted((row for row in processes if query in " ".join(row[:3]).casefold()),
-                         key=lambda row: row[column], reverse=True)
-        selected = set(tree.selection())
-        fraction = tree.yview()[0]
-        tree.delete(*tree.get_children())
+                         key=lambda row: int(row[0]) if column == 0 else row[column],
+                         reverse=column != 0)
+        counter.configure(text=f"{len(visible)} of {len(processes)} processes")
+        existing = set(tree.get_children())
+        wanted = [row[0] for row in visible]
+        stale = existing.difference(wanted)
+        if stale:
+            tree.delete(*stale)
         for pid, name, user, cpu, memory in visible:
-            tree.insert("", "end", iid=pid, values=(pid, name, user, f"{cpu:.1f}", f"{memory:.1f}"))
-        tree.selection_set(*(row[0] for row in visible if row[0] in selected))
-        tree.yview_moveto(fraction)
+            values = (pid, name, user, f"{cpu:.1f}", f"{memory:.1f}")
+            if pid not in existing:
+                tree.insert("", "end", iid=pid, values=values)
+            elif tuple(map(str, tree.item(pid, "values"))) != values:
+                tree.item(pid, values=values)
+        if list(tree.get_children()) != wanted:
+            tree.set_children("", *wanted)
+
+    def copy_row(_=None):
+        rows = [tree.item(pid, "values") for pid in tree.selection()]
+        if rows:
+            tree.clipboard_clear()
+            tree.clipboard_append("\n".join("\t".join(map(str, row)) for row in rows))
+        return "break"
+
+    tree.bind("<Control-c>", copy_row)
+    copy_menu = tk.Menu(tree, tearoff=False)
+    copy_menu.add_command(label="Copy process details", command=copy_row)
+
+    def context(event):
+        pid = tree.identify_row(event.y)
+        if pid:
+            tree.selection_set(pid)
+            copy_menu.tk_popup(event.x_root, event.y_root)
+
+    tree.bind("<Button-3>", context)
 
     def draw_graph(_=None):
         graph.delete("cpu")
@@ -96,28 +140,43 @@ def open_monitor(window, parent=None):
                                    x + max(1, x_step - 2), height,
                                    fill=t.CYAN, outline="", tags="cpu")
 
+    def collect():
+        return cpu_times(), widgets.system()[0], process_snapshot()
+
     def update():
-        nonlocal previous, processes
+        nonlocal pending
+        if paused.get() or not frame.winfo_viewable():
+            pending = frame.after(500, update)
+            return
+        future = executor.submit(collect)
+        pending = frame.after(60, finish, future)
+
+    def finish(future):
+        nonlocal previous, processes, pending
+        if not future.done():
+            pending = frame.after(60, finish, future)
+            return
+        if paused.get() or not frame.winfo_viewable():
+            pending = frame.after(500, update)
+            return
         try:
-            total, idle = cpu_times()
+            (total, idle), memory, processes = future.result()
             if previous and total > previous[0]:
                 percent = 100 * (1 - (idle - previous[1]) / (total - previous[0]))
                 history.append(max(0, min(100, percent)))
             previous = total, idle
-            memory, _ = widgets.system()
             cpu = f"CPU {history[-1]:.0f}%" if history else "Sampling CPU…"
             stats.set(f"{cpu}    /    {memory}")
-            processes = process_snapshot()
             display_rows()
             draw_graph()
         except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
             stats.set(f"System data unavailable: {error}")
-        window.after(1800, update)
+        pending = frame.after(1800, update)
 
     graph.bind("<Configure>", draw_graph)
     search.trace_add("write", display_rows)
     chooser.bind("<<ComboboxSelected>>", display_rows)
-    update()
+    pending = frame.after_idle(update)
 
 
 if __name__ == "__main__":

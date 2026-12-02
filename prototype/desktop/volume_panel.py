@@ -1,7 +1,7 @@
 """Taskbar controls for the default PulseAudio or PipeWire output."""
 from concurrent.futures import ThreadPoolExecutor
 from time import monotonic
-import re
+import json
 import subprocess
 import tkinter as tk
 
@@ -9,16 +9,17 @@ from . import sound, theme as t
 
 
 def mixer(actions):
-    sink = sound.pactl("get-default-sink")
-    if not sink:
-        raise ValueError("No audio output")
     for kind, value in actions:
-        sound.pactl("set-sink-" + kind, sink, value)
-    value = sound.pactl("get-sink-volume", sink)
-    match = re.search(r"(\d+)%", value)
-    if not match:
-        raise ValueError("Unknown volume")
-    return int(match[1]), sound.pactl("get-sink-mute", sink).endswith("yes")
+        sound.pactl("set-sink-" + kind, "@DEFAULT_SINK@", value)
+    # Read the default name and sink state without separate requests for level and mute.
+    name = sound.pactl("get-default-sink")
+    sinks = json.loads(sound.pactl("--format=json", "list", "sinks"))
+    sink = next((item for item in sinks if item.get("name") == name), None)
+    if not sink or not sink.get("volume"):
+        raise ValueError("No audio output")
+    channels = sink["volume"].values()
+    value = max(round(channel["value"] * 100 / 65536) for channel in channels)
+    return value, bool(sink["mute"])
 
 
 class Volume:
@@ -27,7 +28,9 @@ class Volume:
         self.preferences = preferences
         self.popup = None
         self.state = None
+        self.rendered = None
         self.pending = []
+        self.inflight = []
         self.executor = ThreadPoolExecutor(max_workers=1)
         self.future = None
         self.next_read = 0
@@ -37,7 +40,17 @@ class Volume:
                                 relief="flat", bd=0, highlightthickness=0, command=self.open)
         self.button.bind("<Destroy>", lambda _: self.executor.shutdown(wait=False, cancel_futures=True))
         self.style(t.PANEL, t.INK, t.PANEL, t.MUTED, t.ORANGE, t.INK)
+        for sequence, step in (("<Button-4>", 5), ("<Button-5>", -5)):
+            self.button.bind(sequence, lambda _, step=step: self.step(step))
+        self.button.bind("<Button-2>", lambda _: self.change("mute", "toggle"))
         self.tick()
+
+    def step(self, step):
+        if self.state is not None:
+            queued = next((int(value.rstrip("%")) for kind, value in reversed(self.inflight + self.pending)
+                           if kind == "volume"), self.state[0])
+            self.change("volume", f"{max(0, min(100, queued + step))}%")
+        return "break"
 
     def style(self, surface, ink, hover, muted, accent, _):
         self.ink, self.muted = ink, muted
@@ -45,9 +58,13 @@ class Volume:
         self.draw()
 
     def draw(self):
-        self.icon.blank()
         value, muted = self.state or (0, True)
         colour = self.ink if self.state else self.muted
+        key = (muted, 2 if value >= 50 else bool(value), colour)
+        if key == self.rendered:
+            return
+        self.rendered = key
+        self.icon.blank()
         speaker = ("...#","..##","####","####","####","..##","...#")
         waves = (".#.#","..#.","...#","...#","...#","..#.",".#.#")
         for y, row in enumerate(speaker):
@@ -72,12 +89,13 @@ class Volume:
             except (OSError, ValueError, subprocess.SubprocessError):
                 self.state = None
             self.future = None
+            self.inflight = []
             self.draw()
             if self.popup and not self.pending:
                 self.refresh()
         if self.future is None and (self.pending or monotonic() >= self.next_read):
-            actions, self.pending = self.pending, []
-            self.future = self.executor.submit(mixer, actions)
+            self.inflight, self.pending = self.pending, []
+            self.future = self.executor.submit(mixer, self.inflight)
             self.next_read = monotonic() + (1 if self.popup else 5)
         self.button.after(100 if self.popup or self.future else 450, self.tick)
 

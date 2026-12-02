@@ -9,6 +9,7 @@ import tkinter as tk
 from tkinter import font as tkfont
 
 from . import capture, feedback, launcher, notifications, panel_colours, settings, theme as t
+from .battery import Battery
 from .network_panel import Indicator
 from .volume_panel import Volume
 from .theme_icon import ThemeIcon
@@ -151,6 +152,7 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
 
     network = Indicator(bar, desktop, preferences)
     volume = Volume(bar, desktop, preferences)
+    battery = Battery(bar, volume.button, preferences)
     notes = deque(maxlen=30)
     actions = [start]
     tasks = None
@@ -288,6 +290,7 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
         clock_group.pack(side=trailing, padx=5)
         volume.style(*colours)
         volume.button.pack(side=trailing, fill=cross)
+        battery.style(*colours)
         network.style(*colours)
         network.button.pack(side=trailing, fill=cross)
         gap = {"pady": 4} if vertical else {"padx": 4}
@@ -392,6 +395,8 @@ def reserve(window, bar, appearance, desktop):
                 for popup in (getattr(window, "ace_window_menu", None),
                               getattr(window, "ace_notifications", None),
                               getattr(window, "ace_volume_popup", None),
+                              getattr(window, "ace_battery_menu", None),
+                              getattr(window, "ace_network_menu", None),
                               getattr(window, "ace_panel_context", None),
                               getattr(capture_session, "menu", None)))
             now = monotonic()

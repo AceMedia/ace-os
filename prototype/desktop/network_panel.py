@@ -59,7 +59,7 @@ def describe(s):
         parts.append(f'Wi-Fi: {s["name"]} ({s["signal"]}%)')
     elif s["wifi"]:
         parts.append("Wi-Fi hardware switch is off" if not s["hardware"] else "Wi-Fi disconnected" if s["enabled"] else "Wi-Fi switched off")
-    parts.extend(f"{interface}: {address}" for interface, address in s.get("addresses", ()))
+    parts.extend(f"{interface}: {address}" for interface, address in (*s.get("addresses", ()), *s.get("ipv6", ())))
     return " · ".join(parts) or "No network adapter detected"
 
 
@@ -72,6 +72,7 @@ class Indicator:
                                 command=self.open, takefocus=True, relief="flat", bd=0, highlightthickness=0)
         self.window = None
         self.state = {}
+        self.rendered = None
         self.colours = (t.PANEL, t.INK, t.PANEL, t.MUTED, t.ORANGE)
         self.poll()
 
@@ -82,17 +83,23 @@ class Indicator:
 
     def draw(self):
         _, _, _, muted, accent = self.colours
+        wired = self.state.get("carrier", False)
+        connected = self.state.get("wired_connected", False)
+        bars = max(1, (self.state.get("signal", 0) + 24) // 25) if self.state.get("wireless_connected") else 0
+        key = (wired, connected, bars, muted, accent)
+        if key == getattr(self, "rendered", None):
+            return
+        self.rendered = key
         self.image.blank()
-        if self.state.get("carrier"):
+        if wired:
             colour = accent if self.state.get("wired_connected") else muted
             for y, row in enumerate(("########", "#......#", "#.#..#.#", "#.#..#.#", "#......#", "##....##", ".##..##.", "..####..")):
                 for x, v in enumerate(row):
                     if v == "#":
                         self.image.put(colour, to=(2+x*3, 2+y*3, 5+x*3, 5+y*3))
         else:
-            n = max(1, (self.state.get("signal", 0) + 24)//25) if self.state.get("wireless_connected") else 0
             for i in range(4):
-                self.image.put(accent if i < n else muted, to=(2+6*i, 20-5*i, 6+6*i, 25))
+                self.image.put(accent if i < bars else muted, to=(2+6*i, 20-5*i, 6+6*i, 25))
 
     def poll(self):
         def update(state, error):
@@ -113,8 +120,10 @@ class Indicator:
             menu.add_command(label=f'{state["name"]}  ·  {state["signal"]}%', state="disabled")
         if not state.get("connected"):
             menu.add_command(label="No active connection" if state else "Network status unavailable", state="disabled")
-        for interface, address in state.get("addresses", ()):
+        for interface, address in (*state.get("addresses", ()), *state.get("ipv6", ())):
             menu.add_command(label=f"{interface}   {address}", command=lambda ip=address: self.copy_ip(ip))
+        if state:
+            menu.add_command(label="Copy connection details", command=lambda: self.copy_ip(describe(state)))
         menu.add_separator()
         menu.add_command(label="Network settings…", command=self.settings)
         menu.update_idletasks()
@@ -131,6 +140,7 @@ class Indicator:
             x -= width
         x = max(0, min(x, b.winfo_screenwidth() - width))
         y = max(0, min(y, b.winfo_screenheight() - height))
+        b.winfo_toplevel().ace_network_menu = menu
         menu.bind("<Unmap>", lambda _: menu.after_idle(menu.destroy))
         menu.tk_popup(x, y)
 
