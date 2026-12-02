@@ -1,5 +1,6 @@
 """Check the desktop wallpaper, update timers and Steam defaults on a private X display."""
 from pathlib import Path
+import queue
 import sys
 import tempfile
 import time
@@ -45,6 +46,21 @@ scheduled[-1][1]()
 assert checks == ["signed channel"] and scheduled[-1][0] == 3_600_000
 
 root = tk.Tk()
+engine.root = root
+root.ace_status = tk.StringVar(root)
+notices = []
+root.ace_status.trace_add("write", lambda *_: notices.append(root.ace_status.get()))
+engine.responses = queue.SimpleQueue()
+engine.release_text = tk.StringVar(root)
+engine.release_available = tk.StringVar(root)
+engine.announced_release = ""
+engine.update_actions = lambda: None
+for _ in range(2):
+    engine.responses.put(("check-ace", None, None, (True, {"installed": "0.1.12", "available": "0.1.13"})))
+    engine.poll()
+assert notices == ["Signed Ace update 0.1.13 available"]
+assert engine.release_available.get() == "0.1.13"
+
 canvas = tk.Canvas(root, highlightthickness=0)
 canvas.pack(expand=True, fill="both")
 preferences = SimpleNamespace(values={
