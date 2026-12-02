@@ -35,6 +35,26 @@ def normalise(records):
     return cleaned
 
 
+
+def snap_to_widgets(x, y, neighbours, clamp):
+    grid_x, grid_y = clamp(round(x / GRID) * GRID, round(y / GRID) * GRID)
+    targets_x, targets_y = [], []
+    for left, top in neighbours:
+        # Include adjacent edges and aligned leading edges when the cards are nearby.
+        if abs(y - top) <= HEIGHT + 2 * GRID:
+            targets_x.extend((left - WIDTH - GRID, left, left + WIDTH + GRID))
+        if abs(x - left) <= WIDTH + 2 * GRID:
+            targets_y.extend((top - HEIGHT - GRID, top, top + HEIGHT + GRID))
+
+    def nearest(position, targets, fallback):
+        return min((target for target in targets if abs(target - position) <= GRID // 2),
+                   key=lambda target: (abs(target - position), target), default=fallback)
+
+    snap_x = nearest(x, [target for target in targets_x if clamp(target, grid_y)[0] == target], grid_x)
+    snap_y = nearest(y, [target for target in targets_y if clamp(grid_x, target)[1] == target], grid_y)
+    return snap_x, snap_y
+
+
 class DesktopWidgets:
     def __init__(self, backdrop, appearance):
         self.backdrop = backdrop
@@ -106,7 +126,6 @@ class DesktopWidgets:
                 chart.create_line(*points, fill=accent, width=2)
 
     def place(self):
-        edge = self.appearance.values["taskbar_edge"]
         for item in self.records:
             if item["id"] in self.cards and (not self.drag or self.drag[0] != item["id"]):
                 x, y = self.clamp(item["x"], item["y"])
@@ -152,8 +171,8 @@ class DesktopWidgets:
     def move(self, event):
         if self.drag:
             key, x, y = self.drag
-            next_x, next_y = self.clamp(round((event.x_root - x) / GRID) * GRID,
-                                        round((event.y_root - y) / GRID) * GRID)
+            neighbours = [self.clamp(item["x"], item["y"]) for item in self.records if item["id"] != key]
+            next_x, next_y = snap_to_widgets(event.x_root - x, event.y_root - y, neighbours, self.clamp)
             self.cards[key][0].place_configure(x=next_x, y=next_y)
 
     def end(self, event):
@@ -220,7 +239,7 @@ class DesktopWidgets:
 
         def arrange():
             self.editing = arranging.get()
-            status.set("Drag widgets on the desktop. Positions snap to a 16 px grid." if self.editing else "")
+            status.set("Drag widgets on the desktop. Widgets snap to nearby cards and a 16 px grid." if self.editing else "")
             for box, *controls in self.cards.values():
                 for control in (box, *controls):
                     control.configure(cursor="fleur" if self.editing else "")
