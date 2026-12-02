@@ -1,0 +1,258 @@
+"""Keyboard and libinput preferences for an Ace X11 session."""
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+import tkinter as tk
+from tkinter import ttk
+
+from . import theme, touch_layout
+
+PROPERTIES = {"speed": "libinput Accel Speed", "left": "libinput Left Handed Enabled",
+              "tap": "libinput Tapping Enabled", "natural": "libinput Natural Scrolling Enabled"}
+LAYOUTS = Path("/usr/share/X11/xkb/rules/base.lst")
+
+
+def command(*args):
+    p = subprocess.run(args, text=True, capture_output=True, timeout=3,
+                       env={**os.environ, "LC_ALL": "C"})
+    if p.returncode:
+        raise OSError(p.stderr.strip() or f"{args[0]} exited with status {p.returncode}")
+    return p.stdout
+
+
+def config_path():
+    return Path.home() / ".config/ace-os/input.json"
+
+
+def read():
+    try:
+        data = json.loads(config_path().read_text())
+        if isinstance(data, dict):
+            return {key: value for key, value in data.items()
+                    if key in ("keyboard", "devices") and isinstance(value, dict)}
+    except (OSError, ValueError):
+        pass
+    return {}
+
+
+def write(data):
+    path = config_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as f:
+        try:
+            json.dump(data, f)
+            f.flush()
+            os.replace(f.name, path)
+        finally:
+            Path(f.name).unlink(missing_ok=True)
+
+
+def layouts():
+    result = {}
+    try:
+        active = False
+        for line in LAYOUTS.read_text().splitlines():
+            if line.startswith("!"):
+                active = line.strip() == "! layout"
+            elif active and line.strip():
+                key, description = line.strip().split(None, 1)
+                result[key] = description
+    except (OSError, ValueError):
+        pass
+    return result
+
+
+def keyboard():
+    current = {}
+    try:
+        m = re.search(r"^layout:\s*(\S+)", command("setxkbmap", "-query"), re.M)
+        if m:
+            current["layout"] = m[1]
+    except (OSError, subprocess.SubprocessError):
+        pass
+    try:
+        m = re.search(r"auto repeat delay:\s*(\d+)\s+repeat rate:\s*(\d+)", command("xset", "q"))
+        if m:
+            current.update(delay=int(m[1]), rate=int(m[2]))
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return current
+
+
+def pointers():
+    result = {}
+    for line in command("xinput", "--list", "--short").splitlines():
+        found = re.search(r"([^↳⎡⎜⎣]+?)\s+id=(\d+)\s+\[slave\s+pointer", line)
+        if not found:
+            continue
+        name, xid = found[1].strip(), found[2]
+        try:
+            raw = command("xinput", "list-props", xid)
+        except (OSError, subprocess.SubprocessError):
+            continue
+        props = {}
+        for key, prop in PROPERTIES.items():
+            value = re.search(r"^\s*" + re.escape(prop) + r" \(\d+\):\s*(-?[\d.]+)\s*$", raw, re.M)
+            if value:
+                props[key] = float(value[1]) if key == "speed" else int(value[1])
+        if props:
+            result[xid] = (name, props)
+    return result
+
+
+def set_keyboard(values):
+    if "layout" in values:
+        layout = values["layout"]
+        if not isinstance(layout, str) or layout not in layouts():
+            raise ValueError("Select an available keyboard layout.")
+        command("setxkbmap", "-layout", layout, "-variant", "")
+    if "delay" in values or "rate" in values:
+        delay, rate = values.get("delay"), values.get("rate")
+        if not (isinstance(delay, int) and isinstance(rate, int) and 100 <= delay <= 2000 and 1 <= rate <= 100):
+            raise ValueError("Use a repeat delay of 100–2000 ms and a repeat rate of 1–100 per second.")
+        command("xset", "r", "rate", str(delay), str(rate))
+
+
+def set_pointer(xid, available, values):
+    for key, value in values.items():
+        if key not in available:
+            continue
+        if key == "speed":
+            if not isinstance(value, (float, int)) or not -1 <= value <= 1:
+                raise ValueError("Pointer speed must be between -1 and 1.")
+        elif value not in (0, 1):
+            raise ValueError("Unsupported pointing-device option.")
+        command("xinput", "set-prop", xid, PROPERTIES[key], str(value))
+
+
+def restore():
+    saved = read()
+    errors = []
+    if saved.get("keyboard"):
+        try:
+            set_keyboard(saved["keyboard"])
+        except (OSError, ValueError, subprocess.SubprocessError) as exc:
+            errors.append(str(exc))
+    if saved.get("devices"):
+        try:
+            for xid, (name, available) in pointers().items():
+                values = saved["devices"].get(name)
+                if isinstance(values, dict):
+                    set_pointer(xid, available, values)
+        except (OSError, ValueError, subprocess.SubprocessError) as exc:
+            errors.append(str(exc))
+    return errors
+
+def populate(parent, tab):
+    canvas = tk.Canvas(tab, highlightthickness=0, bd=0)
+    scrollbar = ttk.Scrollbar(tab, command=canvas.yview)
+    canvas.configure(yscrollcommand=scrollbar.set)
+    scrollbar.pack(side="right", fill="y")
+    canvas.pack(side="left", expand=True, fill="both")
+    body = tk.Frame(canvas, padx=12, pady=8)
+    item = canvas.create_window(0, 0, anchor="nw", window=body)
+    body.bind("<Configure>", lambda _: canvas.configure(scrollregion=canvas.bbox("all")))
+    canvas.bind("<Configure>", lambda e: canvas.itemconfigure(item, width=e.width))
+    message = tk.StringVar()
+    layout_names = layouts()
+    layout_choices = {f"{description} ({code})": code for code, description in layout_names.items()}
+    current = keyboard()
+    current_label = next((text for text, code in layout_choices.items() if code == current.get("layout")),
+                         current.get("layout", "Unavailable"))
+    layout = tk.StringVar(value=current_label)
+    delay = tk.StringVar(value=str(current.get("delay", "")))
+    rate = tk.StringVar(value=str(current.get("rate", "")))
+    keys = tk.LabelFrame(body, text="Keyboard", padx=8, pady=6)
+    keys.pack(fill="x", pady=4)
+    keys.columnconfigure(1, weight=1)
+    def field(frame, row, text, control):
+        tk.Label(frame, text=text, anchor="w").grid(row=row, column=0, sticky="w", padx=(0,8), pady=2)
+        control.grid(row=row, column=1, sticky="ew", pady=2)
+    field(keys, 0, "Layout", ttk.Combobox(keys, textvariable=layout, values=list(layout_choices),
+                                         state="readonly" if "layout" in current else "disabled"))
+    for row, (label, variable, key) in enumerate((("Repeat delay (ms)", delay, "delay"),
+                                                  ("Repeat rate (per second)", rate, "rate")), 1):
+        field(keys, row, label, ttk.Entry(keys, textvariable=variable,
+                                          state="normal" if key in current else "disabled"))
+
+    box = tk.LabelFrame(body, text="Mouse, touchpad and trackpad", padx=8, pady=6)
+    box.pack(fill="x", pady=4)
+    populated = {}
+    device = tk.StringVar()
+    selector = ttk.Combobox(box, textvariable=device, state="readonly")
+    selector.pack(fill="x")
+    options = tk.Frame(box); options.pack(fill="x")
+    variables = {}
+    def render_device(*_):
+        variables.clear()
+        for w in options.winfo_children():
+            w.destroy()
+        if device.get() not in populated:
+            tk.Label(options, text="No configurable libinput pointing device detected.").pack(anchor="w")
+            return
+        _, _, available = populated[device.get()]
+        for key, value in available.items():
+            if key == "speed":
+                variable = tk.DoubleVar(value=value)
+                tk.Label(options, text="Pointer speed").pack(anchor="w")
+                tk.Scale(options, from_=-1, to=1, resolution=.05, orient="horizontal",
+                         variable=variable).pack(fill="x")
+            else:
+                variable = tk.IntVar(value=value)
+                text = {"left":"Left-handed buttons", "tap":"Tap to click",
+                        "natural":"Natural scrolling"}[key]
+                tk.Checkbutton(options, text=text, variable=variable).pack(anchor="w")
+            variables[key] = variable
+
+    def refresh():
+        selected = device.get()
+        populated.clear()
+        try:
+            for xid, (name, available) in pointers().items():
+                populated[f"{name} ({xid})"] = (xid, name, available)
+        except (OSError, subprocess.SubprocessError) as exc:
+            message.set(str(exc))
+        selector.configure(values=list(populated), state="readonly" if populated else "disabled")
+        device.set(selected if selected in populated else next(iter(populated), ""))
+        render_device()
+
+    selector.bind("<<ComboboxSelected>>", render_device)
+    def apply_changes():
+        try:
+            changed = {}
+            selected_layout = layout_choices.get(layout.get())
+            if selected_layout is not None and selected_layout != current.get("layout"):
+                changed["layout"] = selected_layout
+            if "delay" in current and (delay.get(), rate.get()) != (str(current["delay"]), str(current["rate"])):
+                changed.update(delay=int(delay.get()), rate=int(rate.get()))
+            saved = read()
+            if changed:
+                set_keyboard(changed)
+                saved.setdefault("keyboard", {}).update(changed)
+                write(saved)
+                current.update(changed)
+            if device.get() in populated:
+                xid, name, previous = populated[device.get()]
+                changes = {key: var.get() for key, var in variables.items() if var.get() != previous[key]}
+                if changes:
+                    live = pointers().get(xid)
+                    if not live or live[0] != name:
+                        raise ValueError("The device changed. Refresh the device list.")
+                    set_pointer(xid, live[1], changes)
+                    saved.setdefault("devices", {}).setdefault(name, {}).update(changes)
+                    write(saved)
+                    previous.update(changes)
+            message.set("Input settings applied.")
+        except (OSError, ValueError, subprocess.SubprocessError) as exc:
+            message.set(str(exc))
+
+    actions = tk.Frame(body); actions.pack(fill="x")
+    theme.primary_button(actions,text="Apply input settings",command=apply_changes).pack(side="left")
+    theme.secondary_button(actions,text="Refresh devices",command=refresh).pack(side="left", padx=5)
+    tk.Label(body,textvariable=message,anchor="w",justify="left",wraplength=480).pack(fill="x")
+    touch = tk.LabelFrame(body,text="Touchscreen",padx=8,pady=6); touch.pack(fill="x",pady=4)
+    touch_layout.settings_controls(parent,touch)
+    refresh()

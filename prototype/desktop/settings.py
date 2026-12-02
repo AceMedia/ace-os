@@ -4,7 +4,7 @@ import subprocess
 import tkinter as tk
 from pathlib import Path
 from tkinter import ttk
-from . import touch_layout, hardware_profile, dialog, sound, theme as t
+from . import input_settings, hardware_profile, dialog, sound, theme as t
 
 
 def xrandr(*args):
@@ -74,6 +74,7 @@ def open_settings(parent, persistent=False, page="System"):
     if Path("/etc/ace-os/install-profile").is_file() or not Path("/run/live/medium").is_mount():
         from . import accounts
         accounts.controls(window, add_tab("Accounts"))
+    input_tab = add_tab("Input")
     appearance = getattr(parent, "ace_appearance", None)
     if appearance is not None:
         appearance.populate(window, add_tab("Desktop"), add_tab("Taskbar"))
@@ -209,7 +210,7 @@ def open_settings(parent, persistent=False, page="System"):
     message.pack(fill="x")
     message.bind("<Configure>", lambda event: message.configure(wraplength=max(1, event.width)))
 
-    touch_layout.settings_controls(parent, page_controls(content, "Touch input"))
+    input_settings.populate(parent, input_tab)
     session = page_controls(system, "Session")
     profile = hardware_profile.detect()
     tk.Label(session, text="Boot preference · " + profile.description(), bg=t.BG, fg=t.INK,

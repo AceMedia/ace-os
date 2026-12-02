@@ -1,0 +1,48 @@
+"""Exercise desktop Input settings against a dedicated Xvfb server only."""
+import os
+from pathlib import Path
+import sys
+import tempfile
+import tkinter as tk
+from tkinter import ttk
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from desktop import input_settings as prefs, theme
+
+with tempfile.TemporaryDirectory() as temp, patch.object(Path, "home", return_value=Path(temp)):
+    root=tk.Tk()
+    theme.apply(root,"dark")
+    raw=prefs.command("xinput","--list","--short")
+    if "Xvfb mouse" not in raw:
+        raise SystemExit("This test requires its own Xvfb display")
+    xid=prefs.command("xinput","list","--id-only","Xvfb mouse").strip()
+    for key,prop in prefs.PROPERTIES.items():
+        args=["--type=float","--format=32"] if key=="speed" else ["--type=int","--format=8"]
+        prefs.command("xinput","set-prop",*args,xid,prop,"0")
+    prefs.populate(root,root)
+    root.update()
+    def walk(w):
+        for child in w.winfo_children():yield child;yield from walk(child)
+    ws=list(walk(root))
+    layout=next(w for w in ws if isinstance(w,ttk.Combobox) and len(w["values"])>5)
+    newlayout="gb" if prefs.keyboard()["layout"]!="gb" else "de"
+    layout.set(next(v for v in layout['values'] if v.endswith("("+newlayout+")")))
+    delay,rate=(w for w in ws if isinstance(w,ttk.Entry) and not isinstance(w,ttk.Combobox))
+    for entry,value in ((delay,"480"),(rate,"24")):
+        entry.delete(0,"end");entry.insert(0,value)
+    for box in (w for w in ws if isinstance(w,tk.Checkbutton) and w["text"] in {"Natural scrolling","Tap to click","Left-handed buttons"}):
+        box.invoke()
+    speed=next(w for w in ws if isinstance(w,tk.Scale));speed.set(.55)
+    submit=next(w for w in ws if isinstance(w,ttk.Button) and w["text"]=="APPLY INPUT SETTINGS")
+    submit.invoke();root.update()
+    assert prefs.keyboard()==dict(layout=newlayout,delay=480,rate=24), prefs.keyboard()
+    assert prefs.pointers()[xid][1]==dict(speed=.55,left=1,tap=1,natural=1)
+    assert prefs.read()["keyboard"]==dict(layout=newlayout,delay=480,rate=24)
+    prefs.set_keyboard(dict(layout="us",delay=700,rate=37))
+    prefs.set_pointer(xid,prefs.pointers()[xid][1],dict(speed=0,left=0,tap=0,natural=0))
+    assert not prefs.restore()
+    assert prefs.keyboard()==dict(layout=newlayout,delay=480,rate=24)
+    assert prefs.pointers()[xid][1]["tap"]==1
+    root.destroy()
+print("Native X settings changed from Tk and restored; fixture XInput properties verified")
