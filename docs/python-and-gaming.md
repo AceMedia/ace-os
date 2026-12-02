@@ -170,6 +170,11 @@ Run `python3 /opt/ace-os/ace-gaming.py check` on the candidate desktop.
 It reports the available Steam and Gamescope commands and groups the
 Vulkan DRM and foreign-queue extensions by device. I then run a native
 Vulkan sample inside Gamescope before trying Steam or using game saves.
+From a graphical desktop with Gamescope and Debian’s vulkan-tools installed,
+I run `python3 /opt/ace-os/ace-gaming.py smoke`. This opens a nested window
+and asks vkcube to render 60 frames. The command waits up to 20 seconds
+and checks both the client and compositor exit status. The probe uses a temporary
+status file and runs independently of Steam.
 The extension report alone does not establish that Gamescope can open a
 window.
 
@@ -178,6 +183,8 @@ packages. The Pi's V3D supported the DRM extensions but lacked foreign
 queues, and Gamescope 3.11 stopped at Vulkan device creation. The newer
 uConsole V3D exposed all three checked extensions. Gamescope 3.16.22
 reported no primary DRM node with the Wayland backend and failed Vulkan
-device creation with SDL/X11. Both tests used `vkcube`. The Steam and
-Proton run still needs a reachable x86-64 Linux desktop with a compatible
+device creation with SDL/X11. Both tests used `vkcube`. On the Pi, standalone vkcube completed a finite run on the existing
+X display. The smoke command reported that Gamescope exited before vkcube
+completed, matching the compositor’s Vulkan device creation error.
+The Steam and Proton run still needs a reachable x86-64 Linux desktop with a compatible
 Vulkan driver.

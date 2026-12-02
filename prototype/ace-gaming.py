@@ -6,6 +6,7 @@ from pathlib import Path
 import platform
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tarfile
@@ -98,6 +99,39 @@ def gamescope_check():
         print(f"{name}: {'missing ' if missing else ''}{detail}")
 
 
+def gamescope_smoke(timeout=20):
+    if not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
+        raise ValueError("Open a graphical desktop before running the Gamescope smoke test.")
+    gamescope, cube = (shutil.which(name) for name in ("gamescope", "vkcube"))
+    if not gamescope or not cube:
+        raise ValueError("The smoke test needs Gamescope and vkcube from vulkan-tools.")
+
+    with tempfile.TemporaryDirectory(prefix="ace-gamescope-") as folder:
+        result = Path(folder) / "client-status"
+        # Some compositor versions exit successfully even when the client never starts.
+        client = '"$1" --c 60; status=$?; echo "$status" > "$2"; exit "$status"'
+        process = subprocess.Popen([gamescope, "--", "/bin/sh", "-c", client,
+                                    "ace-vkcube", cube, str(result)], start_new_session=True)
+        try:
+            code = process.wait(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            raise ValueError(f"Gamescope smoke test timed out after {timeout} seconds.") from None
+        finally:
+            try:
+                os.killpg(process.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            process.wait()
+        if not result.exists():
+            raise ValueError(f"Gamescope exited with status {code} before vkcube reported completion.")
+        status = result.read_text().strip()
+        if status != "0":
+            raise ValueError(f"vkcube exited with status {status} inside Gamescope.")
+        if code:
+            raise ValueError(f"vkcube completed, but Gamescope exited with status {code}.")
+        print("vkcube completed its 60-frame run inside Gamescope.")
+
+
 def start_session(data):
     if not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
         raise ValueError("Open a graphical Ace desktop before starting Gaming Mode.")
@@ -133,6 +167,9 @@ def main(action):
         return
     if os.geteuid() == 0:
         raise ValueError("Run gaming setup as your desktop user.")
+    if action == "smoke":
+        gamescope_smoke()
+        return
     if action == "big-picture":
         start_big_picture()
         return
@@ -165,8 +202,8 @@ def main(action):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2 or sys.argv[1] not in {"steam", "valve", "ge-proton", "nexus", "session", "big-picture", "check"}:
-        raise SystemExit("Usage: ace-gaming.py {steam|valve|ge-proton|nexus|session|big-picture|check}")
+    if len(sys.argv) != 2 or sys.argv[1] not in {"steam", "valve", "ge-proton", "nexus", "session", "big-picture", "check", "smoke"}:
+        raise SystemExit("Usage: ace-gaming.py {steam|valve|ge-proton|nexus|session|big-picture|check|smoke}")
     try:
         main(sys.argv[1])
     except (OSError, ValueError, tarfile.TarError, subprocess.SubprocessError) as error:
