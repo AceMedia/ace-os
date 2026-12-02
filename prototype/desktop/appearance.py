@@ -6,7 +6,7 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import colorchooser, filedialog, messagebox, simpledialog, ttk
 
-from . import desktop_widgets, effects, launcher, panel, theme as t, wallpaper, window_style
+from . import hardware_profile, desktop_widgets, effects, launcher, panel, theme as t, wallpaper, window_style
 
 
 class Appearance:
@@ -25,6 +25,7 @@ class Appearance:
                        "daily_updates": False, "auto_install_updates": False,
                        "last_update_check": "", "last_repository_head": "",
                        "screenshot_folder": "", "recording_folder": ""}
+        self.values.update(hardware_profile.detect().appearance_defaults())
         try:
             stored = json.loads(self.preferences.read_text())
             for key in self.values:

@@ -4,7 +4,7 @@ import subprocess
 import tkinter as tk
 from pathlib import Path
 from tkinter import ttk
-from . import dialog, sound, theme as t
+from . import hardware_profile, dialog, sound, theme as t
 
 
 def xrandr(*args):
@@ -207,6 +207,9 @@ def open_settings(parent, persistent=False, page="System"):
     message.bind("<Configure>", lambda event: message.configure(wraplength=max(1, event.width)))
 
     session = page_controls(system, "Session")
+    profile = hardware_profile.detect()
+    tk.Label(session, text="Boot preference · " + profile.description(), bg=t.BG, fg=t.INK,
+             anchor="w", justify="left").pack(fill="x", pady=(0, 8))
     for actions in (
         (("Restart", lambda: power("reboot")), ("Shut down", lambda: power("poweroff"))),
         (("Sound", lambda: sound.open_sound(window)), ("Updates", getattr(parent, "ace_open_updates", None))),

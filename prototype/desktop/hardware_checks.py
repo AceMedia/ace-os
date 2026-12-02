@@ -64,8 +64,21 @@ def presentation_status():
     cube = shutil.which("vkcube") if x11 else shutil.which("vkcube-wayland")
     if not cube:
         return "The Vulkan cube for this display is unavailable. Install vulkan-tools."
+    from . import hardware_profile
+    profile = hardware_profile.detect()
+    args = [cube, "--c", "60"]
+    vendor = hardware_profile.GPU_TARGETS.get(profile.active)
+    if vendor and shutil.which("vulkaninfo"):
+        try:
+            summary = subprocess.run(["vulkaninfo", "--summary"], timeout=5, capture_output=True,
+                                     text=True, errors="replace", env={**os.environ, "LC_ALL": "C"})
+            index = hardware_profile.vulkan_gpu_index(summary.stdout, vendor) if summary.returncode == 0 else None
+            if index is not None:
+                args.extend(["--gpu_number", index])
+        except (OSError, subprocess.TimeoutExpired):
+            pass
     try:
-        run = subprocess.run([cube, "--c", "60"], timeout=12, capture_output=True,
+        run = subprocess.run(args, timeout=12, capture_output=True,
                              text=True, errors="replace", env={**os.environ, "LC_ALL": "C"})
     except subprocess.TimeoutExpired:
         return "The cube timed out after 12 seconds."

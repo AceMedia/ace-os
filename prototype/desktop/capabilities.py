@@ -10,13 +10,11 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import messagebox, ttk
 from python_packages import main as package_main, piwheels_eligible
-from . import theme as t
+from . import theme as t, hardware_profile
 from .hardware_checks import input_status, power_status, presentation_status
 
 
 def render_devices(drm=Path("/sys/class/drm"), dev=Path("/dev/dri")):
-    vendors = {"0x8086": "Intel", "0x10de": "NVIDIA", "0x1002": "AMD",
-               "0x1af4": "Virtio", "0x14e4": "Broadcom"}
     devices = []
     for node in sorted(dev.glob("renderD*")):
         device = drm / node.name / "device"
@@ -29,7 +27,7 @@ def render_devices(drm=Path("/sys/class/drm"), dev=Path("/dev/dri")):
         except OSError:
             driver = "driver undisclosed"
         access = "" if os.access(node, os.R_OK | os.W_OK) else " / no session access"
-        devices.append(f"{node.name} / {vendors.get(vendor, vendor or 'unknown vendor')} / {driver}{access}")
+        devices.append(f"{node.name} / {hardware_profile.VENDORS.get(vendor, vendor or 'unknown vendor')} / {driver}{access}")
     return devices
 
 
@@ -112,8 +110,11 @@ def open_status(parent):
 
     arch = platform.machine()
     render = render_devices()
+    profile = hardware_profile.detect()
     rows = [
         (hardware, "Platform", f"{arch}  /  Python {platform.python_version()}"),
+        (hardware, "Boot preference", profile.description()),
+        (graphics, "Detected vendors", ", ".join(profile.graphics) or "No graphics vendor reported."),
         (hardware, "Power", power_status()),
         (hardware, "Touch and pen", input_status()),
         (graphics, "Vulkan devices", "Checking the Vulkan loader…"),
