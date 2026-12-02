@@ -1,5 +1,11 @@
 # Ace AIO OS VM validation
 
+## Surface and Flipper USB preview, 2 December 2026
+
+I built the x64 USB preview from `469f09b`. The image is 1,915,027,456 bytes. Its SHA-256 is `4ee8dc62ae263e5506946d8abdf78d35de4adee4603cc6c1c7189110953a0076`. All 440 media checks passed. I booted the USB image with Microsoft-enrolled OVMF and found Secure Boot enabled, setup mode off, kernel lockdown in integrity mode and zero failed units. I opened Settings from Start, clicked each of the six tabs in dark and light mode, and checked widths of 360, 470, 680 and 941 pixels.
+
+I staged the same bytes as `apps_data/mass_storage/Ace-AIO-OS.img` on Windows and checked the copy by reading it back. I also staged the catalogue Mass Storage 1.5 app for F7 API 88.2. Physical transfer, USB enumeration and the Surface boot are the remaining device checks. [Flipper transfer](flipper-transfer.md) · [Surface live test](surface-preparation.md)
+
 ## Arc installer USB preview, 2 December 2026
 
 I booted the x86-64 preview from emulated USB storage using OVMF and KVM. I saw the Ace GRUB menu, the Plymouth symbol rain and the graphical installer. The serial login showed the Ace ASCII logo before I signed in. The system reported `running` with zero failed systemd units.

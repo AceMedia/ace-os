@@ -13,7 +13,7 @@ The x86-64 UEFI preview has booted as a virtual USB mass-storage device in QEMU.
 
 I record the Surface model and the kernel version from `uname -r`. In **Ace Task Manager → Capabilities**, the Vulkan row shows the device, driver-reported device type and API version. In Ace Terminal I can run `vulkaninfo --summary` for the full list. If it lists a GPU, I can use the matching GPU number in `vkcube --gpu_number 0 --c 120` to check that the driver can present frames. A CPU entry such as llvmpipe means software rendering. I also try sleep and wake with touch and the Type Cover before calling the tablet usable.
 
-I booted the Flipper-staged `0ba1805` image as a live USB in QEMU with Microsoft-enrolled OVMF. Ace Setup appeared, and Linux reported `SecureBoot = 1` and `SetupMode = 0` in its EFI variables. The Surface has its own firmware and trust settings. I’m keeping its first test in live mode.
+I booted the `469f09b` USB image in QEMU with Microsoft-enrolled OVMF. Ace Setup appeared, and Linux reported `SecureBoot = 1` and `SetupMode = 0` in its EFI variables. The Surface has its own firmware and trust settings. I’m keeping its first test in live mode.
 
 ## Can I boot this from a Flipper Zero?
 
