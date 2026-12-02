@@ -120,7 +120,7 @@ class Indicator:
         menu.update_idletasks()
         x, y = b.winfo_rootx(), b.winfo_rooty()
         width, height = menu.winfo_reqwidth(), menu.winfo_reqheight()
-        edge = self.preferences.values["taskbar_edge"]
+        edge = self.preferences.values["taskbar_edge"] if self.preferences else "bottom"
         if edge == "bottom":
             y -= height
         elif edge == "top":
