@@ -185,10 +185,17 @@ def main():
     tk.Label(group, textvariable=base_cost, bg=t.PANEL, fg=t.CYAN, anchor="w").pack(fill="x")
     app_group = section(group, "OPTIONAL DESKTOP APPS")
     query = tk.StringVar()
-    search = tk.Entry(app_group, textvariable=query, width=30)
-    search.pack(anchor="w", pady=(0, 5))
-    tk.Label(app_group, text="Filter bundled apps above · estimates only", bg=t.PANEL,
-             fg=t.MUTED).pack(anchor="w")
+    app_filter = tk.StringVar(value="Compatible")
+    filter_row = tk.Frame(app_group, bg=t.PANEL)
+    filter_row.pack(fill="x", pady=(0, 5))
+    tk.Label(filter_row, text="Search apps", bg=t.PANEL, fg=t.INK).pack(side="left", padx=(0, 8))
+    search = tk.Entry(filter_row, textvariable=query, width=24)
+    search.pack(side="left", fill="x", expand=True, padx=(0, 12))
+    tk.Label(filter_row, text="Show", bg=t.PANEL, fg=t.INK).pack(side="left", padx=(0, 8))
+    ttk.Combobox(filter_row, textvariable=app_filter, style="Ace.TCombobox", state="readonly",
+                 values=("Compatible", "Recommended", "Selected"), width=14).pack(side="left")
+    filter_status = tk.StringVar()
+    tk.Label(app_group, textvariable=filter_status, bg=t.PANEL, fg=t.MUTED).pack(anchor="w")
     viewport = tk.Frame(app_group, bg=t.PANEL)
     viewport.pack(fill="x")
     canvas = tk.Canvas(viewport, bg=t.PANEL, height=135 if compact else 235, highlightthickness=0)
@@ -212,7 +219,7 @@ def main():
     tk.Label(table, text="What that means", bg=t.PANEL, fg=t.CYAN).grid(row=0, column=3, sticky="w")
     selections = {key: tk.BooleanVar() for key in APPS}
     app_controls = {
-        key: tk.Checkbutton(table, variable=selections[key], command=lambda: update_profile(), **options)
+        key: tk.Checkbutton(table, variable=selections[key], command=lambda: update_profile(reset_scroll=False), **options)
         for key in APPS
     }
 
@@ -254,11 +261,15 @@ def main():
         extra = " + unmeasured extras" if unmeasured else ""
         return f"Estimated system files · {(base + installed) / 1024**2:,.0f} MiB{extra}"
 
-    def update_profile(*_):
+    def update_profile(*_, reset_scroll=True):
         mode = profile.get()
         available = compatible(mode)
+        view = app_filter.get()
+        terms = query.get().casefold().split()
+        visible = 0
         recommendation.set(PROFILES[mode][1])
-        canvas.yview_moveto(0)
+        if reset_scroll:
+            canvas.yview_moveto(0)
         for row, (key, control) in enumerate(app_controls.items(), 1):
             control.grid_remove()
             fits[key].grid_remove()
@@ -274,8 +285,12 @@ def main():
             unavailable |= missing_bundle
             if unavailable:
                 selections[key].set(False)
-            if query.get().casefold().strip() not in f"{name} {detail}".casefold():
+            haystack = f"{name} {detail}".casefold()
+            if ((view == "Recommended" and key not in RECOMMENDED[mode])
+                    or (view == "Selected" and not selections[key].get())
+                    or not all(term in haystack for term in terms)):
                 continue
+            visible += 1
             control.configure(text=f"{name}  ·  {detail}")
             if key in RECOMMENDED[mode]:
                 recommended_icons[key].grid(row=row, column=1, sticky="w", padx=(0, 6))
@@ -291,6 +306,8 @@ def main():
             reasons[key].configure(text=reason)
             reasons[key].grid(row=row, column=3, sticky="w")
         chosen_apps = [key for key in available if selections[key].get()]
+        count = f"{visible} shown" if visible else "No apps match this view"
+        filter_status.set(f"{count} · {len(chosen_apps)} selected")
         app_cost.set(size_summary(chosen_apps))
         base_cost.set(storage_summary(mode, chosen_apps))
         if available:
@@ -301,6 +318,7 @@ def main():
     busy = False
     profile.trace_add("write", update_profile)
     query.trace_add("write", update_profile)
+    app_filter.trace_add("write", update_profile)
     update_profile()
     actions = tk.Frame(frame, bg=t.BG)
     actions.pack(side="bottom", fill="x", pady=(8, 0))
