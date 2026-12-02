@@ -210,7 +210,7 @@ unsquashfs -f -no-progress -processors 2 -excludes -d "$target" "$payload" opt/a
 stage 'Configuring the installation profile'
 if [[ "$profile" != console ]]; then
     # The installer can carry newer sign-in styling than its embedded desktop payload.
-    for path in usr/share/themes/Ace-Greeter/gtk-3.0/{gtk.css,ace-wordmark.svg} \
+    for path in usr/share/themes/Ace-Greeter/gtk-3.0/{gtk.css,ace-os-wordmark.svg} \
                 usr/share/backgrounds/ace-os/sign-in.png \
                 etc/lightdm/lightdm-gtk-greeter.conf.d/60-ace-style.conf; do
         if [[ -f "/$path" ]]; then

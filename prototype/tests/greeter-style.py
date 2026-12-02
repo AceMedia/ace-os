@@ -5,6 +5,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+from xml.etree import ElementTree
 from unittest.mock import patch
 
 import gi
@@ -20,9 +21,12 @@ with tempfile.TemporaryDirectory() as temporary:
     root = Path(temporary)
     subprocess.run(["bash", str(repo / "scripts/install-greeter-style.sh"), str(root)], check=True)
     css = root / "usr/share/themes/Ace-Greeter/gtk-3.0/gtk.css"
-    wordmark = css.with_name("ace-wordmark.svg")
-    assert hashlib.sha256(wordmark.read_bytes()).hexdigest() == (
-        "d8ff3a52766d881a0a2c21eae5504cd522e4c557b905ae0531618c3af1f99237"
+    wordmark = css.with_name("ace-os-wordmark.svg")
+    mark = ElementTree.parse(wordmark).getroot()
+    assert mark.find("{*}text").text == "OS"
+    ace = next(line for line in wordmark.read_bytes().splitlines() if line.startswith(b"<path "))
+    assert hashlib.sha256(ace).hexdigest() == (
+        "f83e31525f64c439626818d3a44788ed169ee95a1770f53c11e7a68f08a2b247"
     )
     errors = []
     provider = Gtk.CssProvider()

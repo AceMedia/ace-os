@@ -6,10 +6,10 @@
   color: #f6f1f7;
 }
 #login_window {
-  background-image: url("ace-wordmark.svg");
+  background-image: url("ace-os-wordmark.svg");
   background-position: center 14px;
   background-repeat: no-repeat;
-  background-size: 128px 74px;
+  background-size: 226px 74px;
 }
 #login_box { margin-top: 104px; }
 #panel_window {
