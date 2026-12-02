@@ -40,12 +40,15 @@ install -Dm644 "$repo/prototype/brand/openbox-themerc" root/usr/share/themes/Ace
 install -m644 "$repo"/prototype/brand/openbox-buttons/*.xbm root/usr/share/themes/Ace/openbox-3/
 sed -i '/<theme>/,/<\/theme>/s@<name>[^<]*</name>@<name>Ace</name>@' root/etc/xdg/openbox/rc.xml
 sed -i '\|/var/lib/openbox/debian-menu.xml|d' root/etc/xdg/openbox/rc.xml
+# The desktop and lightweight launcher share the native graphics stack.
+# Only the optional gaming build needs the extra i386 driver.
+desktop_packages=(python3-venv python3-pil.imagetk mesa-vulkan-drivers vulkan-tools)
 if [[ ! -x root/usr/bin/picom || ! -x root/usr/bin/gh ]] ||
-   [[ $(chroot root dpkg-query -W -f '${Status}\n' python3-venv python3-pil.imagetk 2>/dev/null |
-        grep -cx 'install ok installed') != 2 ]]; then
+   [[ $(chroot root dpkg-query -W -f '${Status}\n' "${desktop_packages[@]}" 2>/dev/null |
+        grep -cx 'install ok installed') != ${#desktop_packages[@]} ]]; then
     cp -L /etc/resolv.conf root/etc/resolv.conf
     chroot root apt-get -o Acquire::Check-Valid-Until=false update
-    chroot root env DEBIAN_FRONTEND=noninteractive apt-get -y --no-install-recommends install picom gh python3-venv python3-pil.imagetk
+    chroot root env DEBIAN_FRONTEND=noninteractive apt-get -y --no-install-recommends install picom gh "${desktop_packages[@]}"
     chroot root apt-get clean
     : >root/etc/resolv.conf
 fi
@@ -70,7 +73,7 @@ if [[ ${ACE_GAMING:-0} == 1 ]]; then
     chroot root apt-get -o Acquire::Check-Valid-Until=false update
     chroot root env DEBIAN_FRONTEND=noninteractive apt-get -y --no-install-recommends install \
         steam-installer steam-libs-i386:i386 \
-        mesa-vulkan-drivers mesa-vulkan-drivers:i386 vulkan-tools
+        mesa-vulkan-drivers:i386
     chroot root apt-get clean
     chroot root dpkg-query -W >root/opt/ace-os/gaming-packages.tsv
     rm -f root/usr/sbin/policy-rc.d

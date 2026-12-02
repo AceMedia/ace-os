@@ -37,9 +37,13 @@ def vulkan_status():
     if probe is None:
         return "Install vulkan-tools to check this session’s Vulkan devices."
     try:
+        # The summary needs device enumeration only. Avoid probing presentation
+        # surfaces here, particularly on virtual or disconnected displays.
+        env = {key: value for key, value in os.environ.items()
+               if key not in ("DISPLAY", "WAYLAND_DISPLAY")}
         result = subprocess.run([probe, "--summary"], timeout=5, check=True,
                                 capture_output=True, text=True, errors="replace",
-                                env={**os.environ, "LC_ALL": "C"})
+                                env={**env, "LC_ALL": "C"})
     except subprocess.TimeoutExpired:
         return "The Vulkan probe timed out."
     except (OSError, subprocess.CalledProcessError):
@@ -57,7 +61,7 @@ def vulkan_status():
         api = f" · Vulkan {version}" if version else ""
         rows.append(f"{labels.get(kind, 'Device type unknown')} · {fields['deviceName']}{api}")
     if not rows:
-        return "No usable Vulkan device was reported in this session."
+        return "The Vulkan loader reported no devices in this session."
     if len(rows) > 3:
         rows = [*rows[:3], f"{len(rows) - 3} more Vulkan devices"]
     return "\n".join(rows)
@@ -100,22 +104,27 @@ def open_status(parent):
     render = render_devices()
     rows = [
         ("Platform", f"{arch}  /  Python {platform.python_version()}"),
+        ("Vulkan devices", "Checking the Vulkan loader…"),
         ("Graphics devices", "\n".join(render) or "No DRM render device found."),
         ("PyPI", "Available in a project virtual environment on all profiles with Python and pip."),
         ("piwheels", "Eligible for opt-in installs in a virtual environment" if piwheels_eligible()
          else "Unavailable for this OS, architecture or Python version"),
         ("Steam", "Client found" if shutil.which("steam") else "Client absent from this live image"),
-        ("Vulkan devices", "Checking the Vulkan loader…"),
     ]
-    for title, detail in rows:
-        card = tk.Frame(frame, bg=t.PANEL, padx=14, pady=10)
-        card.pack(fill="x", pady=4)
-        tk.Label(card, text=title, bg=t.PANEL, fg=t.CYAN, font=(t.BODY, 15)).pack(anchor="w")
-        detail_label = tk.Label(card, text=detail, bg=t.PANEL, fg=t.INK, font=(t.BODY, 12),
-                                wraplength=min(605, window.winfo_screenwidth() - 58), justify="left")
-        detail_label.pack(anchor="w")
+    details = tk.Frame(frame, bg=t.PANEL, padx=10, pady=6)
+    details.pack(fill="x")
+    details.columnconfigure(1, weight=1)
+    for row, (title, detail) in enumerate(rows):
+        tk.Label(details, text=title, bg=t.PANEL, fg=t.CYAN, font=(t.BODY, 12)).grid(
+            row=row, column=0, sticky="nw", padx=(0, 10), pady=4)
+        detail_label = tk.Label(details, text=detail, bg=t.PANEL, fg=t.INK, font=(t.BODY, 12),
+                                anchor="nw", justify="left", wraplength=450)
+        detail_label.grid(row=row, column=1, sticky="ew", pady=4)
+        detail_label.bind("<Configure>", lambda event: event.widget.configure(
+            wraplength=max(1, event.width - 4)))
         if title == "Vulkan devices":
             populate_vulkan(detail_label, window)
+
 
 
 if __name__ == "__main__":
