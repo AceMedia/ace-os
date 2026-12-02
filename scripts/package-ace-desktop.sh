@@ -27,6 +27,7 @@ Version: $version
 Architecture: all
 Maintainer: AceMedia
 Depends: systemd-timesyncd | time-daemon, python3-tk, wmctrl, x11-utils, x11-xserver-utils
+Recommends: xcape
 Recommends: python3-pil.imagetk
 Suggests: python3-yaml, poppler-utils, ffmpeg, python3-gi, python3-gi-cairo, gir1.2-gtk-3.0, gir1.2-vte-2.91
 Description: Ace AIO OS desktop applications and settings

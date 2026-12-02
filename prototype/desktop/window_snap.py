@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import re
 import shlex
+import socket
 import subprocess
 import sys
 import tempfile
@@ -20,6 +21,7 @@ def bindings(source):
     keys = set()
     edits = []
     keyboard_end = None
+    files_action = f'<action name="Execute"><command>python3 {escape(command)} files</command></action>'
 
     def start(name, attrs):
         if name == "keybind" and stack and stack[-1][0] == "keyboard":
@@ -32,6 +34,11 @@ def bindings(source):
         offset = parser.CurrentByteIndex
         if name == "keyboard" and source[offset:].startswith(b"</keyboard>"):
             keyboard_end = offset
+        if name == "keybind" and attrs.get("key", "").lower() == "w-e":
+            content_start = source.index(b">", start_at) + 1
+            # Replace only the distro's stock Konqueror launcher.
+            if b"<command>kfmclient openProfile filemanagement</command>" in source[content_start:offset]:
+                edits.append((content_start, offset, files_action.encode()))
         if name != "mousebind" or not stack or stack[-1][0] != "context":
             return
         if (stack[-1][1].get("name", "").lower() != "titlebar"
@@ -42,12 +49,26 @@ def bindings(source):
         if re.fullmatch(rb"""\s*<action\s+name=(["'])Move\1\s*/>\s*""", inner, re.I):
             # Execute before Move: Openbox cancels an existing move grab before launching a process.
             action = f'<action name="Execute"><command>python3 {escape(command)} drop $wid</command></action>'
-            edits.append((content_start, action.encode()))
+            edits.append((content_start, content_start, action.encode()))
 
     parser.StartElementHandler = start
     parser.EndElementHandler = end
     parser.Parse(source, True)
     if keyboard_end is not None:
+        defaults = (
+            ("A-Tab", '<action name="NextWindow"/>'),
+            ("A-S-Tab", '<action name="PreviousWindow"/>'),
+            ("A-F4", '<action name="Close"/>'),
+            ("W-d", '<action name="ToggleShowDesktop"/>'),
+            ("W-e", files_action),
+            ("C-S-XF86LaunchA", f'<action name="Execute"><command>python3 {escape(command)} start</command></action>'),
+            ("W-space", f'<action name="Execute"><command>python3 {escape(command)} start</command></action>'),
+        )
+        for key, action in defaults:
+            aliases = {key.lower(), key.lower().replace("w-", "super-"),
+                       key.lower().replace("w-", "mod4-"), key.lower().replace("a-", "alt-")}
+            if not keys.intersection(aliases):
+                edits.append((keyboard_end, keyboard_end, f'<keybind key="{key}">{action}</keybind>\n  '.encode()))
         for side in ("Left", "Right"):
             if keys.intersection(f"{modifier}-{side.lower()}" for modifier in ("w", "super", "mod4")):
                 continue
@@ -55,9 +76,9 @@ def bindings(source):
             binding = (f'<keybind key="W-{side}"><action name="Unmaximize"/>'
                        f'<action name="MoveResizeTo"><x>{x}</x><y>0</y><width>1/2</width>'
                        '<height>100%</height></action></keybind>\n  ')
-            edits.append((keyboard_end, binding.encode()))
-    for offset, fragment in sorted(edits, reverse=True):
-        source = source[:offset] + fragment + source[offset:]
+            edits.append((keyboard_end, keyboard_end, binding.encode()))
+    for start_at, end_at, fragment in sorted(edits, reverse=True):
+        source = source[:start_at] + fragment + source[end_at:]
     return source
 
 
@@ -206,7 +227,39 @@ def drop(window_id):
     output("wmctrl", "-ir", wid, "-e", f"1,{x},{y},{width},{height}")
 
 
-if __name__ == "__main__":
+def shortcut_address():
+    return f"\0ace-shortcuts-{os.getuid()}-{os.environ.get('DISPLAY', '')}"
+
+
+def listen_shortcuts(root, actions):
+    channel = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+    channel.setsockopt(socket.SOL_SOCKET, socket.SO_PASSCRED, 1)
+    try:
+        channel.bind(shortcut_address())
+    except OSError:
+        channel.close()
+        raise
+
+    def receive(*_):
+        data, credentials, _, _ = channel.recvmsg(16, socket.CMSG_SPACE(12))
+        for level, kind, value in credentials:
+            if level == socket.SOL_SOCKET and kind == socket.SCM_CREDENTIALS and len(value) >= 12:
+                if int.from_bytes(value[4:8], sys.byteorder) == os.getuid() and data in actions:
+                    actions[data]()
+                return
+
+    root.tk.createfilehandler(channel, 2, receive)
+    root.ace_shortcut_channel = channel
+
+
+def send_shortcut(name):
+    with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as channel:
+        channel.sendto(name.encode("ascii"), shortcut_address())
+
+
+if __name__ == "__main__" and sys.argv[1:] in (["start"], ["files"]):
+    send_shortcut(sys.argv[1])
+elif __name__ == "__main__":
     if len(sys.argv) == 3 and sys.argv[1] == "drop":
         try:
             drop(int(sys.argv[2]))

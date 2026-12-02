@@ -1,5 +1,6 @@
 """Run under isolated Xvfb. Exercise a real Openbox WM, XTEST input and EWMH struts."""
 import os
+import shutil
 import sys
 from pathlib import Path
 import subprocess
@@ -71,6 +72,24 @@ with tempfile.TemporaryDirectory() as folder:
         snap.install()
         assert config.read_bytes() == updated and snap.bindings(updated) == updated
         time.sleep(.25)
+        actions = []
+        snap.listen_shortcuts(root, {b"start": lambda: actions.append("start"),
+                                      b"files": lambda: actions.append("files")})
+        run("xdotool", "key", "super+space")
+        until(lambda: actions == ["start"])
+        run("xdotool", "key", "super+e")
+        until(lambda: actions == ["start", "files"])
+        if shutil.which("xcape"):
+            xcape = subprocess.Popen(["xcape", "-d", "-t", "500", "-e", "Super_L=Control_L|Shift_L|XF86LaunchA"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            try:
+                time.sleep(.2)
+                run("xdotool", "key", "super+e")
+                until(lambda: actions == ["start", "files", "files"])
+                run("xdotool", "key", "Super_L")
+                until(lambda: actions == ["start", "files", "files", "start"])
+            finally:
+                xcape.terminate()
+                xcape.wait(timeout=4)
         panel = tk.Toplevel(root)
         panel.title("Ace snap test panel")
         panel.attributes("-type", "dock")
@@ -88,6 +107,10 @@ with tempfile.TemporaryDirectory() as folder:
             root.update()
             wid = run("xdotool", "search", "--name", f"^Ace snap test {i}$").splitlines()[-1]
             windows.append((win, wid))
+        run("xdotool", "windowactivate", "--sync", windows[0][1], "key", "alt+Tab")
+        until(lambda: run("xdotool", "getactivewindow") == windows[1][1])
+        run("xdotool", "key", "alt+shift+Tab")
+        until(lambda: run("xdotool", "getactivewindow") == windows[0][1])
         for i, (win, wid) in enumerate(windows):
             run("wmctrl", "-ir", hex(int(wid)), "-b", "add,maximized_horz,maximized_vert")
             until(lambda: frame(win, wid) == (0, 0, 1000, 660))

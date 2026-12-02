@@ -62,27 +62,45 @@ def write(data):
             Path(f.name).unlink(missing_ok=True)
 
 
-def layouts():
-    result = {}
+def keyboard_catalogue(section):
+    result = []
     try:
         active = False
         for line in LAYOUTS.read_text().splitlines():
             if line.startswith("!"):
-                active = line.strip() == "! layout"
+                active = line.strip() == f"! {section}"
             elif active and line.strip():
                 key, description = line.strip().split(None, 1)
-                result[key] = description
+                result.append((key, description))
     except (OSError, ValueError):
         pass
     return result
 
 
+def layouts():
+    return {
+        key: description for key, description in keyboard_catalogue("layout")
+    }
+
+
+def models():
+    return {key: description for key, description in keyboard_catalogue("model")}
+
+
+def variants(layout):
+    prefix = f"{layout}: "
+    return {"": "Default", **{key: description.removeprefix(prefix)
+                              for key, description in keyboard_catalogue("variant")
+                              if description.startswith(prefix)}}
+
+
 def keyboard():
     current = {}
     try:
-        m = re.search(r"^layout:\s*(\S+)", command("setxkbmap", "-query"), re.M)
-        if m:
-            current["layout"] = m[1]
+        query = command("setxkbmap", "-query")
+        current.update(re.findall(r"^(model|layout|variant):[ \t]*(.*)$", query, re.M))
+        if "layout" in current:
+            current.setdefault("variant", "")
     except (OSError, subprocess.SubprocessError):
         pass
     try:
@@ -129,11 +147,19 @@ def pointers():
 
 
 def set_keyboard(values):
-    if "layout" in values:
-        layout = values["layout"]
+    if {"model", "layout", "variant"} & values.keys():
+        live = keyboard()
+        layout = values.get("layout", live.get("layout"))
+        variant = values.get("variant", "" if "layout" in values else live.get("variant", ""))
+        model = values.get("model", live.get("model"))
         if not isinstance(layout, str) or layout not in layouts():
             raise ValueError("Select an available keyboard layout.")
-        command("setxkbmap", "-layout", layout, "-variant", "")
+        if not isinstance(variant, str) or variant not in variants(layout):
+            raise ValueError("Select a variant available for this layout.")
+        if "model" in values and (not isinstance(model, str) or model not in models()):
+            raise ValueError("Select an available keyboard model.")
+        args = ("-model", model) if model else ()
+        command("setxkbmap", *args, "-layout", layout, "-variant", variant)
     if "delay" in values or "rate" in values:
         delay, rate = values.get("delay"), values.get("rate")
         if not (isinstance(delay, int) and isinstance(rate, int) and 100 <= delay <= 2000 and 1 <= rate <= 100):
@@ -204,12 +230,48 @@ def populate(parent, tab):
     def field(frame, row, text, control):
         tk.Label(frame, text=text, anchor="w").grid(row=row, column=0, sticky="w", padx=(0,8), pady=2)
         control.grid(row=row, column=1, sticky="ew", pady=2)
-    field(keys, 0, "Layout", ttk.Combobox(keys, textvariable=layout, values=list(layout_choices),
-                                         state="readonly" if "layout" in current else "disabled"))
+    model_choices = {f"{description} ({code})": code for code, description in models().items()}
+    model = tk.StringVar(value=next((label for label, code in model_choices.items()
+                                    if code == current.get("model")), current.get("model", "")))
+    field(keys, 0, "Keyboard model", ttk.Combobox(keys, textvariable=model, values=list(model_choices),
+                                                 state="readonly" if "layout" in current else "disabled"))
+    layout_control = ttk.Combobox(keys, textvariable=layout, values=list(layout_choices),
+                                   state="readonly" if "layout" in current else "disabled")
+    field(keys, 1, "Regional layout", layout_control)
+    variant = tk.StringVar()
+    variant_choices = {}
+    variant_control = ttk.Combobox(keys, textvariable=variant, state="readonly")
+    field(keys, 2, "Layout variant", variant_control)
+
+    def refresh_variants(*_):
+        selected = layout_choices.get(layout.get())
+        variant_choices.clear()
+        variant_choices.update({description: code for code, description in variants(selected).items()})
+        variant_control.configure(values=list(variant_choices), state="readonly" if selected else "disabled")
+        preferred = current.get("variant", "") if selected == current.get("layout") else ""
+        variant.set(next((label for label, code in variant_choices.items() if code == preferred), "Default"))
+
+    layout.trace_add("write", refresh_variants)
+    refresh_variants()
     for row, (label, variable, key) in enumerate((("Repeat delay (ms)", delay, "delay"),
-                                                  ("Repeat rate (per second)", rate, "rate")), 1):
+                                                  ("Repeat rate (per second)", rate, "rate")), 3):
         field(keys, row, label, ttk.Entry(keys, textvariable=variable,
                                           state="normal" if key in current else "disabled"))
+    field(keys, 5, "Try Shift+2 and Shift+'", ttk.Entry(keys))
+    tk.Label(keys, text="For a UK Surface Type Cover, choose English (UK) with the default variant. "
+                        "For UK Mac punctuation, use the Generic PC model with the Macintosh variant.",
+             wraplength=460, justify="left").grid(row=6, columnspan=2, sticky="w", pady=4)
+
+    shortcuts = tk.LabelFrame(body, text="Desktop shortcuts", padx=8, pady=6)
+    shortcuts.pack(fill="x", pady=4)
+    for keys_text, action in (
+        ("Alt+Tab / Alt+Shift+Tab", "Switch apps forwards or backwards"),
+        ("Alt+F4", "Close the active window"),
+        ("Windows / Super+Space", "Open Start"),
+        ("Super+E / Super+D", "Open Ace Files / show the desktop"),
+        ("Super+Left / Super+Right", "Snap the active window"),
+    ):
+        tk.Label(shortcuts, text=f"{keys_text}  ·  {action}", anchor="w").pack(fill="x")
 
     box = tk.LabelFrame(body, text="Mouse, touchpad and trackpad", padx=8, pady=6)
     box.pack(fill="x", pady=4)
@@ -266,6 +328,12 @@ def populate(parent, tab):
             selected_layout = layout_choices.get(layout.get())
             if selected_layout is not None and selected_layout != current.get("layout"):
                 changed["layout"] = selected_layout
+            selected_model = model_choices.get(model.get())
+            selected_variant = variant_choices.get(variant.get())
+            if selected_model and selected_model != current.get("model"):
+                changed["model"] = selected_model
+            if selected_variant is not None and ("layout" in changed or selected_variant != current.get("variant")):
+                changed["variant"] = selected_variant
             if "delay" in current and (delay.get(), rate.get()) != (str(current["delay"]), str(current["rate"])):
                 changed.update(delay=int(delay.get()), rate=int(rate.get()))
             saved = read()

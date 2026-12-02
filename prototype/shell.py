@@ -206,7 +206,23 @@ root.bind("<Control-comma>", lambda _: settings.open_settings(root, persistent))
 root.bind("<Control-period>", lambda _: store.open_store(root))
 if restored_resolution and shutil.which("xrefresh"):
     root.after(800, lambda: subprocess.Popen(["xrefresh"]))
-root.mainloop()
+super_key = None
+try:
+    window_snap.listen_shortcuts(root, {b"start": show_apps, b"files": lambda: files.open_files(root)})
+except OSError as error:
+    print(f"Ace desktop shortcuts: {error}", flush=True)
+else:
+    if shutil.which("xcape"):
+        try:
+            super_key = subprocess.Popen(["xcape", "-d", "-t", "500", "-e", "Super_L=Control_L|Shift_L|XF86LaunchA"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except OSError as error:
+            print(f"Ace Start key: {error}", flush=True)
+try:
+    root.mainloop()
+finally:
+    if super_key is not None and super_key.poll() is None:
+        super_key.terminate()
+        super_key.wait()
 if getattr(root, "ace_apply_update", False):
     # exec keeps the session supervisor and independent applications in place.
     capture = getattr(panel_window, "ace_capture", None)
