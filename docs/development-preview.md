@@ -41,6 +41,6 @@ needs a usable local account before testing authenticated console access.
 
 ## Host checks for an installer candidate
 
-I run `bash scripts/check-preview-host.sh` from a Linux checkout with Python Tk, Xvfb, Xauth and X11 input tools installed. It opens a private display when DISPLAY is unset. I use that mode for input checks so the fixtures only touch the test display. GitHub runs the same command on pushes to main and pull requests.
+I run `bash scripts/check-preview-host.sh` from a Linux checkout with Python Tk, Xvfb, Xauth and X11 input tools installed. It opens a private display so input fixtures never need my normal desktop. GitHub runs the same command on pushes to main and pull requests.
 
 I record the installer image hash and boot that exact candidate in a UEFI guest before releasing it. I review a disposable target, cancel once and compare its hash. I then install to a disposable target, detach the live media and sign in with the new account. I check Recovery with a hardware read-only fixture and a separate writable backup, then verify the backup and confirm the source hash. I record Utilities, networking and signed updates separately. The physical Surface remains its own check in #39.
