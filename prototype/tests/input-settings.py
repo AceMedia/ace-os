@@ -22,6 +22,13 @@ with tempfile.TemporaryDirectory() as temp, patch.object(Path, "home", return_va
         prefs.command("xinput","set-prop",*args,xid,prop,"0")
     prefs.command("xinput", "set-prop", "--type=int", "--format=8", xid, prefs.PROFILE_AVAILABLE, "1", "1", "1")
     prefs.command("xinput", "set-prop", "--type=int", "--format=8", xid, prefs.PROFILE_PROP, "1", "0", "0")
+    for key, (prop, offered, _, _) in prefs.METHODS.items():
+        values = ("1", "1") if key == "click" else ("1", "1", "0")
+        enabled = ("1", "0") if key == "click" else ("1", "0", "0")
+        for name, bits in ((prop, enabled), (offered, values), (f"{prop} Default", enabled)):
+            prefs.command("xinput", "set-prop", "--type=int", "--format=8", xid, name, *bits)
+    prefs.command("xinput", "set-prop", "--type=float", "--format=32", xid,
+                  "libinput Accel Speed Default", "0")
     prefs.populate(root,root)
     root.update()
     def walk(w):
@@ -41,8 +48,13 @@ with tempfile.TemporaryDirectory() as temp, patch.object(Path, "home", return_va
     submit=next(w for w in ws if isinstance(w,ttk.Button) and w["text"]=="APPLY INPUT SETTINGS")
     submit.invoke();root.update()
     assert prefs.keyboard() | dict(layout=newlayout, variant="",delay=480,rate=24) == prefs.keyboard()
-    assert prefs.pointers()[xid][1]==dict(speed=.55,left=1,tap=1,natural=1,tap_drag=1,typing_guard=1,
-                                           profile="Flat",profile_options=("Adaptive","Flat"),profile_width=3)
+    live = prefs.pointers()[xid][1]
+    assert all(live[key] == 1 for key in prefs.POINTER_LABELS)
+    assert live["speed"] == .55 and live["profile"] == "Flat"
+    assert live["click_options"] == ("Bottom corners", "Finger count")
+    assert live["scroll_options"] == ("Two fingers", "Edge", "Off")
+    next(w for w in ws if isinstance(w, ttk.Button) and w["text"] == "COPY DEVICE SETTINGS").invoke()
+    assert "Xvfb mouse" in root.clipboard_get()
     assert prefs.read()["keyboard"]==dict(layout=newlayout,variant="",delay=480,rate=24)
     prefs.set_keyboard(dict(model="pc105", layout="gb", variant=""))
     mapping = lambda: next(line.split("=")[1].split() for line in prefs.command("xmodmap", "-pke").splitlines()
@@ -61,5 +73,27 @@ with tempfile.TemporaryDirectory() as temp, patch.object(Path, "home", return_va
     assert prefs.profile_bits("libinput Accel Profile Enabled (50): 0, 1", prefs.PROFILE_PROP) == (0, 1)
     assert prefs.pointers()[xid][1]["tap"]==1
     assert prefs.pointers()[xid][1]["tap_drag"] == prefs.pointers()[xid][1]["typing_guard"] == 1
+    def button(label):
+        return next(w for w in ws if isinstance(w, ttk.Button) and w["text"] == label)
+
+    button("STEADY TAP PRESET").invoke()
+    submit.invoke()
+    assert prefs.pointers()[xid][1]["speed"] == -.35
+    button("DRIVER DEFAULTS").invoke()
+    submit.invoke()
+    assert prefs.pointers()[xid][1]["speed"] == 0
+    prefs.set_pointer(xid, live, {"click": "Finger count", "scroll": "Off"})
+    assert prefs.pointers()[xid][1]["click"] == "Finger count"
+    assert prefs.pointers()[xid][1]["scroll"] == "Off"
+    target = next(w for w in ws if isinstance(w, tk.Canvas)
+                                      and isinstance(w.master, tk.LabelFrame)
+                                      and w.master["text"] == "Pointer click test")
+    target.event_generate("<ButtonPress-1>", x=20, y=20)
+    target.event_generate("<ButtonRelease-1>", x=24, y=18)
+    assert any("+4, -2 px" in root.getvar(w["textvariable"])
+               for w in target.master.winfo_children() if isinstance(w, tk.Label))
+    prefs.write({"devices": {"Xvfb mouse": {"click": "Unsupported saved method", "tap": 0}}})
+    assert prefs.restore(), "A failed saved property should be reported"
+    assert prefs.pointers()[xid][1]["tap"] == 0, "Remaining settings should still restore"
     root.destroy()
 print("Native X settings changed from Tk and restored; fixture XInput properties verified")

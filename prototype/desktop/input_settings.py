@@ -13,17 +13,29 @@ from . import theme, touch_layout
 PROPERTIES = {"speed": "libinput Accel Speed", "left": "libinput Left Handed Enabled",
               "tap": "libinput Tapping Enabled", "natural": "libinput Natural Scrolling Enabled",
               "tap_drag": "libinput Tapping Drag Enabled",
+              "drag_lock": "libinput Tapping Drag Lock Enabled",
+              "middle": "libinput Middle Emulation Enabled",
+              "horizontal": "libinput Horizontal Scroll Enabled",
               "typing_guard": "libinput Disable While Typing Enabled"}
 POINTER_LABELS = {
     "left": "Left-handed buttons",
     "tap": "Tap to click",
     "natural": "Natural scrolling",
     "tap_drag": "Tap and drag",
+    "drag_lock": "Keep dragging when lifting a finger",
+    "middle": "Middle click with both buttons",
+    "horizontal": "Horizontal scrolling",
     "typing_guard": "Disable the touchpad while typing",
 }
 PROFILES = ("Adaptive", "Flat", "Custom")
 PROFILE_PROP = "libinput Accel Profile Enabled"
 PROFILE_AVAILABLE = "libinput Accel Profiles Available"
+METHODS = {
+    "click": ("libinput Click Method Enabled", "libinput Click Methods Available",
+              ("Bottom corners", "Finger count"), "Physical click method"),
+    "scroll": ("libinput Scroll Method Enabled", "libinput Scroll Methods Available",
+               ("Two fingers", "Edge", "Button"), "Scroll method"),
+}
 LAYOUTS = Path("/usr/share/X11/xkb/rules/base.lst")
 
 
@@ -117,6 +129,11 @@ def profile_bits(raw, key):
     return tuple(map(int, match[1].split(","))) if match else ()
 
 
+def scalar_property(raw, prop):
+    value = re.search(r"^\s*" + re.escape(prop) + r" \(\d+\):[ \t]*(-?[\d.]+)[ \t]*$", raw, re.M)
+    return value[1] if value else None
+
+
 def pointers():
     result = {}
     for line in command("xinput", "--list", "--short").splitlines():
@@ -128,19 +145,37 @@ def pointers():
             raw = command("xinput", "list-props", xid)
         except (OSError, subprocess.SubprocessError):
             continue
-        props = {}
+        props, defaults = {}, {}
         for key, prop in PROPERTIES.items():
-            value = re.search(r"^\s*" + re.escape(prop) + r" \(\d+\):\s*(-?[\d.]+)\s*$", raw, re.M)
-            if value:
-                props[key] = float(value[1]) if key == "speed" else int(value[1])
-        enabled, offered = (profile_bits(raw, key) for key in (PROFILE_PROP, PROFILE_AVAILABLE))
-        if enabled and len(enabled) == len(offered) and sum(enabled) == 1:
-            options = tuple(name for name, supported in zip(PROFILES, offered) if supported and name != "Custom")
-            current = PROFILES[enabled.index(1)]
+            convert = float if key == "speed" else int
+            current = scalar_property(raw, prop)
+            default = scalar_property(raw, f"{prop} Default")
+            if current is not None:
+                props[key] = convert(current)
+                if default is not None:
+                    defaults[key] = convert(default)
+        for key, (prop, offered_prop, labels, _) in {
+                **METHODS, "profile": (PROFILE_PROP, PROFILE_AVAILABLE, PROFILES, "Pointer acceleration")
+        }.items():
+            enabled, offered = (profile_bits(raw, name) for name in (prop, offered_prop))
+            if not enabled or len(enabled) != len(offered) or len(enabled) > len(labels) or sum(enabled) > 1:
+                continue
+            options = tuple(label for label, supported in zip(labels, offered)
+                            if supported and label != "Custom")
+            if key == "scroll":
+                options += ("Off",)
+            current = labels[enabled.index(1)] if sum(enabled) == 1 else "Off"
             if len(options) > 1 and current in options:
-                props["profile"] = current
-                props["profile_options"] = options
-                props["profile_width"] = len(enabled)
+                props[key] = current
+                props[f"{key}_options"] = options
+                props[f"{key}_width"] = len(enabled)
+                default = profile_bits(raw, f"{prop} Default")
+                if len(default) == len(enabled) and sum(default) <= 1:
+                    choice = labels[default.index(1)] if sum(default) else "Off"
+                    if choice in options:
+                        defaults[key] = choice
+        if defaults:
+            props["defaults"] = defaults
         if props:
             result[xid] = (name, props)
     return result
@@ -171,11 +206,12 @@ def set_pointer(xid, available, values):
     for key, value in values.items():
         if key not in available:
             continue
-        if key == "profile":
-            if value not in available.get("profile_options", ()):
-                raise ValueError("Choose an acceleration profile offered by this device.")
-            bits = tuple(str(int(name == value)) for name in PROFILES[:available["profile_width"]])
-            command("xinput", "set-prop", xid, PROFILE_PROP, *bits)
+        if key == "profile" or key in METHODS:
+            if value not in available.get(f"{key}_options", ()):
+                raise ValueError("Choose a setting offered by this device.")
+            prop, _, labels, _ = METHODS.get(key, (PROFILE_PROP, PROFILE_AVAILABLE, PROFILES, ""))
+            bits = tuple(str(int(label == value)) for label in labels[:available[f"{key}_width"]])
+            command("xinput", "set-prop", xid, prop, *bits)
             continue
         if key not in PROPERTIES or key not in available:
             continue
@@ -200,7 +236,11 @@ def restore():
             for xid, (name, available) in pointers().items():
                 values = saved["devices"].get(name)
                 if isinstance(values, dict):
-                    set_pointer(xid, available, values)
+                    for key, value in values.items():
+                        try:
+                            set_pointer(xid, available, {key: value})
+                        except (OSError, ValueError, subprocess.SubprocessError) as exc:
+                            errors.append(f"{name}: {exc}")
         except (OSError, ValueError, subprocess.SubprocessError) as exc:
             errors.append(str(exc))
     return errors
@@ -309,19 +349,48 @@ def populate(parent, tab):
                 tk.Label(options, text="Pointer speed").pack(anchor="w")
                 tk.Scale(options, from_=-1, to=1, resolution=.05, orient="horizontal",
                          variable=variable).pack(fill="x")
-            elif key == "profile":
+            elif key == "profile" or key in METHODS:
                 variable = tk.StringVar(value=value)
-                tk.Label(options, text="Pointer acceleration").pack(anchor="w")
-                ttk.Combobox(options, textvariable=variable, values=available["profile_options"],
+                label = METHODS[key][3] if key in METHODS else "Pointer acceleration"
+                tk.Label(options, text=label).pack(anchor="w")
+                ttk.Combobox(options, textvariable=variable, values=available[f"{key}_options"],
                              state="readonly").pack(fill="x")
-                tk.Label(options, text="Flat keeps the same sensitivity as you move faster.",
-                         wraplength=400, justify="left").pack(anchor="w")
             elif key in POINTER_LABELS:
                 variable = tk.IntVar(value=value)
                 tk.Checkbutton(options, text=POINTER_LABELS[key], variable=variable).pack(anchor="w")
             else:
                 continue
             variables[key] = variable
+
+        def select_values(values, note):
+            for key, value in values.items():
+                if key in variables:
+                    variables[key].set(value)
+            message.set(note)
+
+        if "tap" in variables and "speed" in variables:
+            trial = {"tap": 1, "speed": -.35}
+            if "Flat" in available.get("profile_options", ()):
+                trial["profile"] = "Flat"
+            theme.secondary_button(options, text="Steady tap preset", command=lambda: select_values(
+                trial, "Apply to try slower movement and lighter taps. Compare with a physical press."
+            )).pack(anchor="w", pady=3)
+        def copy_device_settings():
+            _, name, current = populated[device.get()]
+            report = [name, f"Kernel {os.uname().release}"]
+            keys = {"speed": "Pointer speed", "profile": "Pointer acceleration",
+                    **{key: data[3] for key, data in METHODS.items()}, **POINTER_LABELS}
+            report.extend(f"{label}: {current[key]}" for key, label in keys.items() if key in current)
+            parent.clipboard_clear()
+            parent.clipboard_append("\n".join(report))
+            message.set("Current device settings copied.")
+
+        theme.secondary_button(options, text="Copy device settings",
+                               command=copy_device_settings).pack(anchor="w", pady=3)
+        if available.get("defaults"):
+            theme.secondary_button(options, text="Driver defaults", command=lambda: select_values(
+                available["defaults"], "Driver defaults selected. Apply to use them."
+            )).pack(anchor="w", pady=3)
 
     def refresh():
         selected = device.get()
@@ -375,6 +444,37 @@ def populate(parent, tab):
     theme.primary_button(actions,text="Apply input settings",command=apply_changes).pack(side="left")
     theme.secondary_button(actions,text="Refresh devices",command=refresh).pack(side="left", padx=5)
     tk.Label(body,textvariable=message,anchor="w",justify="left",wraplength=480).pack(fill="x")
+    test = tk.LabelFrame(body, text="Pointer click test", padx=8, pady=6)
+    test.pack(fill="x", pady=4)
+    test_result = tk.StringVar(value="Place the pointer on the centre mark, then tap or press.")
+    target = tk.Canvas(test, height=76, highlightthickness=1, highlightbackground=theme.MUTED,
+                       bg=theme.PANEL)
+    target.pack(fill="x")
+    pressed = None
+
+    def draw_target(event):
+        target.delete("all")
+        x, y = event.width // 2, event.height // 2
+        target.create_oval(x-13, y-13, x+13, y+13, outline=theme.INK)
+        target.create_line(x-6, y, x+6, y, fill=theme.INK)
+        target.create_line(x, y-6, x, y+6, fill=theme.INK)
+
+    def click_start(event):
+        nonlocal pressed
+        pressed = (event.x, event.y)
+
+    def click_end(event):
+        if pressed is not None:
+            end_x = event.x - pressed[0]
+            end_y = event.y - pressed[1]
+            offset = round(((event.x - target.winfo_width() / 2) ** 2
+                            + (event.y - target.winfo_height() / 2) ** 2) ** .5)
+            test_result.set(f"Press to release: {end_x:+d}, {end_y:+d} px. Release was {offset} px from centre.")
+
+    target.bind("<Configure>", draw_target)
+    target.bind("<ButtonPress-1>", click_start)
+    target.bind("<ButtonRelease-1>", click_end)
+    tk.Label(test, textvariable=test_result, anchor="w", justify="left", wraplength=460).pack(fill="x")
     touch = tk.LabelFrame(body,text="Touchscreen",padx=8,pady=6); touch.pack(fill="x",pady=4)
     touch_layout.settings_controls(parent,touch)
     refresh()
