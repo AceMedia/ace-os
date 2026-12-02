@@ -2,5 +2,6 @@
 set -e
 mkdir -p /usr/share/ace-os
 dpkg-query -W -f='${binary:Package} ${Version}\n' > /usr/share/ace-os/packages.txt
+systemctl enable getty@tty3.service
 systemctl disable ssh.service || true
 rm -f /etc/ssh/ssh_host_*_key /etc/ssh/ssh_host_*_key.pub

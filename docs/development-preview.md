@@ -17,3 +17,16 @@ python3 scripts/check-desktop.py
 The check opens short-lived windows and uses a temporary folder. It exercises the Ace Files details view, light and dark colours, all three wallpaper pixel sizes, settings persistence and SHA-256 verification of a fixture. I ran it on Ubuntu 24.04 under WSLg. I use the same command on Linux with an X11 display.
 
 For boot, login, panel docking, the installer and block-device recovery, I build and boot the x64 image in QEMU. WSLg can show the widgets directly, but its window manager and display are different from Ace's. I use physical hardware for touch, tablet rotation, real displays and the Pi and uConsole radio and device-tree checks. [Image build and VM validation](vm-build-results.md)
+
+
+## Linux console fallback
+
+The desktop builds enable a real Linux login on VT3 independently of the
+desktop session. On a keyboard with access to the Linux display, press
+**Ctrl+Alt+F3** to reach it and sign in with a local account. Before switching,
+check Diagnostics for the current desktop VT. **Ctrl+Alt+F** followed by that
+VT number returns to the desktop. From a VM viewer, send the key combination
+to the guest using the viewer controls if the host intercepts it.
+
+The graphical Ace Terminal still runs inside the desktop. A new installation
+needs a usable local account before testing authenticated console access.

@@ -38,3 +38,23 @@ I trust the hosted key through image provisioning. The older VM-only key cannot 
 I rebooted the VM to confirm 0.1.1 was still installed, provisioned the hosted public key in the preview image, then installed 0.1.2 from Notifications and Ace Updates. After another reboot, Ace Updates reported 0.1.2 current. I opened Ace Files from the Skully Start button and checked the theme transition in both directions with Files open.
 
 The hosted archive advertises APT by-hash indexes. I publish the compressed and uncompressed package indexes under their signed SHA-256 and SHA-512 paths so a cached fixed-path index cannot be confused with the new release.
+
+
+## Renew on the signing host
+
+I keep a stable symlink to a versioned channel directory on the signing host.
+A daily job can invoke the renewal script with the current signing fingerprint
+and a separately provisioned public keyring. The job needs access to the
+existing signing agent. It can run unattended only when the signing agent is
+configured for that use.
+
+```bash
+ACE_CHANNEL_TRUST_KEYRING=/path/to/trusted-preview.gpg \
+    bash scripts/renew-ace-channel.sh /path/to/staging/current "$ACE_SIGNING_FINGERPRINT"
+```
+
+The script leaves fresh metadata alone. At three days of validity or less, it
+checks the current signature and signed package bytes, then creates a release
+with a fresh expiry and switches the local symlink. I publish the signed
+staging output to the HTTPS origin using the same versioned release process
+as a package update.

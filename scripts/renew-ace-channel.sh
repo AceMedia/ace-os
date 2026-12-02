@@ -2,7 +2,10 @@
 # Renew signed metadata in the channel staging directory. Pass a local, managed symlink.
 set -euo pipefail
 repo=$(cd "$(dirname "$0")" && pwd)
-[[ $# == 2 ]]
+if [[ $# != 2 ]]; then
+    echo "Usage: $0 active-channel-symlink signing-key-fingerprint" >&2
+    exit 2
+fi
 active=$(realpath -ms "$1")
 key=$2
 directory=$(dirname "$active")
@@ -12,7 +15,10 @@ flock 9
 previous=$(realpath -e "$active")
 [[ $(dirname "$previous") == "$directory" ]]
 inrelease="$previous/dists/preview/InRelease"
-release=$(gpgv --output - --keyring "$previous/ace-preview-keyring.gpg" "$inrelease")
+# Production jobs should pin a public keyring outside the published archive.
+trusted_keyring=${ACE_CHANNEL_TRUST_KEYRING:-"$previous/ace-preview-keyring.gpg"}
+trusted_keyring=$(realpath -e "$trusted_keyring")
+release=$(gpgv --output - --keyring "$trusted_keyring" "$inrelease")
 expiry=$(sed -n 's/^Valid-Until: //p' <<<"$release")
 [[ -n "$expiry" ]]
 if (( $(date -u -d "$expiry" +%s) > $(date -u -d '+3 days' +%s) )); then

@@ -55,6 +55,9 @@ elif [[ "$profile" == light ]]; then
     chroot "$target" runuser -u ace -- mkdir -p /home/ace/.config/ace-os
     printf 'Lightweight\n' | chroot "$target" runuser -u ace -- tee /home/ace/.config/ace-os/layout >/dev/null
 fi
+if [[ "$profile" != console ]]; then
+    systemctl --root="$target" enable getty@tty3.service
+fi
 # Live images use a pinned snapshot for reproducible builds. Installed guests receive
 # the signed Debian stable and security indexes for the release they were built on.
 install -d "$target/etc/apt/sources.list.d"

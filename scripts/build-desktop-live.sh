@@ -9,6 +9,7 @@ trap 'rm -rf -- "$scratch"' EXIT
 cd "$scratch"
 xorriso -osirrox on -indev "$base" -extract /live/filesystem.squashfs base.sqfs -extract /sha256sum.txt manifest -extract /boot/grub/grub.cfg grub.cfg
 unsquashfs -processors 8 -d root base.sqfs
+systemctl --root=root enable getty@tty3.service
 install -m644 "$repo"/prototype/{shell,setup}.py root/opt/ace-os/
 install -d root/opt/ace-os/desktop
 install -m644 "$repo"/prototype/desktop/*.py root/opt/ace-os/desktop/

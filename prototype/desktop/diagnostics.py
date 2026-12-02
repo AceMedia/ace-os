@@ -1,4 +1,5 @@
 """Read-only checks for the current Ace boot and connected drives."""
+import os
 import queue
 import subprocess
 import threading
@@ -30,6 +31,15 @@ def report():
     return "\n".join(lines)
 
 
+def console_hint():
+    vt = os.environ.get("XDG_VTNR", "")
+    if vt == "3":
+        return "This session uses VT3."
+    back = f"Ctrl+Alt+F{vt} returns here." if vt in map(str, range(1, 13)) else (
+        "Check the desktop VT in loginctl before switching.")
+    return "Ctrl+Alt+F3 opens the Linux console. " + back
+
+
 def open_diagnostics(parent, boot=False):
     window = parent if boot else t.app_window(parent)
     window.title("Ace AIO OS Diagnostics")
@@ -45,6 +55,9 @@ def open_diagnostics(parent, boot=False):
              font=(t.PIXEL, 11)).pack(anchor="w")
     tk.Label(layout, text="Boot, services and storage", bg=t.BG, fg=t.INK,
              font=(t.BODY, 23)).pack(anchor="w", pady=(6, 12))
+    if not boot:
+        tk.Label(layout, text=console_hint(), bg=t.BG, fg=t.MUTED,
+                 justify="left", wraplength=650).pack(anchor="w", pady=(0, 8))
     actions = tk.Frame(layout, bg=t.BG)
     actions.pack(fill="x", pady=(0, 10))
     state = tk.StringVar(value="Checking this session…")
