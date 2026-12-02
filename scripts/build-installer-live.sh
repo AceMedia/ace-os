@@ -8,10 +8,13 @@ scratch=$(mktemp -d)
 trap 'rm -rf -- "$scratch"' EXIT
 cd "$scratch"
 xorriso -osirrox on -indev "$base" -extract /live/filesystem.squashfs base.sqfs \
-    -extract /sha256sum.txt manifest -extract /boot/grub/grub.cfg grub.cfg \
-    -extract /boot/grub/ace-theme.txt ace-theme.txt
+    -extract /sha256sum.txt manifest -extract /boot/grub/grub.cfg grub.cfg
 unsquashfs -processors 8 -d root base.sqfs
-install -m644 "$repo"/prototype/{installer,installer_backend,install_profiles}.py root/opt/ace-os/
+# The installer can start the live desktop. Stage both entry points and their
+# shared Python modules together when using an earlier intermediate ISO.
+install -d root/opt/ace-os/desktop
+install -m644 "$repo"/prototype/{installer,installer_backend,install_profiles,setup,shell}.py root/opt/ace-os/
+install -m644 "$repo"/prototype/desktop/{*.py,browser-graphics.html} root/opt/ace-os/desktop/
 install -m644 "$repo"/scripts/{stage-installed-root,provision-local-user,install-to-vm-target,package-installed-module}.sh root/opt/ace-os/
 install -m644 "$repo/prototype/"{ace-info,ace-terminal.sh,ace-gaming.py} root/opt/ace-os/
 install -Dm755 "$repo/prototype/ace-info" root/usr/bin/ace-info
@@ -74,18 +77,24 @@ installer = normal[0].replace("Live - full desktop", "Install to a drive (VM tes
     " --hotkey=l", "").replace("boot=live components", "boot=live components ace.install=1")
 Path("boot/grub/grub.cfg").write_text(text[:recovery.start()] + installer + "\n" + text[recovery.start():])
 PY
-sed -e 's/top = 34%/top = 29%/' -e 's/height = 48%/height = 54%/' \
-    -e 's/Starting in %d seconds/Starting in %d s/' -e 's/item_height = 34/item_height = 31/' -e 's/item_padding = 8/item_padding = 6/' \
-    ace-theme.txt >boot/grub/ace-theme.txt
+bash "$repo/scripts/ace-grub-assets.sh" boot/grub
 grub-script-check boot/grub/grub.cfg
+grub-script-check boot/grub/theme.cfg
 desktop_bytes=$(du -sb root | cut -f1)
 printf 'light %s\nfull %s\n' "$desktop_bytes" "$desktop_bytes" >>install/profile-sizes
 mksquashfs root live/filesystem.squashfs -comp zstd -Xcompression-level 5 -processors 8 -no-progress
-grep -vE '(live/filesystem\.squashfs|boot/grub/(grub\.cfg|ace-theme\.txt))$' manifest >checksums
-sha256sum ./live/filesystem.squashfs ./boot/grub/{grub.cfg,ace-theme.txt} >>checksums
+# Use the same paths for the manifest and the ISO overlay. Other entries in
+# /boot/grub belong to the base image and must remain in the manifest.
+files=(live/filesystem.squashfs boot/grub/{grub.cfg,theme.cfg,ace-theme.txt,ace.pf2,ace.png})
+awk 'NR == FNR {replaced[$0] = 1; next}
+     {path = $2; sub(/^\*/, "", path); sub(/^\.\//, "", path)}
+     !(path in replaced)' <(printf '%s\n' "${files[@]}") manifest >checksums
+maps=()
+for file in "${files[@]}"; do
+    sha256sum "./$file" >>checksums
+    maps+=(-map "$file" "/$file")
+done
 find ./install -type f -print0 | sort -z | xargs -0 sha256sum >>checksums
 xorriso -indev "$base" -outdev "$iso" -boot_image any replay \
-    -map live/filesystem.squashfs /live/filesystem.squashfs \
-    -map boot/grub/grub.cfg /boot/grub/grub.cfg -map boot/grub/ace-theme.txt /boot/grub/ace-theme.txt \
-    -map install /install -map checksums /sha256sum.txt -commit
+    "${maps[@]}" -map install /install -map checksums /sha256sum.txt -commit
 sha256sum "$iso"
