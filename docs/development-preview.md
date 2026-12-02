@@ -19,6 +19,14 @@ The check opens short-lived windows and uses a temporary folder. It exercises th
 For boot, login, panel docking, the installer and block-device recovery, I build and boot the x64 image in QEMU. WSLg can show the widgets directly, but its window manager and display are different from Ace's. I use physical hardware for touch, tablet rotation, real displays and the Pi and uConsole radio and device-tree checks. [Image build and VM validation](vm-build-results.md)
 
 
+## Working with two windows
+
+I can drag a titlebar to the left or right edge of a monitor, or press **Super + Left** or **Super + Right** with the window focused. The Windows key is Super on a PC keyboard. A pinned taskbar keeps its space. With auto-hide enabled, moving the pointer to the docked edge slides the taskbar into view above my apps. The dithered shadow stays on the desktop behind them.
+
+In Ace Files, **Ctrl + Enter** opens a selected folder beside my current view in a separate window and **Ctrl + N** opens another window on my current folder. I can then snap them to opposite sides. Clicking **Name** sorts numbered filenames naturally and keeps my selection. **Ctrl + Z** undoes the last rename in that Files window if the item is still there and the original name is free.
+
+For the Surface live check I open **Task Manager → Capabilities**. **Hardware** lists the power supplies, touchscreens and pen devices Linux can identify. **Graphics → Test Vulkan presentation** opens a rotating cube for up to 60 frames and reports the adapter selected by the sample. The result distinguishes a software renderer from a GPU.
+
 ## Linux console fallback
 
 The desktop builds enable a real Linux login on VT3 independently of the
