@@ -258,9 +258,23 @@ def populate(parent, tab):
         field(keys, row, label, ttk.Entry(keys, textvariable=variable,
                                           state="normal" if key in current else "disabled"))
     field(keys, 5, "Try Shift+2 and Shift+'", ttk.Entry(keys))
-    tk.Label(keys, text="For a UK Surface Type Cover, choose English (UK) with the default variant. "
-                        "For UK Mac punctuation, use the Generic PC model with the Macintosh variant.",
-             wraplength=460, justify="left").grid(row=6, columnspan=2, sticky="w", pady=4)
+    presets = tk.Frame(keys)
+    presets.grid(row=6, columnspan=2, sticky="ew", pady=(4, 0))
+
+    def choose_keyboard(region, variant_id):
+        model.set(next(label for label, code in model_choices.items() if code == "pc105"))
+        layout.set(next(label for label, code in layout_choices.items() if code == region))
+        variant.set(next(label for label, code in variant_choices.items() if code == variant_id))
+
+    if "pc105" in model_choices.values():
+        for label, region, variant_id in (("UK PC / Surface", "gb", ""), ("US PC", "us", ""),
+                                          ("UK Mac", "gb", "mac"), ("US Mac", "us", "mac")):
+            if region in layout_names and variant_id in variants(region):
+                theme.secondary_button(presets, text=label,
+                                       command=lambda r=region, v=variant_id: choose_keyboard(r, v)).pack(
+                                           side="left", padx=(0, 4), pady=2)
+    tk.Label(keys, text="Apply the layout, then try the keys above.",
+             wraplength=460, justify="left").grid(row=7, columnspan=2, sticky="w", pady=4)
 
     shortcuts = tk.LabelFrame(body, text="Desktop shortcuts", padx=8, pady=6)
     shortcuts.pack(fill="x", pady=4)
