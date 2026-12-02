@@ -4,7 +4,7 @@ from threading import Thread
 import tkinter as tk
 from tkinter import messagebox, ttk
 
-from . import theme as t
+from . import panel_colours, theme as t
 from .network_manager import Network, WIFI
 
 
@@ -74,7 +74,7 @@ class Indicator:
         self.poll()
 
     def style(self, surface, ink, hover, muted, accent, _):
-        self.colours = surface, ink, hover, muted, accent
+        self.colours = surface, ink, hover, panel_colours.readable(surface, "#808080", 2.5), accent
         self.button.configure(bg=surface, activebackground=hover)
         self.draw()
 
