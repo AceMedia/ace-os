@@ -40,14 +40,20 @@ On macOS or Linux, use `python3` and the mounted card directory, for example `--
 
 ## With a USB data cable and qFlipper
 
-1. Keep the microSD in the Flipper. Close the Mass Storage app, connect the USB data cable and open qFlipper. In **File manager**, open the SD card and the `apps_data/mass_storage` directory. Create missing directories with **New folder**.
-2. Verify your original ISO using the command below. In qFlipper, **Upload here** uploads the ISO under its original filename. Choose a fresh upload filename if that name already exists. Leave the older working `.img` in place during the upload.
-3. When the upload finishes, select that ISO in qFlipper and use **Download** to save it into a separate local folder. Run the second command against the downloaded copy. Both checks must return the expected SHA-256.
-4. In qFlipper, rename any existing `Ace-AIO-OS.img` to a free backup name, then rename the verified upload to `Ace-AIO-OS.img`. Close qFlipper before opening **Mass Storage** on the Flipper. Select the existing image from its file picker. The card file is `/ext/apps_data/mass_storage/Ace-AIO-OS.img` in firmware paths.
+I measured about 0.20 MB/s writing over the cable on my F7 Flipper. Moving it to a USB 3 port on the PC gave much the same speed. At that rate a 1.9 GB image takes about 2 hours 40 minutes to send, before verification. A microSD reader is the quicker route when I have one handy. [Flipper USB and microSD specifications](https://docs.flipper.net/zero/development/hardware/tech-specs)
+
+1. On the PC, make a byte-for-byte copy of the ISO with a short, identifiable `.img` filename. I use a fresh name for each build so an interrupted upload can never replace my working image. Check that copy against the ISO's published SHA-256.
+2. Connect the Flipper with its microSD inserted and close Mass Storage. In qFlipper's **File manager**, open `apps_data/mass_storage` on the SD card. Create the directory if needed. Check that the chosen filename is free before selecting **Upload here**.
+3. After the upload has finished, download that exact card file to a different local directory. Check the downloaded copy against the same SHA-256. Keep Mass Storage closed until the upload and check are complete.
+4. Close qFlipper. On the Flipper, open **Apps > USB > Mass Storage**, choose **Select disk image**, then pick the verified filename.
+
+For example, with a fresh local filename and an empty read-back directory:
 
 ```powershell
-py -3 scripts/flipper-image.py verify .\ace-uefi-usb-0ba1805.iso --checksum .\ace-uefi-usb-0ba1805.iso.sha256
-py -3 scripts/flipper-image.py verify .\readback\ace-uefi-usb-0ba1805.iso --checksum .\ace-uefi-usb-0ba1805.iso.sha256
+[System.IO.File]::Copy((Resolve-Path .\Ace.iso).Path, (Join-Path $PWD 'Ace-build.img'), $false)
+py -3 scripts/flipper-image.py verify .\Ace-build.img --checksum .\Ace.iso.sha256
+# Download the card copy to .\readback in qFlipper before running this check.
+py -3 scripts/flipper-image.py verify .\readback\Ace-build.img --checksum .\Ace.iso.sha256
 ```
 
-qFlipper provides the USB transfer, download and rename on Windows, macOS and Linux. Allow time for two full transfers or use a card reader. Physical Flipper transfer and boot require an on-device test. [Official qFlipper file manager guide](https://docs.flipper.net/zero/qflipper)
+I give the file its final name on the PC. The storage service on stock 1.5.1 and Unleashed 095 implements a rename by copying the file and removing the original. Renaming a large image over the cable can therefore need space for a second copy, even when both names are in the same directory. [Stock firmware storage implementation](https://github.com/flipperdevices/flipperzero-firmware/blob/1.5.1/applications/services/storage/storage_external_api.c) · [Unleashed 095 storage implementation](https://github.com/DarkFlippers/unleashed-firmware/blob/9c6327764c18fc8376b5941aa8bde79fe681fe8f/applications/services/storage/storage_external_api.c) · [qFlipper file manager](https://docs.flipper.net/zero/qflipper)
