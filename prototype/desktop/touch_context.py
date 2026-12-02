@@ -145,6 +145,7 @@ def install(root, source=None):
             # Complete the normal Tk press as if the pointer left the button.
             w.tk.call("tk::ButtonLeave", w)
             w.tk.call("tk::ButtonUp", w)
+            w.tk.call("tk::ButtonEnter", w)
         return popup(w, event.x, event.y)
 
     def cancel(_):
