@@ -1,0 +1,76 @@
+"""Check the desktop wallpaper, update timers and Steam defaults on a private X display."""
+from pathlib import Path
+import sys
+import tempfile
+import time
+import tkinter as tk
+from types import SimpleNamespace
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from desktop import steam_setup, theme, updates, wallpaper_status
+
+source = '''"InstallConfigStore" { "Software" { "Valve" { "Steam" {
+    "CompatToolMapping" { "123" { "name" "custom" } }
+} } } }'''
+configured = steam_setup.valve_default_config(source)
+assert '"0"' in configured and '"proton_experimental"' in configured
+assert '"123" { "name" "custom" }' in configured
+assert steam_setup.valve_default_config(configured) == configured
+assert steam_setup.valve_default_config(source[:-1]) == source[:-1]
+no_mapping = '"InstallConfigStore" { "Software" { "Valve" { "Steam" { } } } }'
+assert '"CompatToolMapping"' in steam_setup.valve_default_config(no_mapping)
+with tempfile.TemporaryDirectory() as temp:
+    config = Path(temp, "config/config.vdf")
+    config.parent.mkdir()
+    config.write_text(source)
+    with patch.object(steam_setup, "client_root", return_value=Path(temp)), \
+            patch.object(steam_setup.subprocess, "run", return_value=SimpleNamespace(returncode=0)):
+        steam_setup.ensure_valve_default()
+    assert config.read_text() == source
+    with patch.object(steam_setup, "client_root", return_value=Path(temp)), \
+            patch.object(steam_setup.subprocess, "run", return_value=SimpleNamespace(returncode=1)):
+        steam_setup.ensure_valve_default()
+    assert config.read_text() == configured
+
+scheduled, checks = [], []
+engine = updates.Updates.__new__(updates.Updates)
+engine.root = SimpleNamespace(after=lambda timeout, callback: scheduled.append((timeout, callback)))
+engine.check_release = lambda: checks.append("signed channel")
+engine.active = True
+engine.schedule_release()
+assert checks == [] and scheduled[-1][0] == 30_000
+engine.active = False
+scheduled[-1][1]()
+assert checks == ["signed channel"] and scheduled[-1][0] == 3_600_000
+
+root = tk.Tk()
+canvas = tk.Canvas(root, highlightthickness=0)
+canvas.pack(expand=True, fill="both")
+preferences = SimpleNamespace(values={
+    "wallpaper_status": True, "wallpaper_status_motion": True,
+    "wallpaper_status_contrast": True, "wallpaper_status_position": "Centre",
+})
+fields = tuple((label, ("Long CPU name " * 17 if label == "CPU" else "12.8 GiB available"))
+               for label in wallpaper_status.FIELD_COLOURS)
+with patch.object(wallpaper_status, "system_fields", return_value=fields):
+    wallpaper_status.attach(canvas, preferences)
+    for mode, size in (("dark", (1280, 800)), ("light", (390, 600))):
+        theme.apply(root, mode)
+        root.geometry(f"{size[0]}x{size[1]}")
+        end = time.monotonic() + .55
+        while time.monotonic() < end:
+            root.update()
+            time.sleep(.015)
+        labels = canvas.find_withtag("status-label")
+        values = canvas.find_withtag("status-value")
+        assert len(labels) == len(values) == 13
+        assert len({canvas.itemcget(item, "fill") for item in labels}) == 4
+        assert all(canvas.itemcget(item, "fill") != theme.INK for item in values)
+        assert any(canvas.itemcget(item, "text").endswith("…") for item in values)
+        for item in (*labels, *values):
+            x0, y0, x1, y1 = canvas.bbox(item)
+            assert 0 <= x0 < x1 <= size[0] and 0 <= y0 < y1 <= size[1]
+root.destroy()
+print("Steam VDF preservation, hourly signed checks and wallpaper colours and bounds passed")
+

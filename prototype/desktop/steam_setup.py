@@ -2,8 +2,10 @@
 from datetime import datetime, timezone
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
+import tempfile
 import tkinter as tk
 from tkinter import messagebox, ttk
 
@@ -20,6 +22,73 @@ def client_ready():
     root = client_root()
     return all(os.access(root / item, os.X_OK) for item in
                ("steam.sh", "ubuntu12_32/steam", "ubuntu12_32/steam-runtime/run.sh"))
+
+
+VDF_TOKEN = re.compile(r'//[^\n]*|"(?:\\.|[^"\\])*"|[{}]')
+VALVE_DEFAULT = '\n\t"0"\n\t{\n\t\t"name" "proton_experimental"\n\t\t"config" ""\n\t\t"priority" "75"\n\t}\n'
+
+
+def valve_default_config(source):
+    """Add a global default in an existing Steam config without rewriting other keys."""
+    tokens = [token for token in VDF_TOKEN.finditer(source) if not token[0].startswith("//")]
+    stack = []
+    steam_end = mapping_end = None
+    chosen = False
+    index = 0
+    steam = ("installconfigstore", "software", "valve", "steam")
+    mapping = (*steam, "compattoolmapping")
+    while index < len(tokens):
+        current = tokens[index]
+        if current[0] == "}":
+            if tuple(stack) == steam:
+                steam_end = current.start()
+            if tuple(stack) == mapping:
+                mapping_end = current.start()
+            if not stack:
+                return source
+            stack.pop()
+            index += 1
+            continue
+        if not current[0].startswith('"') or index + 1 == len(tokens):
+            return source
+        key = current[0][1:-1].casefold()
+        value = tokens[index + 1][0]
+        if tuple(stack) == mapping and key == "0":
+            chosen = True
+        if value == "{":
+            stack.append(key)
+        elif not value.startswith('"'):
+            return source
+        index += 2
+    if stack or chosen or steam_end is None:
+        return source
+    if mapping_end is not None:
+        return source[:mapping_end] + VALVE_DEFAULT + source[mapping_end:]
+    return source[:steam_end] + '\n"CompatToolMapping"\n{' + VALVE_DEFAULT + '}\n' + source[steam_end:]
+
+
+def ensure_valve_default():
+    config = client_root() / "config/config.vdf"
+    if not config.is_file():
+        return
+    running = ["pgrep", "-u", str(os.getuid()), "-x", "steam"]
+    if subprocess.run(running, capture_output=True, timeout=3).returncode != 1:
+        return
+    original = config.read_text(encoding="utf-8")
+    updated = valve_default_config(original)
+    if original == updated:
+        return
+    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=config.parent, delete=False) as output:
+        pending = Path(output.name)
+        try:
+            output.write(updated)
+            output.flush()
+            os.fchmod(output.fileno(), config.stat().st_mode & 0o777)
+            if (subprocess.run(running, capture_output=True, timeout=3).returncode == 1
+                    and config.read_text(encoding="utf-8") == original):
+                os.replace(pending, config)
+        finally:
+            pending.unlink(missing_ok=True)
 
 
 def download_failure(lines, code):

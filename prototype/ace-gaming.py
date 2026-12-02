@@ -174,10 +174,14 @@ def main(action):
         start_big_picture()
         return
     if action in {"steam", "valve"}:
-        from desktop.steam_setup import client_ready, first_launch, needs_graphics_choice
+        from desktop.steam_setup import client_ready, ensure_valve_default, first_launch, needs_graphics_choice
         steam = shutil.which("steam") or "/usr/games/steam"
         if not os.access(steam, os.X_OK):
             raise ValueError("Install the Steam launcher in Ace Store first.")
+        try:
+            ensure_valve_default()
+        except (OSError, UnicodeError, subprocess.SubprocessError) as error:
+            print(f"Ace skipped Steam compatibility setup: {error}", file=sys.stderr)
         args = ["steam://install/1493710"] if action == "valve" else []
         offer_software = client_ready() and needs_graphics_choice()
         if client_ready() and not offer_software:

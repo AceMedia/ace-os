@@ -7,8 +7,9 @@ import shutil
 from pathlib import Path
 import subprocess
 from time import monotonic
+from tkinter import font as tkfont
 
-from . import theme as t, widgets
+from . import panel_colours, theme as t, widgets
 
 
 @lru_cache(maxsize=1)
@@ -64,7 +65,7 @@ def system_identity():
     )
 
 
-def system_text(columns=40):
+def system_fields():
     uptime = int(float(Path("/proc/uptime").read_text().split()[0]))
     hours, minutes = divmod(uptime // 60, 60)
     memory, _ = widgets.system()
@@ -72,88 +73,117 @@ def system_text(columns=40):
     load = " / ".join(f"{value:.2f}" for value in os.getloadavg())
     routes = Path("/proc/net/route").read_text().splitlines()[1:]
     network = "Default route ready" if any(row.split()[1:2] == ["00000000"] for row in routes) else "No IPv4 default route"
-    fields = (*system_identity(), ("Cores", f"{os.cpu_count()} logical"),
-              ("Uptime", f"{hours}h {minutes:02}m"), ("Load", load), ("Memory", memory),
-              ("Storage", f"{disk.free / 1024**3:.1f} / {disk.total / 1024**3:.1f} GiB free"), ("Network", network))
-    return "\n".join(f"{label:<8}  {value if len(value) <= columns else value[:columns-1] + '…'}"
-                     for label, value in fields)
+    return (*system_identity(), ("Cores", f"{os.cpu_count()} logical"),
+            ("Uptime", f"{hours}h {minutes:02}m"), ("Load", load), ("Memory", memory),
+            ("Storage", f"{disk.free / 1024**3:.1f} / {disk.total / 1024**3:.1f} GiB free"), ("Network", network))
+
+
+FIELD_COLOURS = {
+    "Host": 0, "Profile": 0, "Arch": 1, "Kernel": 1, "CPU": 1,
+    "Shell": 2, "Packages": 2, "Cores": 1, "Uptime": 3, "Load": 3,
+    "Memory": 3, "Storage": 3, "Network": 2,
+}
+
+
+def fit_text(text, limit, font):
+    if font.measure(text) <= limit:
+        return text
+    while text and font.measure(text + "…") > limit:
+        text = text[:-1]
+    return text + "…"
+
 
 
 def attach(canvas, appearance):
     phase = 0
-    info = ""
-    previous_columns = None
+    fields = ()
     next_refresh = 0
     backdrop = None
-    font = "monospace"
+    text_font = tkfont.Font(root=canvas, family="monospace", size=-12)
+    mark_font = tkfont.Font(root=canvas, family="monospace", size=-12, weight="bold")
     items = []
     rendered = None
+    drawn_frame = None
 
     def animate():
-        nonlocal phase, info, previous_columns, next_refresh, backdrop, rendered
+        nonlocal phase, fields, next_refresh, backdrop, rendered, drawn_frame
         visible = appearance.values["wallpaper_status"] and canvas.winfo_viewable()
         if not visible:
             if items:
                 canvas.delete("wallpaper-status")
                 items.clear()
-                backdrop = None
-                rendered = None
+                rendered = drawn_frame = None
             canvas.after(500, animate)
             return
         width, height = canvas.winfo_width(), canvas.winfo_height()
         compact = width < 760
         size = max(8, min(23, width // (32 if compact else 67), height // (39 if compact else 24)))
-        left = width // 2 if compact else width // 2 - size * 14
-        top = height // 2 - size * (8 if compact else 0)
-        info_x = width // 2 if compact else left + size * 16
-        info_y = top + size * 15 if compact else top
         motion = appearance.values["wallpaper_status_motion"]
+        index = phase % 48 if motion else 0
         try:
-            layers = frame(phase % 48 if motion else 0)
-            columns = max(13, min(46, int((width - info_x - 14) / (size * 0.6)) - 8)) if not compact else 38
+            layers = frame(index)
             now = monotonic()
-            if now >= next_refresh or columns != previous_columns:
-                info = system_text(columns)
-                previous_columns = columns
+            if now >= next_refresh:
+                fields = system_fields()
                 next_refresh = now + 2
         except (OSError, ValueError, KeyError, subprocess.SubprocessError):
             canvas.after(1000, animate)
             return
-        key = (width, height, motion, info, t.mode, appearance.values["wallpaper_status_contrast"],
-               appearance.values["wallpaper_status_position"])
-        if not motion and key == rendered:
-            canvas.after(300, animate)
-            return
-        rendered = key
+        contrast = appearance.values["wallpaper_status_contrast"]
+        position = appearance.values["wallpaper_status_position"]
+        key = (width, height, fields, t.mode, contrast, position)
         if not items:
             backdrop = canvas.create_rectangle(0, 0, 0, 0, tags="wallpaper-status", width=0)
-            items.extend(canvas.create_text(0, 0, tags="wallpaper-status") for _ in range(5))
-        depths = (t.CYAN, t.VIOLET, t.ORANGE if t.mode == "dark" else "#904a00")
-        for item, text, colour in zip(items[:3], layers, depths):
-            canvas.coords(item, left, top)
-            canvas.itemconfigure(item, text=text, fill=colour, font=(font, -size, "bold"))
-        for item, offset, colour in ((items[3], 1, t.BG), (items[4], 0, t.INK)):
-            canvas.coords(item, info_x + offset, info_y + offset)
-            canvas.itemconfigure(item, text=info, fill=colour, font=(font, -size),
-                                 anchor="center" if compact else "w", justify="left")
-        contrast = appearance.values["wallpaper_status_contrast"]
-        canvas.itemconfigure(backdrop, state="hidden")
-        bounds = canvas.bbox("wallpaper-status")
-        position = appearance.values["wallpaper_status_position"]
-        if bounds:
-            x1, y1, x2, y2 = bounds
-            margin = 40
-            available = height - 2 * margin
-            offset = 0
-            if y2 - y1 <= available:
-                offset = {"Top": margin - y1, "Bottom": height - margin - y2}.get(position, 0)
-            if offset:
-                for item in items:
-                    canvas.move(item, 0, offset)
-            if contrast:
-                canvas.coords(backdrop, x1 - 8, y1 + offset - 8, x2 + 8, y2 + offset + 8)
-                canvas.itemconfigure(backdrop, state="normal", fill=t.BG)
-        canvas.tag_raise("wallpaper-status")
+            items.extend(canvas.create_text(0, 0, tags=("wallpaper-status", "status-mark"), font=mark_font)
+                         for _ in range(3))
+            for _ in fields:
+                items.extend(canvas.create_text(0, 0, tags=("wallpaper-status", tag), anchor="nw", font=text_font)
+                             for tag in ("status-label", "status-value"))
+
+        if key != rendered:
+            mark_font.configure(size=-size)
+            text_font.configure(size=-max(8, size - 1))
+            row_height = text_font.metrics("linespace") + 2
+            stats_height = row_height * len(fields)
+            mark_width = mark_font.measure("M" * 47)
+            mark_height = mark_font.metrics("linespace") * len(logo())
+            label_width = max(text_font.measure(label) for label, _ in fields) + size
+            gap = size * 2
+            available = width - 28 if compact else width - mark_width - gap - 32
+            value_width = max(text_font.measure("…"), available - label_width)
+            fitted = [(label, fit_text(value, value_width, text_font)) for label, value in fields]
+            stats_width = label_width + max(text_font.measure(value) for _, value in fitted)
+            block_height = mark_height + gap + stats_height if compact else max(mark_height, stats_height)
+            block_top = max(6, {"Top": 40, "Bottom": height - 40 - block_height}.get(
+                position, (height - block_height) // 2))
+            block_width = max(mark_width, stats_width) if compact else mark_width + gap + stats_width
+            left = (width - block_width) // 2
+            content_x = (width - stats_width) // 2 if compact else left + mark_width + gap
+            content_y = block_top + (mark_height + gap if compact else (block_height - stats_height) // 2)
+            mark_x = width // 2 if compact else left + mark_width // 2
+            mark_y = block_top + (mark_height if compact else block_height) // 2
+            colours = ("#ffbb54", "#7ce0e7", "#c7acf9", "#c8e87e") if t.mode == "dark" else (
+                "#894500", "#12626b", "#65469f", "#46610c")
+            for row, (label, value) in enumerate(fitted):
+                label_item, value_item = items[3 + 2 * row:5 + 2 * row]
+                y = content_y + row_height * row
+                canvas.coords(label_item, content_x, y)
+                canvas.coords(value_item, content_x + label_width, y)
+                colour = colours[FIELD_COLOURS[label]]
+                canvas.itemconfigure(label_item, text=label, fill=colour)
+                canvas.itemconfigure(value_item, text=value, fill=panel_colours.mix(t.INK, colour, .38))
+            for item, colour in zip(items[:3], (t.CYAN, t.VIOLET, colours[0])):
+                canvas.coords(item, mark_x, mark_y)
+                canvas.itemconfigure(item, fill=colour)
+            canvas.coords(backdrop, left - 8, block_top - 8, left + block_width + 8, block_top + block_height + 8)
+            canvas.itemconfigure(backdrop, state="normal" if contrast else "hidden", fill=t.BG)
+            canvas.tag_raise("wallpaper-status")
+            rendered = key
+
+        if index != drawn_frame:
+            for item, text in zip(items[:3], layers):
+                canvas.itemconfigure(item, text=text)
+            drawn_frame = index
         if motion:
             phase += 1
         canvas.after(95 if motion else 300, animate)

@@ -65,7 +65,7 @@ class Updates:
         self.announced_release = ""
         self.running_version = update_activation.desktop_version()
         self.action_row = None
-        self.root.after(6_000, self.check_release)
+        self.root.after(6_000, self.schedule_release)
         self.root.after(60_000, self.schedule)
 
     @property
@@ -75,6 +75,13 @@ class Updates:
     def check_release(self):
         if self.package_service and release_channel.SOURCE.is_file():
             self.run("check-ace")
+
+    def schedule_release(self):
+        if self.active:
+            self.root.after(30_000, self.schedule_release)
+            return
+        self.check_release()
+        self.root.after(3_600_000, self.schedule_release)
 
     def schedule(self):
         prefs = self.preferences.values
@@ -107,7 +114,7 @@ class Updates:
                 package = store.request(task, module)
             if action in {"check", "scheduled", "source"}:
                 remote = repository_head()
-            if action in {"check", "scheduled", "source"} and self.package_service and release_channel.SOURCE.is_file():
+            if action == "check" and self.package_service and release_channel.SOURCE.is_file():
                 release = store.request("check-ace", "")
             self.responses.put((action, package, remote, release))
 
@@ -295,6 +302,8 @@ class Updates:
         daily = tk.BooleanVar(value=self.preferences.values["daily_updates"])
         auto = tk.BooleanVar(value=self.preferences.values["auto_install_updates"])
 
+        tk.Label(frame, text="The signed Ace channel is checked hourly while the desktop is open.",
+                 anchor="w", justify="left", wraplength=490).pack(anchor="w")
         def schedule_changed():
             self.remember("daily_updates", daily.get())
             install_on_schedule.configure(state=package_state if daily.get() else "disabled")

@@ -6,7 +6,7 @@ if [[ "${ACE_PREVIEW_TEST_DISPLAY:-}" != 1 ]]; then
     exec env ACE_PREVIEW_TEST_DISPLAY=1 xvfb-run -a -s '-screen 0 2800x2800x24' "$0"
 fi
 : "${DISPLAY:?Use a private X11 test display}"
-tests=(installed-wifi hardware-profile input-settings network-panel battery-widgets store-input calendar-applet notifications files-navigation launcher-cache recovery-controls
+tests=(installed-wifi hardware-profile input-settings desktop-follow-on network-panel battery-widgets store-input calendar-applet notifications files-navigation launcher-cache recovery-controls
        installer-progress installer-physical physical-targets setup-live-hub
        start-power taskbar-activity touch-layout touch-context update-activation)
 for test in "${tests[@]}"; do
