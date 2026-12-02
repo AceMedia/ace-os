@@ -44,6 +44,10 @@ if [[ "$profile" != console ]]; then
     groups=audio,video,input,render,netdev
 fi
 if [[ -n "$physical" ]]; then
+    if [[ -f "$target/usr/lib/systemd/system/NetworkManager.service" ]]; then
+        [[ $profile != console ]] || groups=netdev
+        systemctl --root="$target" enable NetworkManager.service
+    fi
     groups=${groups:+$groups,}sudo
     bash "$(dirname "$0")/provision-local-user.sh" "$target" "$account" "$groups" password
     touch "$target/etc/ace-os/installed"

@@ -90,10 +90,8 @@ if (( physical )); then
     flock --exclusive --nonblock "$diskfd"
     python3 "$(dirname "$0")/physical_targets.py" check "$device" "$ACE_INSTALL_IDENTITY"
     [[ $(stat -Lc %t:%T "/proc/self/fd/$diskfd") == "$(stat -Lc %t:%T "$device")" ]]
-    stage 'Partitioning the selected disk'
-else
-    stage 'Partitioning the VM disk'
 fi
+stage 'Partitioning the selected disk'
 sgdisk --clear --align-end --new=1:0:+128M --typecode=1:ef00 --change-name=1:'Ace EFI' \
     --new=2:0:0 --typecode=2:8300 --change-name=2:'Ace Root' "$device"
 if (( physical )); then flock -u "$diskfd"; fi
@@ -112,6 +110,10 @@ mount -t vfat -o umask=0077 "$efi_partition" "$esp"
 unsquashfs -f -no-progress -processors 2 -excludes -d "$target" "$payload" opt/ace-os/install opt/ace-os/install-efi
 
 stage 'Configuring the installation profile'
+if [[ $profile != console && " $* " != *" iga "* ]] &&
+   [[ $(chroot "$target" dpkg-query -W -f '${db:Status-Status}' ace-iga 2>/dev/null) == installed ]]; then
+    chroot "$target" env DEBIAN_FRONTEND=noninteractive dpkg --purge ace-iga
+fi
 if [[ "$profile" != console && $steam == 0 ]] && [[ -f "$install_media/steam-component" ]]; then
     printf 'ACE_PHASE Preparing the desktop without Steam…\n'
     chroot "$target" env DEBIAN_FRONTEND=noninteractive dpkg --purge steam-installer

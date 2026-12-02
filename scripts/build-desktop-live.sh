@@ -28,7 +28,8 @@ if [[ -f root/opt/ace-os/recovery.py ]]; then
 fi
 if [[ -f root/opt/ace-os/installer.py ]]; then
     install -m644 "$repo"/prototype/{installer,installer_backend,install_profiles}.py root/opt/ace-os/
-    install -m644 "$repo"/scripts/{install-to-vm-target,stage-installed-root,provision-local-user,package-installed-module}.sh root/opt/ace-os/
+    install -m644 "$repo"/scripts/{install-to-vm-target,install-to-uefi-target,stage-installed-root,provision-local-user,package-installed-module}.sh root/opt/ace-os/
+    install -m644 "$repo/scripts/physical_targets.py" root/opt/ace-os/
     install -m644 "$repo/prototype/ace-info" root/opt/ace-os/
 fi
 install -m644 "$repo/scripts/ace-session.sh" root/opt/ace-os/

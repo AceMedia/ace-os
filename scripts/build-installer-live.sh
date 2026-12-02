@@ -16,7 +16,8 @@ sh "$repo/prototype/ace-info" --login-banner >root/etc/issue
 install -d root/opt/ace-os/desktop
 install -m644 "$repo"/prototype/{installer,installer_backend,install_profiles,setup,shell}.py root/opt/ace-os/
 install -m644 "$repo"/prototype/desktop/{*.py,browser-graphics.html} root/opt/ace-os/desktop/
-install -m644 "$repo"/scripts/{stage-installed-root,provision-local-user,install-to-vm-target,package-installed-module}.sh root/opt/ace-os/
+install -m644 "$repo"/scripts/{stage-installed-root,provision-local-user,install-to-vm-target,install-to-uefi-target,package-installed-module}.sh root/opt/ace-os/
+install -m644 "$repo/scripts/physical_targets.py" root/opt/ace-os/
 install -m644 "$repo/prototype/"{ace-info,ace-terminal.sh,ace-gaming.py} root/opt/ace-os/
 install -Dm755 "$repo/prototype/ace-info" root/usr/bin/ace-info
 install -Dm755 "$repo/prototype/python_packages.py" root/opt/ace-os/python_packages.py
@@ -30,7 +31,11 @@ printf '#!/bin/sh\nexit 101\n' >root/usr/sbin/policy-rc.d
 chmod 755 root/usr/sbin/policy-rc.d
 chroot root apt-get -o Acquire::Check-Valid-Until=false update
 chroot root env DEBIAN_FRONTEND=noninteractive apt-get -y --no-install-recommends install \
-    gdisk dosfstools squashfs-tools grub-common grub-efi-amd64-bin
+    gdisk dosfstools squashfs-tools grub-common grub-efi-amd64-bin grub-efi-amd64-signed shim-signed efibootmgr sudo
+install -Dm644 root/usr/lib/grub/x86_64-efi-signed/grubx64.efi.signed root/opt/ace-os/install-efi/grubx64.efi
+shim=root/usr/lib/shim/shimx64.efi.signed.latest
+[[ -s $shim ]] || shim=root/usr/lib/shim/shimx64.efi.signed
+install -Dm644 "$shim" root/opt/ace-os/install-efi/shimx64.efi
 mkdir -p install
 if [[ -x root/usr/games/steam || -x root/usr/bin/steam ]]; then
     touch install/steam-component
@@ -46,8 +51,9 @@ if ! grep -q 'ace.install=1' root/etc/xdg/openbox/autostart; then
 fi
 cat >root/etc/systemd/system/ace-installer.socket <<'EOF'
 [Unit]
-Description=Ace VM installer request socket
-ConditionKernelCommandLine=ace.install=1
+Description=Ace live installer request socket
+ConditionKernelCommandLine=boot=live
+ConditionPathExists=!/etc/ace-os/installed-vm
 [Socket]
 ListenStream=/run/ace-installer.sock
 SocketMode=0666
@@ -74,7 +80,7 @@ assert "ace.install=1" not in text, "Install entry already exists"
 normal = re.search(r'^menuentry "Live - full desktop".*?^}', text, re.M | re.S)
 recovery = re.search(r'^menuentry "Recovery - back up (?:Windows )?files"', text, re.M)
 assert normal and recovery, "Expected live and recovery entries"
-installer = normal[0].replace("Live - full desktop", "Install to a drive (VM test)").replace(
+installer = normal[0].replace("Live - full desktop", "Install Ace to a drive").replace(
     " --hotkey=l", "").replace("boot=live components", "boot=live components ace.install=1")
 Path("boot/grub/grub.cfg").write_text(text[:recovery.start()] + installer + "\n" + text[recovery.start():])
 PY
@@ -83,6 +89,7 @@ grub-script-check boot/grub/grub.cfg
 grub-script-check boot/grub/theme.cfg
 desktop_bytes=$(du -sb root | cut -f1)
 printf 'light %s\nfull %s\n' "$desktop_bytes" "$desktop_bytes" >>install/profile-sizes
+mv install root/opt/ace-os/install
 mksquashfs root live/filesystem.squashfs -comp zstd -Xcompression-level 5 -processors 8 -no-progress
 # Use the same paths for the manifest and the ISO overlay. Other entries in
 # /boot/grub belong to the base image and must remain in the manifest.
@@ -95,7 +102,6 @@ for file in "${files[@]}"; do
     sha256sum "./$file" >>checksums
     maps+=(-map "$file" "/$file")
 done
-find ./install -type f -print0 | sort -z | xargs -0 sha256sum >>checksums
 xorriso -indev "$base" -outdev "$iso" -boot_image any replay \
-    "${maps[@]}" -map install /install -map checksums /sha256sum.txt -commit
+    "${maps[@]}" -map checksums /sha256sum.txt -commit
 sha256sum "$iso"
