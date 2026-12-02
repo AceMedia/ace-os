@@ -37,6 +37,7 @@ def size_widget(widget):
 
 def rows(root):
     style = ttk.Style(root)
+    style.configure("TCheckbutton", padding=(10, 13) if root.ace_large_touch else (0, 3))
     if not hasattr(root, "ace_normal_rows"):
         root.ace_normal_rows = {name: int(style.lookup(name, "rowheight") or 20)
                                 for name in ("Treeview", "AceFiles.Treeview")}
@@ -79,6 +80,6 @@ def settings_controls(parent, frame):
         except OSError as error:
             large.set(parent._root().ace_large_touch)
             messagebox.showerror("Touch controls", str(error), parent=frame)
-    check = tk.Checkbutton(frame, text="Use larger touch controls", variable=large, command=resize)
+    check = ttk.Checkbutton(frame, text="Use larger touch controls", variable=large, command=resize)
     check.pack(anchor="w")
     return check

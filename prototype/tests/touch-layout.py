@@ -14,13 +14,15 @@ with tempfile.TemporaryDirectory() as temp, patch.object(Path,"home",return_valu
     theme.apply(root, "dark")
     button = theme.primary_button(root,text="Select",padx=2,pady=2)
     check = tk.Checkbutton(root,text="Option",padx=2,pady=2)
+    themed = ttk.Checkbutton(root, text="Pixel toggle")
     tree = ttk.Treeview(root)
-    for widget in (button,check,tree):
+    for widget in (button,check,themed,tree):
         widget.pack()
     toggle = touch_layout.settings_controls(root,root)
     root.update()
     def sizes():
-        return button.winfo_reqheight(),check.winfo_reqheight(),int(ttk.Style(root).lookup("Treeview","rowheight"))
+        return (button.winfo_reqheight(), check.winfo_reqheight(), themed.winfo_reqheight(),
+                int(ttk.Style(root).lookup("Treeview", "rowheight")))
     small = sizes()
     toggle.invoke();root.update();large = sizes()
     assert all(big > normal for big,normal in zip(large,small)),(large,small)
