@@ -11,7 +11,16 @@ from tkinter import ttk
 from . import theme, touch_layout
 
 PROPERTIES = {"speed": "libinput Accel Speed", "left": "libinput Left Handed Enabled",
-              "tap": "libinput Tapping Enabled", "natural": "libinput Natural Scrolling Enabled"}
+              "tap": "libinput Tapping Enabled", "natural": "libinput Natural Scrolling Enabled",
+              "tap_drag": "libinput Tapping Drag Enabled",
+              "typing_guard": "libinput Disable While Typing Enabled"}
+POINTER_LABELS = {
+    "left": "Left-handed buttons",
+    "tap": "Tap to click",
+    "natural": "Natural scrolling",
+    "tap_drag": "Tap and drag",
+    "typing_guard": "Disable the touchpad while typing",
+}
 LAYOUTS = Path("/usr/share/X11/xkb/rules/base.lst")
 
 
@@ -202,9 +211,7 @@ def populate(parent, tab):
                          variable=variable).pack(fill="x")
             else:
                 variable = tk.IntVar(value=value)
-                text = {"left":"Left-handed buttons", "tap":"Tap to click",
-                        "natural":"Natural scrolling"}[key]
-                tk.Checkbutton(options, text=text, variable=variable).pack(anchor="w")
+                tk.Checkbutton(options, text=POINTER_LABELS[key], variable=variable).pack(anchor="w")
             variables[key] = variable
 
     def refresh():
@@ -239,7 +246,7 @@ def populate(parent, tab):
                 changes = {key: var.get() for key, var in variables.items() if var.get() != previous[key]}
                 if changes:
                     live = pointers().get(xid)
-                    if not live or live[0] != name:
+                    if not live or live[0] != name or changes.keys() - live[1].keys():
                         raise ValueError("The device changed. Refresh the device list.")
                     set_pointer(xid, live[1], changes)
                     saved.setdefault("devices", {}).setdefault(name, {}).update(changes)

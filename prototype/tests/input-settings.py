@@ -31,18 +31,19 @@ with tempfile.TemporaryDirectory() as temp, patch.object(Path, "home", return_va
     delay,rate=(w for w in ws if isinstance(w,ttk.Entry) and not isinstance(w,ttk.Combobox))
     for entry,value in ((delay,"480"),(rate,"24")):
         entry.delete(0,"end");entry.insert(0,value)
-    for box in (w for w in ws if isinstance(w,tk.Checkbutton) and w["text"] in {"Natural scrolling","Tap to click","Left-handed buttons"}):
+    for box in (w for w in ws if isinstance(w,tk.Checkbutton) and w["text"] in prefs.POINTER_LABELS.values()):
         box.invoke()
     speed=next(w for w in ws if isinstance(w,tk.Scale));speed.set(.55)
     submit=next(w for w in ws if isinstance(w,ttk.Button) and w["text"]=="APPLY INPUT SETTINGS")
     submit.invoke();root.update()
     assert prefs.keyboard()==dict(layout=newlayout,delay=480,rate=24), prefs.keyboard()
-    assert prefs.pointers()[xid][1]==dict(speed=.55,left=1,tap=1,natural=1)
+    assert prefs.pointers()[xid][1]==dict(speed=.55,left=1,tap=1,natural=1,tap_drag=1,typing_guard=1)
     assert prefs.read()["keyboard"]==dict(layout=newlayout,delay=480,rate=24)
     prefs.set_keyboard(dict(layout="us",delay=700,rate=37))
-    prefs.set_pointer(xid,prefs.pointers()[xid][1],dict(speed=0,left=0,tap=0,natural=0))
+    prefs.set_pointer(xid,prefs.pointers()[xid][1],dict(speed=0,left=0,tap=0,natural=0,tap_drag=0,typing_guard=0))
     assert not prefs.restore()
     assert prefs.keyboard()==dict(layout=newlayout,delay=480,rate=24)
     assert prefs.pointers()[xid][1]["tap"]==1
+    assert prefs.pointers()[xid][1]["tap_drag"] == prefs.pointers()[xid][1]["typing_guard"] == 1
     root.destroy()
 print("Native X settings changed from Tk and restored; fixture XInput properties verified")
