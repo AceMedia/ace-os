@@ -1,0 +1,167 @@
+"""NetworkManager's system bus API. Credentials only travel in the activation request."""
+import getpass
+from time import monotonic, sleep
+from uuid import uuid4
+
+SERVICE = "org.freedesktop.NetworkManager"
+ROOT = "/org/freedesktop/NetworkManager"
+SETTINGS = ROOT + "/Settings"
+DEVICE = SERVICE + ".Device"
+WIRELESS = DEVICE + ".Wireless"
+ACTIVE = SERVICE + ".Connection.Active"
+PROFILE = SERVICE + ".Settings.Connection"
+WIFI = "802-11-wireless"
+SECURITY = WIFI + "-security"
+
+
+def security(flags, wpa, rsn):
+    methods = wpa | rsn
+    if methods & 0x200 or methods & 0x2000:
+        return "Enterprise"
+    if methods & 0x400:
+        return "WPA3"
+    if methods & 0x100:
+        return "WPA2" if rsn & 0x100 else "WPA"
+    if methods & (0x800 | 0x1000):
+        return "Enhanced open"
+    return "Legacy" if flags & 1 else "Open"
+
+
+class Network:
+    def __init__(self):
+        import dbus
+        self.dbus = dbus
+        self.bus = dbus.SystemBus(private=True)
+
+    def close(self):
+        self.bus.close()
+
+    def interface(self, path, name):
+        return self.dbus.Interface(self.bus.get_object(SERVICE, path, introspect=False), name)
+
+    def props(self, path, name):
+        return self.interface(path, "org.freedesktop.DBus.Properties").GetAll(name, timeout=4)
+
+    def devices(self):
+        return [(str(p), self.props(p, DEVICE)) for p in self.interface(ROOT, SERVICE).GetDevices(timeout=4)]
+
+    def status(self):
+        manager = self.props(ROOT, SERVICE)
+        result = dict(wifi="", wired="", connected="", wireless_connected=False, signal=0,
+                      name="", carrier=False, wired_connected=False,
+                      enabled=bool(manager["WirelessEnabled"]), hardware=bool(manager["WirelessHardwareEnabled"]))
+        for path, d in self.devices():
+            connected = int(d["State"]) == 100
+            if int(d["DeviceType"]) == 1:
+                carrier = bool(self.props(path, DEVICE + ".Wired")["Carrier"])
+                if not result["wired"] or (carrier and not result["carrier"]) or connected:
+                    result.update(wired=path, carrier=carrier, wired_connected=connected)
+            elif int(d["DeviceType"]) == 2 and (not result["wifi"] or connected):
+                result["wifi"] = path
+                result["wireless_connected"] = connected
+                ap = self.props(path, WIRELESS)["ActiveAccessPoint"]
+                if connected and str(ap) != "/":
+                    attrs = self.props(ap, SERVICE + ".AccessPoint")
+                    result.update(signal=int(attrs["Strength"]), name=bytes(attrs["Ssid"]).decode(errors="replace"))
+        result["connected"] = "Ethernet" if result["wired_connected"] else "Wi-Fi" if result["wireless_connected"] else ""
+        return result
+
+    def scan(self, device):
+        iface = self.interface(device, WIRELESS)
+        before = self.props(device, WIRELESS)["LastScan"]
+        try:
+            iface.RequestScan(self.dbus.Dictionary({}, signature="sv"), timeout=5)
+        except self.dbus.DBusException as exc:
+            # NetworkManager rate-limits rescans while cached BSS data is available.
+            if not str(exc.get_dbus_name()).endswith("NotAllowed") or not iface.GetAccessPoints(timeout=4):
+                raise
+        else:
+            until = monotonic() + 8
+            while monotonic() < until and self.props(device, WIRELESS)["LastScan"] == before:
+                sleep(0.25)
+        networks = {}
+        for path in iface.GetAccessPoints(timeout=4):
+            try:
+                p = self.props(path, SERVICE + ".AccessPoint")
+            except self.dbus.DBusException as exc:
+                if exc.get_dbus_name().endswith("UnknownMethod") or exc.get_dbus_name().endswith("UnknownObject"):
+                    continue
+                raise
+            ssid = bytes(p["Ssid"])
+            if not ssid:
+                continue
+            mode = security(int(p["Flags"]), int(p["WpaFlags"]), int(p["RsnFlags"]))
+            strength = int(p["Strength"])
+            key = (ssid, mode)
+            if key not in networks or networks[key][0] < strength:
+                networks[key] = (strength, str(path))
+        return sorted([(ssid, mode, strength, path) for (ssid, mode), (strength, path) in networks.items()],
+                      key=lambda row: -row[2])
+
+    def profiles(self):
+        result = []
+        for path in self.interface(SETTINGS, SERVICE + ".Settings").ListConnections(timeout=5):
+            s = self.interface(path, PROFILE).GetSettings(timeout=4)
+            c = s["connection"]
+            if c["type"] not in (WIFI, "802-3-ethernet"):
+                continue
+            result.append((str(path), str(c["id"]), str(c["type"]), bytes(s.get(WIFI, {}).get("ssid", []))))
+        return result
+
+    def set_radio(self, enabled):
+        self.interface(ROOT, "org.freedesktop.DBus.Properties").Set(SERVICE, "WirelessEnabled",
+                                                                 self.dbus.Boolean(enabled), timeout=8)
+
+    def disconnect(self, device):
+        self.interface(device, DEVICE).Disconnect(timeout=8)
+
+    def forget(self, path):
+        self.interface(path, PROFILE).Delete(timeout=8)
+
+    def wait_active(self, path):
+        until = monotonic() + 45
+        while monotonic() < until:
+            state = int(self.props(path, ACTIVE)["State"])
+            if state == 2:
+                return
+            if state in (3, 4):
+                raise ValueError("Connection failed. Check the password, signal or Ethernet cable.")
+            sleep(0.4)
+        raise ValueError("Connection timed out. Check the signal, DHCP service or cable.")
+
+    def activate(self, profile, device):
+        self.wait_active(self.interface(ROOT, SERVICE).ActivateConnection(profile, device, "/", timeout=10))
+
+    def join(self, device, ssid=None, mode=None, password="", ap="/", remember=True, hidden=False):
+        d = self.dbus
+        con_type = WIFI if ssid is not None else "802-3-ethernet"
+        if ssid is not None and not 1 <= len(ssid) <= 32:
+            raise ValueError("Enter a network name between 1 and 32 bytes.")
+        if mode in ("Enterprise", "Legacy"):
+            raise ValueError("Use an existing profile configured for this network’s authentication method.")
+        c = {"id": ssid.decode(errors="replace") if ssid is not None else "Wired connection",
+             "uuid": str(uuid4()), "type": con_type, "autoconnect": d.Boolean(remember),
+             "permissions": d.Array(["user:" + getpass.getuser() + ":"], signature="s")}
+        settings = {"connection": c, "ipv4": {"method": "auto"}, "ipv6": {"method": "auto"}}
+        if ssid is not None:
+            settings[WIFI] = {"ssid": d.ByteArray(ssid), "mode": "infrastructure", "hidden": d.Boolean(hidden)}
+            if mode in ("WPA2", "WPA", "WPA3"):
+                if not password:
+                    raise ValueError("Enter the Wi-Fi password.")
+                settings[SECURITY] = {"key-mgmt": "sae" if mode == "WPA3" else "wpa-psk", "psk": password}
+            elif mode == "Enhanced open":
+                settings[SECURITY] = {"key-mgmt": "owe"}
+        else:
+            settings[con_type] = {}
+        manager = self.interface(ROOT, SERVICE)
+        encoded = d.Dictionary({k: d.Dictionary(v, signature="sv") for k, v in settings.items()}, signature="sa{sv}")
+        profile, active, _ = manager.AddAndActivateConnection2(
+            encoded, device, ap, d.Dictionary({"persist": "disk" if remember else "volatile"}, signature="sv"), timeout=10)
+        try:
+            self.wait_active(active)
+        except Exception:
+            try:
+                self.forget(profile)
+            except d.DBusException:
+                pass
+            raise

@@ -9,6 +9,7 @@ import tkinter as tk
 from tkinter import font as tkfont
 
 from . import capture, feedback, launcher, notifications, panel_colours, settings, theme as t
+from .network_panel import Indicator
 from .theme_icon import ThemeIcon
 from .windows import activate, switcher, taskbar, watch_root
 
@@ -147,6 +148,7 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
                 clock.create_text(x, time_height - 1, anchor="nw", text=char, fill=date_ink, font=date_font)
                 x += glyph_width + gap
 
+    network = Indicator(bar, desktop)
     notes = deque(maxlen=30)
     actions = [start]
     tasks = None
@@ -282,6 +284,8 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
             grip.configure(bg=surface, fg=divider_colour)
             grip.pack(side=trailing, fill=cross)
         clock_group.pack(side=trailing, padx=5)
+        network.style(*colours)
+        network.button.pack(side=trailing, fill=cross)
         gap = {"pady": 4} if vertical else {"padx": 4}
         if show_theme:
             theme_button.configure(bg=surface, fg=ink, activebackground=hover, activeforeground=hover_ink)

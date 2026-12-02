@@ -1,0 +1,293 @@
+"""Pixel network indicator and the desktop connection chooser."""
+from queue import Empty, Queue
+from threading import Thread
+import tkinter as tk
+from tkinter import messagebox, ttk
+
+from . import theme as t
+from .network_manager import Network, WIFI
+
+
+def safe_error(exc):
+    if isinstance(exc, ValueError):
+        return str(exc)
+    name = getattr(exc, "get_dbus_name", lambda: "")() or ""
+    if "Permission" in name or "Denied" in name or "Authorized" in name:
+        return "Permission denied. Use the active local desktop session to change networking."
+    if "NoReply" in name or "Timeout" in name:
+        return "NetworkManager timed out. Check the adapter and try again."
+    if "Secrets" in name:
+        return "Wi-Fi authentication failed. Check the password or forget the saved profile."
+    if "NotAllowed" in name:
+        return "Scanning is unavailable. Check the radio switch and try again."
+    if "UnknownObject" in name or "UnknownMethod" in name:
+        return "The connection or network disappeared. Refresh and try again."
+    return "NetworkManager is unavailable or the connection failed. Check the adapter and try again."
+
+
+def request(widget, operation, done):
+    results = Queue()
+
+    def worker():
+        manager = None
+        try:
+            manager = Network()
+            results.put((operation(manager), ""))
+        except Exception as exc:
+            results.put((None, safe_error(exc)))
+        finally:
+            if manager is not None:
+                manager.close()
+
+    def poll():
+        try:
+            value, error = results.get_nowait()
+        except Empty:
+            widget.after(120, poll)
+        else:
+            done(value, error)
+
+    Thread(target=worker, daemon=True).start()
+    widget.after(120, poll)
+
+
+def describe(s):
+    parts = []
+    if s["wired"]:
+        parts.append("Ethernet connected" if s["wired_connected"] else "Ethernet cable detected" if s["carrier"] else "Ethernet unplugged")
+    if s["wireless_connected"]:
+        parts.append(f'Wi-Fi: {s["name"]} ({s["signal"]}%)')
+    elif s["wifi"]:
+        parts.append("Wi-Fi hardware switch is off" if not s["hardware"] else "Wi-Fi disconnected" if s["enabled"] else "Wi-Fi switched off")
+    return " · ".join(parts) or "No network adapter detected"
+
+
+class Indicator:
+    def __init__(self, parent, desktop):
+        self.desktop = desktop
+        self.image = tk.PhotoImage(master=parent, width=28, height=28)
+        self.button = tk.Button(parent, text="Network connections", image=self.image, width=32,
+                                command=self.open, takefocus=True, relief="flat", bd=0, highlightthickness=0)
+        self.window = None
+        self.state = {}
+        self.colours = (t.PANEL, t.INK, t.PANEL, t.MUTED, t.ORANGE)
+        self.poll()
+
+    def style(self, surface, ink, hover, muted, accent, _):
+        self.colours = surface, ink, hover, muted, accent
+        self.button.configure(bg=surface, activebackground=hover)
+        self.draw()
+
+    def draw(self):
+        _, _, _, muted, accent = self.colours
+        self.image.blank()
+        if self.state.get("carrier"):
+            colour = accent if self.state.get("wired_connected") else muted
+            for y, row in enumerate(("########", "#......#", "#.#..#.#", "#.#..#.#", "#......#", "##....##", ".##..##.", "..####..")):
+                for x, v in enumerate(row):
+                    if v == "#":
+                        self.image.put(colour, to=(2+x*3, 2+y*3, 5+x*3, 5+y*3))
+        else:
+            n = max(1, (self.state.get("signal", 0) + 24)//25) if self.state.get("wireless_connected") else 0
+            for i in range(4):
+                self.image.put(accent if i < n else muted, to=(2+6*i, 20-5*i, 6+6*i, 25))
+
+    def poll(self):
+        def update(state, error):
+            self.state = state or {}
+            self.draw()
+            self.button.after(6000, self.poll)
+        request(self.button, lambda nm: nm.status(), update)
+
+    def open(self):
+        if self.window and self.window.winfo_exists():
+            self.window.lift()
+            return
+        view = Connections(self.desktop)
+        self.window = view.window
+
+
+class Connections:
+    def __init__(self, parent):
+        w = self.window = t.app_window(parent)
+        w.title("Network connections")
+        w.geometry(f"{min(565, w.winfo_screenwidth()-20)}x{min(465,w.winfo_screenheight()-55)}")
+        self.frame = body = tk.Frame(w, padx=12, pady=12)
+        body.pack(fill="both", expand=True)
+        self.status = tk.StringVar(w, "Reading network status…")
+        self.summary = tk.StringVar(w)
+        tk.Label(body, textvariable=self.summary, anchor="w", justify="left", wraplength=510).pack(fill="x")
+        self.book = ttk.Notebook(body)
+        self.book.pack(fill="both", expand=True, pady=6)
+        self.lists = []
+        self.rows = [[], []]
+        self.state = {}
+        self.busy = False
+        self.actions = []
+        for title in ("Nearby Wi-Fi", "Saved connections"):
+            tab = tk.Frame(self.book)
+            self.book.add(tab, text=title)
+            box = tk.Listbox(tab, height=6, exportselection=False, activestyle="dotbox")
+            scroll = ttk.Scrollbar(tab, command=box.yview)
+            box.configure(yscrollcommand=scroll.set)
+            scroll.pack(side="right", fill="y")
+            box.pack(fill="both", expand=True)
+            box.bind("<Double-1>", lambda _: self.connect())
+            box.bind("<Return>", lambda _: self.connect())
+            self.lists.append(box)
+        self.toolbar = tk.Frame(body)
+        self.toolbar.pack(fill="x")
+        buttons = (("Connect", self.connect), ("Rescan", self.refresh), ("Hidden Wi-Fi", lambda: self.prompt()),
+                   ("Ethernet", self.wired), ("Wi-Fi on/off", self.toggle), ("Disconnect", self.disconnect),
+                   ("Forget saved", self.forget))
+        for i, (label, fn) in enumerate(buttons):
+            maker = t.primary_button if i == 0 else t.secondary_button
+            b = maker(self.toolbar, text=label, command=lambda action=fn: self.action(action))
+            b.grid(row=i//3, column=i%3, sticky="ew", padx=2, pady=2)
+            self.toolbar.columnconfigure(i%3, weight=1)
+            self.actions.append(b)
+        tk.Label(body,textvariable=self.status, anchor="w", justify="left", wraplength=500).pack(fill="x")
+        self.refresh()
+
+    def action(self, fn):
+        if not self.busy:
+            fn()
+
+    def work(self, msg, operation, on_success):
+        if self.busy:
+            return
+        self.busy = True
+        self.status.set(msg)
+
+        def finish(value, error):
+            self.busy = False
+            if error:
+                self.status.set(error)
+            else:
+                on_success(value)
+        request(self.window, operation, finish)
+
+    def refresh(self, message=""):
+        def scan(nm):
+            state = nm.status()
+            rows = []
+            error = ""
+            if state["wifi"] and state["enabled"] and state["hardware"]:
+                try:
+                    rows = nm.scan(state["wifi"])
+                except Exception as exc:
+                    error = safe_error(exc)
+            return state, rows, nm.profiles(), error
+
+        def show(result):
+            self.state, nearby, saved, error = result
+            self.rows = [nearby, saved]
+            self.summary.set(describe(self.state))
+            for box in self.lists:
+                box.delete(0, "end")
+            for ssid, mode, strength, _ in nearby:
+                self.lists[0].insert("end", f"{strength:3}%   {ssid.decode(errors='replace')}   ·   {mode}")
+            for _, name, kind, _ in saved:
+                self.lists[1].insert("end", f"{name}   ·   {'Wi-Fi' if kind == WIFI else 'Ethernet'}")
+            self.status.set(error or message or (f"{len(nearby)} nearby networks" if nearby else "No nearby networks. Rescan or enter a hidden network."))
+        self.work("Checking adapters and scanning…", scan, show)
+
+    def selected(self):
+        index = self.book.index("current")
+        selected = self.lists[index].curselection()
+        return index, self.rows[index][selected[0]] if selected else None
+
+    def connect(self):
+        if self.busy:
+            return
+        index, item = self.selected()
+        if not item:
+            self.status.set("Select a network or saved connection.")
+            return
+        if index:
+            profile, _, kind, _ = item
+            device = self.state.get("wifi" if kind == WIFI else "wired")
+            if not device:
+                self.status.set("The adapter for this profile is unavailable.")
+                return
+            self.work("Connecting…", lambda nm: nm.activate(profile, device), lambda _: self.refresh("Connected."))
+        else:
+            self.prompt(item)
+
+    def prompt(self, item=None):
+        device = self.state.get("wifi")
+        if not device or not self.state.get("enabled") or not self.state.get("hardware"):
+            self.status.set("Enable the Wi-Fi adapter before connecting.")
+            return
+        if item and item[1] in ("Legacy", "Enterprise"):
+            self.status.set("Choose a configured profile from Saved connections for this authentication method.")
+            return
+        w = t.app_window(self.window)
+        w.title("Join Wi-Fi")
+        w.transient(self.window)
+        w.grab_set()
+        frm = tk.Frame(w, padx=15, pady=12)
+        frm.pack(fill="both", expand=True)
+        name = tk.StringVar(w, item[0].decode(errors="replace") if item else "")
+        mode = tk.StringVar(w, item[1] if item else "WPA2")
+        tk.Label(frm, text="Network name").pack(anchor="w")
+        en = tk.Entry(frm, textvariable=name, state="readonly" if item else "normal", width=30)
+        en.pack(fill="x")
+        tk.Label(frm, text="Security").pack(anchor="w", pady=(6,0))
+        ttk.Combobox(frm, textvariable=mode, values=["WPA2", "WPA3", "Open", "Enhanced open"], state="disabled" if item else "readonly").pack(fill="x")
+        tk.Label(frm, text="Password").pack(anchor="w", pady=(6,0))
+        pw = tk.Entry(frm, show="•", exportselection=False)
+        pw.pack(fill="x")
+        def sec(*_):
+            pw.configure(state="normal" if mode.get() not in ("Open", "Enhanced open") else "disabled")
+        mode.trace_add("write", sec)
+        sec()
+        remember = tk.BooleanVar(w, False)
+        tk.Checkbutton(frm, text="Remember for my account", variable=remember).pack(anchor="w", pady=6)
+
+        def go(*_):
+            ssid = item[0] if item else name.get().encode()
+            opts = (device, ssid, mode.get(), pw.get(), item[3] if item else "/", remember.get(), not item)
+            w.destroy()
+            self.work("Joining Wi-Fi…", lambda nm: nm.join(*opts), lambda _: self.refresh("Connected."))
+        t.primary_button(frm, text="Join network", command=go).pack(fill="x")
+        w.bind("<Return>", go)
+        (pw if item else en).focus_set()
+
+    def wired(self):
+        device = self.state.get("wired")
+        if not device or not self.state.get("carrier"):
+            self.status.set("Connect an Ethernet cable to an available adapter.")
+            return
+        def up(nm):
+            saved = next((p[0] for p in nm.profiles() if p[2] == "802-3-ethernet"), None)
+            if saved:
+                nm.activate(saved, device)
+            else:
+                nm.join(device, remember=True)
+        self.work("Connecting Ethernet…", up, lambda _: self.refresh("Ethernet connected."))
+
+    def toggle(self):
+        if not self.state.get("hardware") or not self.state.get("wifi"):
+            self.status.set("No enabled hardware radio. Check the adapter or physical radio switch.")
+            return
+        self.work("Changing Wi-Fi radio…", lambda nm: nm.set_radio(not self.state["enabled"]), lambda _: self.refresh())
+
+    def disconnect(self):
+        both = self.state.get("wired_connected") and self.state.get("wireless_connected")
+        wired = self.state.get("wired_connected")
+        if both:
+            wired = messagebox.askyesnocancel("Disconnect", "Disconnect Ethernet? Choose No for Wi-Fi.", parent=self.window)
+            if wired is None:
+                return
+        device = self.state.get("wired" if wired else "wifi")
+        if device:
+            self.work("Disconnecting…", lambda nm: nm.disconnect(device), lambda _: self.refresh("Disconnected."))
+
+    def forget(self):
+        index, row = self.selected()
+        if not index or not row:
+            self.status.set("Select a saved connection to forget.")
+            return
+        if messagebox.askyesno("Forget connection", f"Forget {row[1]} on this computer?", parent=self.window):
+            self.work("Removing profile…", lambda nm: nm.forget(row[0]), lambda _: self.refresh("Saved profile removed."))
