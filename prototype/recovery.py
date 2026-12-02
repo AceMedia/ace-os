@@ -71,16 +71,18 @@ def execute(action):
     if action == "backup" and destination_readonly:
         status.set("Choose a writable backup drive to copy files.")
         return
-    if action == "check" and source_type != "ext4":
-        status.set("Choose an unmounted ext4 source for this check.")
+    if action in ("browse", "backup") and source_type.lower() == "bitlocker":
+        status.set("Blocked: locked BitLocker volume. Files are unavailable.")
         return
+    if action == "check":
+        listing.delete(0, "end")
     for button in buttons:
         button.configure(state="disabled")
     for field in fields.values():
         field.configure(state="disabled")
     status.set({"browse": "Reading source…", "backup": "Copying and checking files…",
                 "verify": "Checking backup…", "devices": "Detecting drives…",
-                "check": "Checking ext4 read-only…"}[action])
+                "check": "Checking the selected filesystem read-only…"}[action])
 
     def worker():
         try:
@@ -91,7 +93,7 @@ def execute(action):
                     ok, output = json.load(stream)
         except (OSError, ValueError) as error:
             ok, output = False, str(error)
-        responses.put((action, ok, output))
+        responses.put((action, source, ok, output))
 
     threading.Thread(target=worker, daemon=True).start()
 
@@ -104,7 +106,7 @@ def flatten(devices):
 
 def receive():
     if not responses.empty():
-        action, ok, output = responses.get()
+        action, requested_source, ok, output = responses.get()
         for button in buttons:
             button.configure(state="normal")
         for field in fields.values():
@@ -116,7 +118,7 @@ def receive():
             for key, field in fields.items():
                 labels = []
                 for device in devices:
-                    filesystems = ("ntfs", "ext4") if key == "source" else ("ext4",)
+                    filesystems = ("ntfs", "ext4", "BitLocker", "bitlocker") if key == "source" else ("ext4",)
                     if (device["type"] not in ("disk", "part") or device["fstype"] not in filesystems
                             or any(device["mountpoints"] or [])):
                         continue
@@ -127,14 +129,24 @@ def receive():
                     labels.append(label)
                 field["values"] = labels
                 current = next((label for label in labels if choices[label] == selected[key]), "")
-                field.set(current or (labels[0] if len(labels) == 1 else ""))
+                default = (labels[0] if len(labels) == 1 and
+                           (key == "destination" or choices[labels[0]][1] == "ext4") else "")
+                field.set(current or default)
             listing.delete(0, "end")
             status.set("Choose a source to browse or check, or choose a backup drive to copy or verify.")
+        elif action == "check" and choices.get(fields["source"].get(), ("",))[0] != requested_source:
+            listing.delete(0, "end")
+            status.set("Source changed. Run the check on the selected source.")
         elif action == "check":
             listing.delete(0, "end")
             for line in output.splitlines():
                 listing.insert("end", line)
-            status.set("Read-only ext4 check passed." if ok else "The check reported an issue. See the output below.")
+            lines = output.strip().splitlines()
+            if lines and (lines[0].startswith(("NTFS ", "Dirty:", "Blocked:", "Unavailable:",
+                                               "Unsupported:", "Inconclusive:"))):
+                status.set(lines[0])
+            else:
+                status.set("Read-only filesystem check passed." if ok else "The check reported an issue. See the output below.")
         elif ok and action == "browse":
             listing.delete(0, "end")
             for line in output.splitlines():
@@ -147,7 +159,7 @@ def receive():
 
 for title, action, key in (("Refresh", "devices", "r"), ("Browse files", "browse", "b"),
                            ("Copy and verify", "backup", "c"), ("Verify backup", "verify", "v"),
-                           ("Check ext4 read-only", "check", "e")):
+                           ("Check filesystem read-only", "check", "e")):
     make_button = t.primary_button if action == "backup" else t.secondary_button
     button = make_button(row, text=title, command=lambda name=action: execute(name))
     buttons.append(button)
@@ -197,7 +209,12 @@ def adapt(event):
 
 frame.bind("<Configure>", adapt)
 row.bind("<Configure>", lambda event: layout_actions(event.width))
-fields["source"].bind("<<ComboboxSelected>>", lambda event: listing.delete(0, "end"))
+def select_source(_event):
+    listing.delete(0, "end")
+    status.set("Source selected. Choose Browse files, Check filesystem read-only or a backup destination.")
+
+
+fields["source"].bind("<<ComboboxSelected>>", select_source)
 root.after(100, lambda: execute("devices"))
 root.after(80, receive)
 root.mainloop()

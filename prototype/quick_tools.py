@@ -1,14 +1,18 @@
 #!/usr/bin/python3
 """Read-only Windows and Linux file recovery for the Ace live system."""
 import argparse
+import contextlib
 import errno
+import fcntl
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import signal
 import stat
+import struct
 import subprocess
 import sys
 import tempfile
@@ -89,6 +93,136 @@ def check_ext4(path):
     return code
 
 
+def hibernation_header(path, env):
+    # Limit the read to the signature, even when hiberfil.sys is several GiB.
+    with subprocess.Popen(["ntfscat", path, "/hiberfil.sys"], stdout=subprocess.PIPE,
+                          stderr=subprocess.PIPE, stdin=subprocess.DEVNULL, env=env) as reader:
+        try:
+            head = subprocess.run(["head", "-c", "4096"], stdin=reader.stdout, capture_output=True,
+                                  check=True, timeout=12)
+            reader.stdout.close()
+            reader.stdout = None
+            if len(head.stdout) == 4096:
+                reader.kill()
+                return head.stdout
+            _, error = reader.communicate(timeout=3)
+            if reader.returncode:
+                if b"Couldn't open inode: No such file or directory" in error:
+                    return None
+                raise OSError("Could not read the NTFS hibernation header.")
+            return head.stdout
+        finally:
+            if reader.poll() is None:
+                reader.kill()
+
+
+@contextlib.contextmanager
+def ntfs_readonly_view(path):
+    """Claim the offline source and bind a private autoclearing read-only loop."""
+    with contextlib.ExitStack() as handles:
+        def open_fd(name, flags):
+            fd = os.open(name, flags | os.O_CLOEXEC)
+            handles.callback(os.close, fd)
+            return fd
+
+        try:
+            source = open_fd(path, os.O_RDONLY | os.O_EXCL | os.O_NONBLOCK)
+        except OSError as error:
+            if error.errno == errno.EBUSY:
+                raise ValueError("Blocked: the selected source is mounted or in use.") from error
+            raise
+        source_stat = os.fstat(source)
+        if not stat.S_ISBLK(source_stat.st_mode):
+            raise ValueError("Blocked: the selected source is not a block device.")
+        node = source_stat.st_rdev
+        holders = Path(f"/sys/dev/block/{os.major(node)}:{os.minor(node)}/holders")
+        if any(holders.iterdir()) or run("losetup", "--associated", path):
+            raise ValueError("Blocked: another device is using the selected source.")
+
+        # linux/loop.h: LOOP_CONFIGURE takes struct loop_config (304 bytes).
+        # Atomic configuration fails with EBUSY if another process gets the
+        # candidate first. Never reuse or detach an already configured loop.
+        control = open_fd("/dev/loop-control", os.O_RDONLY)
+        block_size = int(run("blockdev", "--getss", path))
+        readonly, autoclear = 1, 4
+        config = struct.pack("=II52xI240x", source, block_size, readonly | autoclear)
+        for _ in range(8):
+            number = fcntl.ioctl(control, 0x4c82)  # LOOP_CTL_GET_FREE
+            view = f"/dev/loop{number}"
+            fd = os.open(view, os.O_RDONLY | os.O_CLOEXEC)
+            try:
+                fcntl.ioctl(fd, 0x4c0a, config)  # LOOP_CONFIGURE
+            except OSError as error:
+                os.close(fd)
+                if error.errno == errno.EBUSY:
+                    continue
+                raise
+            handles.callback(os.close, fd)
+            if run("blockdev", "--getro", view) != "1":
+                raise ValueError("Blocked: the scan view is not read-only.")
+            yield view
+            return
+        raise ValueError("Unavailable: no free loop device could be reserved for the scan.")
+
+
+def check_ntfs(path, filesystem):
+    if filesystem.lower() == "bitlocker":
+        print("Blocked: locked BitLocker volume. NTFS metadata is unavailable.")
+        return 2
+    try:
+        with ntfs_readonly_view(path) as view:
+            return scan_ntfs_view(view)
+    except ValueError as error:
+        print(error)
+    except (OSError, subprocess.SubprocessError) as error:
+        print(f"Unavailable: could not protect the NTFS source for scanning. {error}")
+    return 2
+
+
+def scan_ntfs_view(path):
+    env = {**os.environ, "LC_ALL": "C"}
+
+    def probe(*args):
+        return subprocess.run(args, stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                              errors="replace", env=env, timeout=20)
+
+    try:
+        status = probe("ntfs-3g.probe", "--readonly", path).returncode
+        if status:
+            messages = {12: "Unsupported: a valid NTFS volume was not recognised.",
+                        13: "Inconclusive: NTFS metadata, device or RAID configuration needs investigation.",
+                        14: "Blocked: the NTFS probe reported hibernation.",
+                        15: "Dirty: the NTFS probe reported an unclean shutdown.",
+                        16: "Blocked: the source is already in use.",
+                        17: "Unsupported: the NTFS probe reported an unconfigured RAID volume."}
+            print(messages.get(status, f"Unavailable: read-only NTFS probe returned status {status}."))
+            return 2
+        # ntfsinfo always opens NTFS_MNT_RDONLY. Its force option lets it
+        # display flags on a volume already scheduled for checking.
+        info = probe("ntfsinfo", "-m", "-f", path)
+        flags = re.search(r"^\s*Volume Flags:[ \t]*(0x[0-9a-fA-F]+)\b", info.stdout, re.M)
+        if info.returncode or not flags:
+            print("Inconclusive: the NTFS volume flags could not be read.")
+            return 2
+        if int(flags[1], 16) & 1:
+            print("Dirty: the NTFS volume dirty flag is set.")
+            return 4
+        header = hibernation_header(path, env)
+        if header is not None and len(header) < 4096:
+            print("Inconclusive: a short hiberfil.sys prevents a reliable hibernation check.")
+            return 2
+        if header is not None and header[:4].lower() == b"hibr":
+            print("Blocked: Windows hibernation signature found in hiberfil.sys.")
+            return 2
+        print("NTFS metadata readable. The volume dirty flag is clear.")
+        print("Limited check: read-only mountability, volume flags and hibernation signature only.")
+        print("File contents, the full journal and hardware health were not verified.")
+        return 0
+    except (OSError, subprocess.SubprocessError) as error:
+        print(f"Unavailable: NTFS metadata scan could not complete. {error}")
+        return 2
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=("devices", "browse", "backup", "verify", "check"))
@@ -99,8 +233,10 @@ def main():
         print(run("lsblk", "-o", "PATH,SIZE,MODEL,FSTYPE,LABEL,RO,MOUNTPOINTS"))
         return
     if args.action == "check":
-        source = disk(args.source, ("ext4",))
-        raise SystemExit(check_ext4(source[0]))
+        source = disk(args.source, ("ext4", "ntfs", "BitLocker", "bitlocker"))
+        if source[2] == "ext4":
+            raise SystemExit(check_ext4(source[0]))
+        raise SystemExit(check_ntfs(source[0], source[2]))
     source = disk(args.source, ("ntfs", "ext4")) if args.action in ("browse", "backup") else None
     destination = disk(args.destination, ("ext4",)) if args.action in ("backup", "verify") else None
     if source and destination and source[1] == destination[1]:

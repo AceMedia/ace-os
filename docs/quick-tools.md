@@ -15,8 +15,15 @@ Graphical VM result: selected Recovery - back up Windows files in GRUB, detected
 
 Use the Recovery VM launcher to reopen the completed fixture for browse and verify. The existing Ace-Backup is preserved. To rerun the copy with a clean destination, build a new disposable fixture directory with scripts/build-recovery-vm.sh. The graphical broker is available in Recovery mode and accepts operations only from the live session user. Real drive support, installation, repair and broader diagnostics are not validated by this test.
 
-The graphical Recovery screen also offers **Check ext4 read-only** for an
+The graphical Recovery screen also offers **Check filesystem read-only** for an
 unmounted source. The CLI equivalent is
 `/opt/ace-os/quick_tools.py check --source /dev/DEVICE`. This runs the ext4
 metadata check without mounting the drive or applying fixes. A successful
 check is separate from backup verification or a hardware health test.
+
+
+## Check an offline Windows source
+
+In Recovery, choose the unmounted NTFS source explicitly and select **Check filesystem read-only**. The command-line equivalent is `quick_tools.py check --source DEVICE`. Writable and read-only sources are accepted. Recovery claims the offline source exclusively and runs the scan tools on a private kernel-enforced read-only loop view. Closing the view releases the mapping. Recovery refuses mounted sources and active device holders and preserves the original drive’s read-only setting.
+
+The result covers NTFS read-only mountability, the volume dirty flag and a recognised Windows hibernation signature. A clear dirty flag is a limited metadata result. It cannot establish that all files, journal entries or disk sectors are healthy. A locked BitLocker volume is identified separately when Linux recognises it. Missing NTFS tools and unreadable metadata produce an unavailable or inconclusive result. The Debian `ntfs-3g` package supplies the utilities. [NTFS probe exit codes](https://manpages.debian.org/trixie/ntfs-3g/ntfs-3g.probe.8.en.html)
