@@ -2,11 +2,13 @@
 from dataclasses import dataclass
 from functools import lru_cache
 import gzip
+import os
 from pathlib import Path
 import shlex
 import subprocess
 from .catalogue import PACKAGE_NAME
 import tarfile
+from urllib.parse import urlsplit
 
 
 @dataclass(frozen=True)
@@ -14,6 +16,7 @@ class App:
     name: str = ""
     icon: bytes = b""
     size: int | None = None
+    source: str = ""
 
 
 def download_sizes(keys):
@@ -27,6 +30,34 @@ def download_sizes(keys):
         if size.isdecimal() and fields.get("Package") in keys:
             sizes.setdefault(fields["Package"], int(size))
     return sizes
+
+
+def apt_sources(keys):
+    result = subprocess.run(["apt-cache", "policy", "--", *keys], capture_output=True,
+                            text=True, timeout=15, check=False, env={**os.environ, "LC_ALL": "C"})
+    found = {}
+    key = candidate = version = None
+    for line in result.stdout.splitlines():
+        if line and not line[0].isspace():
+            key = line.removesuffix(":")
+            candidate = version = None
+        if key not in keys or key in found:
+            continue
+        fields = line.strip().removeprefix("***").split()
+        if fields[:1] == ["Candidate:"] and len(fields) == 2:
+            candidate = fields[1]
+        elif len(fields) == 2 and fields[1].lstrip("-").isdigit():
+            version = fields[0]
+        elif candidate and version == candidate and len(fields) >= 3 and fields[0].lstrip("-").isdigit():
+            try:
+                uri = urlsplit(fields[1])
+                if uri.hostname:
+                    found[key] = f"{uri.hostname} · {fields[2]}"
+                elif uri.scheme in {"file", "cdrom"}:
+                    found[key] = f"Local APT media · {fields[2]}"
+            except ValueError:
+                continue
+    return found
 
 
 @lru_cache(maxsize=4)
@@ -61,6 +92,7 @@ def app_details(keys, lists=Path("/var/lib/apt/lists")):
     if not keys:
         return {}
     sizes = download_sizes(sorted(keys))
+    sources = apt_sources(sorted(keys))
     result = {}
     for path in sorted(lists.glob("*_dep11_Components-*.yml.gz")):
         try:
@@ -74,8 +106,8 @@ def app_details(keys, lists=Path("/var/lib/apt/lists")):
             continue
         for key in matching:
             name, icon, _, _ = indexed[key]
-            result[key] = App(name, icons.get(icon, b""), sizes.get(key))
-    return {key: result.get(key, App(size=sizes.get(key))) for key in keys}
+            result[key] = App(name, icons.get(icon, b""), sizes.get(key), sources.get(key, ""))
+    return {key: result.get(key, App(size=sizes.get(key), source=sources.get(key, ""))) for key in keys}
 
 
 def size_label(size):

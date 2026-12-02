@@ -80,6 +80,7 @@ def open_store(parent):
     status = tk.StringVar(value="" if package_service else
                           "Start the persistent desktop or installed VM to manage apps.")
     fields = {}
+    card_apps = {}
     responses = queue.Queue()
     active = None
 
@@ -107,6 +108,14 @@ def open_store(parent):
                              state="normal" if active is None and (installed or managed) and not unavailable
                              else "disabled")
             remove_button.configure(state="normal" if installed and managed and active is None else "disabled")
+            _, _, metadata = card_metadata[key]
+            app = card_apps.get(key, App())
+            repository = app.source or "APT source unavailable"
+            state = "Installed" if installed else "Not installed"
+            label = f"{state} · {repository} · {size_label(app.size)}"
+            if unavailable:
+                label = f"{label} · {steam_constraint}"
+            metadata.configure(text=label)
 
     def action(key, removing=False):
         nonlocal active
@@ -220,13 +229,10 @@ def open_store(parent):
         fields[key] = (button, remove_button)
 
     def show_details(key, app):
-        icon, title, size = card_metadata[key]
+        icon, title, _ = card_metadata[key]
+        card_apps[key] = app
         if app.name and key not in APPS:
             title.configure(text=app.name)
-        label = f"APT · {size_label(app.size)}"
-        if key == "steam-installer" and key not in installed_packages and steam_constraint:
-            label = f"{label} · {steam_constraint}"
-        size.configure(text=label)
         if app.icon and not getattr(icon, "store_artwork", None):
             try:
                 picture = tk.PhotoImage(master=window, data=b64encode(app.icon))
@@ -261,6 +267,7 @@ def open_store(parent):
             if key not in APPS:
                 row.destroy()
                 del cards[key], fields[key], card_metadata[key]
+                card_apps.pop(key, None)
                 continue
             name, description, _ = APPS[key]
             haystack = f"{key} {name} {description}".casefold()
