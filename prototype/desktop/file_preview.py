@@ -237,7 +237,8 @@ def browse_archive(parent, path):
     tk.Button(header, text="Up", command=lambda: show(current[:-1])).pack(side="left", padx=(0, 10))
     tk.Label(header, textvariable=location, bg=t.PANEL, fg=t.INK,
              font=(t.BODY, 14), anchor="w").pack(side="left", fill="x", expand=True)
-    tk.Label(header, text="ZIP · READ ONLY", bg=t.PANEL, fg=t.CYAN).pack(side="right")
+    format_name = "ZIP" if archive_suffix(path) == ".zip" else "TAR"
+    tk.Label(header, text=f"{format_name} · READ ONLY", bg=t.PANEL, fg=t.CYAN).pack(side="right")
     tk.Frame(window, height=1, bg=t.CYAN).pack(fill="x")
     actions = tk.Frame(window, bg=t.PANEL, padx=12, pady=6)
     actions.pack(fill="x")
