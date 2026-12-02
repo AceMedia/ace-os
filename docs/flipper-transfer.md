@@ -2,6 +2,10 @@
 
 Use the Ace **UEFI USB image** and its matching SHA-256 from the build you intend to boot. The Flipper Mass Storage app opens existing disk images from its app-data directory and filters the picker to `.img`. The hybrid ISO already contains the disk layout, so the transfer keeps every byte and gives the file an `.img` name. [Mass Storage file picker](https://github.com/flipperdevices/flipperzero-good-faps/blob/55328b486971e49078a955a7c086e4463fa6843b/mass_storage/scenes/mass_storage_scene_file_select.c) · [App path and suffix](https://github.com/flipperdevices/flipperzero-good-faps/blob/55328b486971e49078a955a7c086e4463fa6843b/mass_storage/mass_storage_app_i.h) · [Flipper app data directories](https://developer.flipper.net/flipperzero/doxygen/example_app_data.html)
 
+## Choose the app for the Flipper
+
+I use **Mass Storage** from the official Flipper catalogue. Its existing-image picker opens a prepared disk image directly. The catalogue selects a build for the connected device. On official F7 firmware 1.5.1 I staged Mass Storage 1.5, API 88.2, as `apps/USB/mass_storage.fap`. I keep the upstream source and licence with my copy of the app. [Official app](https://lab.flipper.net/apps/mass_storage) · [Corresponding source](https://github.com/flipperdevices/flipperzero-good-faps/tree/55328b486971e49078a955a7c086e4463fa6843b/mass_storage)
+
 ## With a microSD reader
 
 Close Mass Storage on the Flipper and safely remove its card. Insert the card in the reader. From the Ace repository, run this PowerShell command with the card's actual drive letter and your image paths. The card needs free space for one full image, including when replacing an older one.

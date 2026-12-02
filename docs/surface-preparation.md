@@ -13,11 +13,13 @@ The x86-64 UEFI preview has booted as a virtual USB mass-storage device in QEMU.
 
 I record the Surface model and the kernel version from `uname -r`. In **Ace Task Manager → Capabilities**, the Vulkan row shows the device, driver-reported device type and API version. In Ace Terminal I can run `vulkaninfo --summary` for the full list. If it lists a GPU, I can use the matching GPU number in `vkcube --gpu_number 0 --c 120` to check that the driver can present frames. A CPU entry such as llvmpipe means software rendering. I also try sleep and wake with touch and the Type Cover before calling the tablet usable.
 
-I booted the `7d552eb` live USB in QEMU with Microsoft-enrolled OVMF. Ace Setup appeared, and Linux reported `SecureBoot = 1` and `SetupMode = 0` in its EFI variables. The Surface has its own firmware and trust settings. I’m keeping its first test in live mode.
+I booted the Flipper-staged `0ba1805` image as a live USB in QEMU with Microsoft-enrolled OVMF. Ace Setup appeared, and Linux reported `SecureBoot = 1` and `SetupMode = 0` in its EFI variables. The Surface has its own firmware and trust settings. I’m keeping its first test in live mode.
 
 ## Can I boot this from a Flipper Zero?
 
-I haven’t shipped an Ace Flipper app or booted this image on a Surface using a Flipper. The upstream USB Mass Storage app can serve disk images from microSD over USB. Its guide describes creating images up to 64 MB on the device and warns about transfer speed. It doesn’t establish that my full Ace image will boot that way. I’m using a USB stick for the Surface and tracking the Flipper experiment separately. [Flipper Mass Storage documentation](https://github.com/flipperdevices/flipperzero-good-faps/blob/55328b486971e49078a955a7c086e4463fa6843b/mass_storage/.catalog/README.md) · [Ace imaging work](https://github.com/AceMedia/ace-os/issues/2)
+I’ve prepared the official Mass Storage app and a verified copy of the Ace image for the Flipper’s microSD. Open **Apps → USB → Mass Storage → Select disk image**, choose **Ace-AIO-OS.img**, then connect the Flipper to the powered-off Surface using a USB data cable. Follow the Volume Down and Power steps above and choose **Live – full desktop**. Keep the Flipper connected and the app open until the Surface has shut down. The stock app allows host writes, so keep the original ISO and checksum on the PC.
+
+I tested the staged image in a VM with USB mass storage and Secure Boot. Enumeration on a physical Flipper and a live boot on the Surface are still to be checked. [My transfer and verification guide](flipper-transfer.md) · [Mass Storage app](https://lab.flipper.net/apps/mass_storage) · [Ace imaging work](https://github.com/AceMedia/ace-os/issues/2)
 
 ## Before switching the internal drive
 
