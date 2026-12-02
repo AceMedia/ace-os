@@ -12,7 +12,7 @@ from tkinter import filedialog, ttk
 import webbrowser
 from . import capabilities, dialog, files, theme as t, xdg_apps
 from .catalogue import APPS, GAMES, search_apt
-from .store_metadata import App, BROWSE, app_details, browse_apps, download_plan, size_label
+from .store_metadata import App, BROWSE, app_details, browse_apps, download_plan, installed_apps, size_label
 
 
 def request(action, key):
@@ -73,7 +73,7 @@ def open_store(parent):
     tk.Label(filters, text="Search apps", bg=t.BG, fg=t.INK).pack(side="left", padx=(8, 6))
     search = tk.Entry(filters, textvariable=query, bg=t.PANEL, fg=t.INK, insertbackground=t.INK)
     search.pack(side="left", fill="x", expand=True, ipady=4)
-    ttk.Combobox(filters, textvariable=category, values=("All apps", *BROWSE),
+    ttk.Combobox(filters, textvariable=category, values=("All apps", "Installed apps", *BROWSE),
                  state="readonly", width=15).pack(side="left", padx=8)
     package_service = Path("/run/ace-store.sock").is_socket()
     status = tk.StringVar(value="" if package_service else
@@ -85,9 +85,9 @@ def open_store(parent):
     poll_timer = None
 
     def package_states():
-        result = subprocess.run(["dpkg-query", "-W", "-f=${Package} ${db:Status-Abbrev}\n"],
-                                capture_output=True, text=True, check=False)
-        return {line.split()[0] for line in result.stdout.splitlines() if line.endswith(" ii ")}
+        result = subprocess.run(["dpkg-query", "-W", "-f=${Package} ${db:Status-Status}\n"],
+                                capture_output=True, text=True, check=True, timeout=15)
+        return {line.split()[0] for line in result.stdout.splitlines() if line.endswith(" installed")}
 
     def launch_command(key):
         if key == "steam-installer" and Path("/opt/ace-os/ace-gaming.py").is_file() and shutil.which("steam"):
@@ -98,8 +98,9 @@ def open_store(parent):
         owned = set(result.stdout.splitlines())
         return next((list(args) for _, _, args in xdg_apps.applications() if args[-1] in owned), [])
 
-    installed_packages = package_states()
-    steam_constraint = steam_install_constraint()
+    installed_packages = set()
+    inventory_ready = False
+    steam_constraint = ""
 
     def refresh():
         for key, (button, remove_button) in fields.items():
@@ -107,13 +108,13 @@ def open_store(parent):
             managed = package_service and not key.startswith("ace-")
             unavailable = key == "steam-installer" and not installed and steam_constraint
             button.configure(text="Open" if installed else "Preview",
-                             state="normal" if active is None and (installed or managed) and not unavailable
+                             state="normal" if inventory_ready and active is None and (installed or managed) and not unavailable
                              else "disabled")
             remove_button.configure(state="normal" if installed and managed and active is None else "disabled")
             _, _, metadata = card_metadata[key]
             app = card_apps.get(key, App())
             repository = app.source or "APT source unavailable"
-            state = "Installed" if installed else "Not installed"
+            state = ("Installed" if installed else "Not installed") if inventory_ready else "Checking installed apps"
             label = f"{state} · {repository} · {size_label(app.size)}"
             if unavailable:
                 label = f"{label} · {steam_constraint}"
@@ -152,7 +153,7 @@ def open_store(parent):
             try:
                 plan = download_plan(key)
             except (OSError, ValueError, subprocess.SubprocessError) as error:
-                responses.put(("done", str(error)))
+                responses.put(("done", (str(error), None)))
                 return
             responses.put(("plan", (key, name, plan)))
 
@@ -164,7 +165,11 @@ def open_store(parent):
 
         def worker():
             _, message = request(verb, key)
-            responses.put(("done", message))
+            try:
+                packages = package_states()
+            except (OSError, subprocess.SubprocessError):
+                packages = None
+            responses.put(("done", (message, packages)))
 
         threading.Thread(target=worker, daemon=True).start()
         schedule_poll()
@@ -294,11 +299,12 @@ def open_store(parent):
                 continue
             name, description, _ = APPS[key]
             haystack = f"{key} {name} {description}".casefold()
-            featured_here = category.get() == "All apps" or (category.get() == "Games" and key in GAMES)
+            featured_here = (category.get() == "All apps" or (category.get() == "Games" and key in GAMES)
+                             or (category.get() == "Installed apps" and key in installed_packages))
             if featured_here and all(term in haystack for term in terms):
                 row.pack(fill="x", pady=3)
                 curated_count += 1
-        if terms or category.get() in BROWSE:
+        if terms or category.get() in BROWSE or category.get() == "Installed apps":
             empty.configure(text="Searching the APT catalogue…")
             empty.pack()
         elif not curated_count:
@@ -314,9 +320,14 @@ def open_store(parent):
             pending = window.after(150, lookup, token, text, section)
             return
 
+        keys = installed_packages.copy()
+
         def worker():
             try:
-                results = browse_apps(section, text) if section in BROWSE else search_apt(text)
+                if section == "Installed apps":
+                    results = installed_apps(keys, text)
+                else:
+                    results = browse_apps(section, text) if section in BROWSE else search_apt(text)
                 details = app_details(set(APPS) | {key for key, _ in results})
                 catalogue_results.put((token, results, details, ""))
             except (OSError, subprocess.SubprocessError):
@@ -326,6 +337,14 @@ def open_store(parent):
         catalogue_thread.start()
         schedule_poll()
 
+    def inventory():
+        try:
+            response = package_states(), steam_install_constraint(), ""
+        except (OSError, subprocess.SubprocessError):
+            response = set(), "", "Could not read the local package inventory."
+        responses.put(("inventory", response))
+
+    inventory_worker = threading.Thread(target=inventory, daemon=True)
     query.trace_add("write", filter_apps)
     category.trace_add("write", filter_apps)
     filter_apps()
@@ -336,11 +355,19 @@ def open_store(parent):
             poll_timer = window.after(150, poll)
 
     def poll():
-        nonlocal active, installed_packages, poll_timer
+        nonlocal active, installed_packages, poll_timer, inventory_ready, steam_constraint
         poll_timer = None
         if not responses.empty():
             kind, payload = responses.get()
-            if kind == "plan":
+            if kind == "inventory":
+                installed_packages, steam_constraint, error = payload
+                inventory_ready = not error
+                if error:
+                    status.set(error)
+                if category.get() == "Installed apps":
+                    filter_apps()
+                refresh()
+            elif kind == "plan":
                 key, name, plan = payload
                 total = size_label(plan.size).removesuffix(" package")
                 files = "file" if plan.downloads == 1 else "files"
@@ -360,9 +387,13 @@ def open_store(parent):
                     active = None
                     refresh()
             else:
-                status.set(payload)
+                message, packages = payload
+                status.set(message)
                 active = None
-                installed_packages = package_states()
+                if packages is not None:
+                    installed_packages = packages
+                    if category.get() == "Installed apps":
+                        filter_apps()
                 refresh()
         while not catalogue_results.empty():
             token, results, details, error = catalogue_results.get()
@@ -384,7 +415,8 @@ def open_store(parent):
                 empty.configure(text=error or "No apps match your search.")
                 empty.pack()
             refresh()
-        if active is not None or (catalogue_thread is not None and catalogue_thread.is_alive()) or not catalogue_results.empty():
+        if (active is not None or inventory_worker.is_alive() or not responses.empty()
+                or (catalogue_thread is not None and catalogue_thread.is_alive()) or not catalogue_results.empty()):
             schedule_poll()
 
     def close(event):
@@ -395,3 +427,5 @@ def open_store(parent):
 
     window.bind("<Destroy>", close, add="+")
     refresh()
+    inventory_worker.start()
+    schedule_poll()

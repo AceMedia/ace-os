@@ -204,3 +204,16 @@ def download_plan(key):
         messages = (result.stderr.strip() or result.stdout.strip()).splitlines()
         raise ValueError(messages[-1] if messages else "APT could not plan this installation.")
     return parse_download_plan(result.stdout)
+
+
+def installed_apps(keys, text="", lists=Path("/var/lib/apt/lists"), limit=80):
+    """List installed graphical applications recorded in the local catalogue."""
+    terms = text.casefold().split()
+    found = {}
+    for _, index in appstream_indexes(lists):
+        for key in keys & index.keys():
+            name, _, _, summary = index[key]
+            haystack = f"{key} {name} {summary}".casefold()
+            if key not in found and all(term in haystack for term in terms):
+                found[key] = summary
+    return sorted(found.items())[:limit]

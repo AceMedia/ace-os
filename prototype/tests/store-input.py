@@ -2,6 +2,8 @@
 from pathlib import Path
 import sys
 import tkinter as tk
+from tkinter import ttk
+from threading import get_ident
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -25,9 +27,15 @@ def wait_ms(duration):
     assert not failures, failures
 
 fixtures = [(f"fixture-{index}", "Fixture application") for index in range(35)]
-with patch.object(store.subprocess, "run", return_value=SimpleNamespace(stdout="")), \
+main = get_ident()
+
+def package_query(*args, **kwargs):
+    assert get_ident() != main
+    return SimpleNamespace(stdout="fixture-1 installed\nfixture-2 config-files\n")
+with patch.object(store.subprocess, "run", side_effect=package_query), \
      patch.object(store, "steam_install_constraint", return_value=""), \
      patch.object(store, "app_details", return_value={}), \
+     patch.object(store, "installed_apps", return_value=[fixtures[1]]) as installed, \
      patch.object(store, "search_apt", side_effect=lambda query: fixtures if query else []) as catalogue:
     store.open_store(root)
     view = root._ace_store
@@ -46,6 +54,12 @@ with patch.object(store.subprocess, "run", return_value=SimpleNamespace(stdout="
     search.event_generate("<Escape>")
     root.update()
     assert not search.get()
+    category = next(w for w in descend(view) if isinstance(w, ttk.Combobox))
+    category.set("Installed apps")
+    wait_ms(700)
+    installed.assert_called_with({"fixture-1"}, "")
+    assert any(isinstance(w, tk.Label) and w["text"] == "fixture-1" and w.winfo_ismapped()
+               for w in descend(view))
     view.destroy()
     wait_ms(450)
     assert len(root.tk.call("after", "info")) == 0
