@@ -60,23 +60,50 @@ def apt_sources(keys):
     return found
 
 
+def localised_text(field):
+    value = field.get("C") if isinstance(field, dict) else ""
+    return value if isinstance(value, str) else ""
+
+
 @lru_cache(maxsize=4)
 def components(path, modified):
     import yaml
 
     apps = {}
-    with gzip.open(path, "rt", encoding="utf-8") as stream:
-        for component in yaml.load_all(stream, Loader=yaml.CSafeLoader):
-            if not isinstance(component, dict) or component.get("Type") != "desktop-application":
-                continue
-            key = component.get("Package")
-            names = component.get("Name") or {}
-            icon = next((entry["name"] for entry in (component.get("Icon") or {}).get("cached", [])
-                         if entry.get("width") == 48 and entry.get("name")), "")
-            if key:
-                apps.setdefault(key, (names.get("C", ""), icon, tuple(component.get("Categories") or ()),
-                                      (component.get("Summary") or {}).get("C", "")))
+    try:
+        with gzip.open(path, "rt", encoding="utf-8") as stream:
+            loader = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+            for component in yaml.load_all(stream, Loader=loader):
+                if not isinstance(component, dict) or component.get("Type") != "desktop-application":
+                    continue
+                key = component.get("Package")
+                if not isinstance(key, str) or not PACKAGE_NAME.fullmatch(key):
+                    continue
+                variants = component.get("Icon")
+                cached = variants.get("cached") if isinstance(variants, dict) else None
+                if not isinstance(cached, list):
+                    cached = []
+                icon = next((entry["name"] for entry in cached if isinstance(entry, dict)
+                             and entry.get("width") == 48 and isinstance(entry.get("name"), str)), "")
+                categories = component.get("Categories")
+                categories = (tuple(value for value in categories if isinstance(value, str))
+                              if isinstance(categories, list) else ())
+                apps.setdefault(key, (localised_text(component.get("Name")), icon, categories,
+                                      localised_text(component.get("Summary"))))
+    except (yaml.YAMLError, OSError, EOFError, UnicodeError):
+        # Keep any complete records from a catalogue being replaced or damaged.
+        pass
     return apps
+
+
+def appstream_indexes(lists):
+    for path in sorted(lists.glob("*_dep11_Components-*.yml.gz")):
+        try:
+            yield path, components(path, path.stat().st_mtime_ns)
+        except ImportError:
+            return
+        except OSError:
+            continue
 
 
 @lru_cache(maxsize=4)
@@ -94,16 +121,15 @@ def app_details(keys, lists=Path("/var/lib/apt/lists")):
     sizes = download_sizes(sorted(keys))
     sources = apt_sources(sorted(keys))
     result = {}
-    for path in sorted(lists.glob("*_dep11_Components-*.yml.gz")):
-        try:
-            indexed = components(path, path.stat().st_mtime_ns)
-            matching = (keys & indexed.keys()) - result.keys()
-            if not matching:
-                continue
-            archive = path.with_name(path.name.split("_Components-", 1)[0] + "_icons-48x48.tar.gz")
-            icons = artwork(archive, archive.stat().st_mtime_ns) if archive.is_file() else {}
-        except (ImportError, OSError, tarfile.TarError):
+    for path, indexed in appstream_indexes(lists):
+        matching = (keys & indexed.keys()) - result.keys()
+        if not matching:
             continue
+        archive = path.with_name(path.name.split("_Components-", 1)[0] + "_icons-48x48.tar.gz")
+        try:
+            icons = artwork(archive, archive.stat().st_mtime_ns)
+        except (OSError, EOFError, tarfile.TarError):
+            icons = {}
         for key in matching:
             name, icon, _, _ = indexed[key]
             result[key] = App(name, icons.get(icon, b""), sizes.get(key), sources.get(key, ""))
@@ -131,11 +157,7 @@ BROWSE = {
 def browse_apps(category, text="", lists=Path("/var/lib/apt/lists")):
     matches = {}
     terms = text.casefold().split()
-    for path in sorted(lists.glob("*_dep11_Components-*.yml.gz")):
-        try:
-            indexed = components(path, path.stat().st_mtime_ns)
-        except (ImportError, OSError):
-            continue
+    for _, indexed in appstream_indexes(lists):
         for key, (name, _, categories, summary) in indexed.items():
             haystack = f"{key} {name} {summary}".casefold()
             if set(BROWSE[category]).intersection(categories) and all(term in haystack for term in terms):
