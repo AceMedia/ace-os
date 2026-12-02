@@ -122,6 +122,15 @@ with tempfile.TemporaryDirectory() as temp:
     assert len(root.winfo_children()) == 3
     assert set(names(tree(root.winfo_children()[2]), tree(root.winfo_children()[2]).get_children())) == {
         "folder", "photo2.jpg", "photo10.jpg", "shortcut", "replaced"}
+    select(listing, "folder")
+    with patch.object(files.subprocess, "Popen") as terminal:
+        key(listing, "<Control-Shift-T>")
+        terminal.assert_called_once_with(["ace-terminal"], cwd=folder)
+    select(listing, "photo2.jpg", "photo10.jpg")
+    listing.focus(next(row for row in listing.selection() if listing.item(row, "text") == "photo10.jpg"))
+    with patch.object(files.subprocess, "Popen") as opener:
+        key(listing, "<Return>")
+        assert opener.call_args.args[0] == ["xdg-open", str(directory / "photo10.jpg")]
     key(listing, "<Control-a>")
     assert len(listing.selection()) == len(listing.get_children())
     second.selection_remove(second.selection())

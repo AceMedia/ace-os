@@ -202,14 +202,17 @@ def open_files(parent, directory=None):
         return "break"
 
     def open_selected(event=None):
-        if event is not None and event.type == tk.EventType.ButtonPress:
+        if event is not None and event.type in (tk.EventType.ButtonPress, tk.EventType.ButtonRelease):
             row = listing.identify_row(event.y)
-            if not row or listing.identify_region(event.x, event.y) == "heading":
+            if not row or listing.identify_region(event.x, event.y) not in ("tree", "cell"):
+                return "break"
+            item = entries[int(row)]
+        else:
+            choice = selected()
+            if not choice:
                 return
-        choice = selected()
-        if not choice:
-            return
-        item = choice[0]
+            focused = listing.focus()
+            item = entries[int(focused)] if focused in listing.selection() else choice[0]
         if item.is_dir():
             browse(item)
         elif item.is_file():
@@ -424,6 +427,22 @@ def open_files(parent, directory=None):
         status.set("Folder path copied.")
         return "break"
 
+    def copy_names():
+        names = [item.name for item in selected()]
+        if names:
+            window.clipboard_clear()
+            window.clipboard_append("\n".join(names))
+            status.set("Name copied." if len(names) == 1 else f"Copied {len(names)} names.")
+
+    def open_terminal(*, current_folder=False):
+        choice = [] if current_folder else selected()
+        directory = choice[0] if len(choice) == 1 and choice[0].is_dir() else current
+        try:
+            subprocess.Popen(["ace-terminal"], cwd=directory)
+        except OSError as error:
+            status.set(str(error))
+        return "break"
+
     def select_all(event=None):
         listing.selection_set(listing.get_children())
         return "break"
@@ -445,11 +464,15 @@ def open_files(parent, directory=None):
             menu.add_command(label="Rename", command=rename, state="normal" if len(selected()) == 1 else "disabled")
             menu.add_command(label="Copy files", command=copy,
                              state="normal" if all(item.is_file() and not item.is_symlink() for item in selected()) else "disabled")
-            menu.add_command(label="Copy path", command=lambda: copy_path())
+            menu.add_command(label="Copy path", command=copy_path)
+            menu.add_command(label="Copy name" if len(selected()) == 1 else "Copy names", command=copy_names)
+            if len(selected()) == 1 and selected()[0].is_dir():
+                menu.add_command(label="Open terminal here", command=open_terminal)
             menu.add_command(label="Move to Trash", command=trash)
             menu.add_separator()
         if not row:
             menu.add_command(label="Copy folder path", command=copy_folder_path)
+            menu.add_command(label="Open terminal here", command=lambda: open_terminal(current_folder=True))
             menu.add_command(label="Open this folder in new window", accelerator="Ctrl+N",
                              command=lambda: new_window(current_folder=True))
         menu.add_command(label="Undo rename", accelerator="Ctrl+Z", command=undo,
@@ -599,6 +622,7 @@ def open_files(parent, directory=None):
     listing.bind("<space>", preview_selected)
     listing.bind("<Double-ButtonRelease-1>", open_selected)
     listing.bind("<Control-a>", select_all)
+    listing.bind("<Control-Shift-T>", lambda _: open_terminal())
     listing.bind("<Control-c>", copy)
     listing.bind("<Control-v>", paste)
     listing.bind("<F2>", rename)
