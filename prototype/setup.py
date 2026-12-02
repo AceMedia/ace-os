@@ -115,7 +115,7 @@ def setup(event=None):
         menu = tk.Menu(actions, tearoff=False)
         menu.add_command(label="Hardware capabilities", command=lambda: capabilities.open_status(root))
         menu.add_command(label="System monitor", command=lambda: daughter("-m", "desktop.monitor"))
-        menu.add_command(label="Terminal", command=lambda: daughter(str(Path(__file__).with_name("ace-terminal-gui"))))
+        menu.add_command(label="Terminal", command=lambda: daughter("/usr/bin/ace-terminal"))
 
         def utilities():
             anchor = controls[-1]
