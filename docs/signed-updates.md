@@ -67,8 +67,10 @@ For the original Surface installer, an account with a new name can be refused by
 
 ```bash
 ace_source=/etc/ace-os/update-channel.list
-sudo apt-get -o Dir::Etc::sourcelist="$ace_source" -o Dir::Etc::sourceparts=- -o APT::Update::Error-Mode=any update &&
-sudo apt-get -o Dir::Etc::sourcelist="$ace_source" -o Dir::Etc::sourceparts=- --no-install-recommends --no-remove install ace-os-desktop
+ace_lists=/var/lib/ace-os/update-lists
+sudo install -d -m 0755 "$ace_lists"
+sudo apt-get -o Dir::State::lists="$ace_lists" -o Dir::Etc::sourcelist="$ace_source" -o Dir::Etc::sourceparts=- -o APT::Update::Error-Mode=any update &&
+sudo apt-get -o Dir::State::lists="$ace_lists" -o Dir::Etc::sourcelist="$ace_source" -o Dir::Etc::sourceparts=- --no-install-recommends --no-remove install ace-os-desktop
 ```
 
 APT shows the version and dependency changes before I accept. After installing I check `dpkg-query -W ace-os-desktop` and `timedatectl status`. The Ace archive supplies the desktop package. Kernel and distribution security updates use Debian’s configured sources. A desktop update cannot recover a Wi-Fi password that was only held in memory before the original installation rebooted.
