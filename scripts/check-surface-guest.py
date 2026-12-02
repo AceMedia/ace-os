@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Exercise a pinned installer against a fresh, disposable QEMU disk."""
+import argparse
 import hashlib
 import json
 import os
@@ -8,14 +9,17 @@ import secrets
 import socket
 import struct
 import subprocess
-import sys
 import tempfile
 import time
 
-iso = Path(sys.argv[1]).resolve(strict=True)
-assert hashlib.file_digest(iso.open("rb"), "sha256").hexdigest() == (
-    "8c493ec2d196ab75585487599c342f0e8569afa913b68cb6799146967453fd55"
-)
+parser = argparse.ArgumentParser()
+parser.add_argument("iso", type=Path)
+parser.add_argument("--sha256", default="8c493ec2d196ab75585487599c342f0e8569afa913b68cb6799146967453fd55")
+parser.add_argument("--candidate", action="store_true")
+options = parser.parse_args()
+iso = options.iso.resolve(strict=True)
+with iso.open("rb") as stream:
+    assert hashlib.file_digest(stream, "sha256").hexdigest() == options.sha256
 firmware = Path("/usr/share/OVMF")
 password = secrets.token_hex(8)
 username = "surfaceqa"
@@ -24,6 +28,8 @@ trace.mkdir(exist_ok=True)
 keyboard = {" ": "spc", ".": "dot", "/": "slash", "-": "minus", "_": "shift+minus",
             ":": "shift+semicolon", "=": "equal", "'": "apostrophe", '"': "shift+apostrophe",
             "(": "shift+9", ")": "shift+0", ",": "comma", ";": "semicolon"}
+
+keyboard.update({"&": "shift+7"})
 
 
 class Guest:
@@ -80,7 +86,7 @@ class Guest:
         self.send("screendump", filename=str(self.screenshot), format="png")
         return struct.unpack(">II", self.screenshot.read_bytes()[16:24])
 
-    def wait_screen(self, phrase, timeout=1500):
+    def wait_screen(self, phrase, timeout=420):
         until = time.monotonic() + timeout
         while time.monotonic() < until:
             self.snap()
@@ -152,8 +158,13 @@ with tempfile.TemporaryDirectory(prefix="ace-install-qa-") as tmp:
             live.type(field)
             if field != "ERASE":
                 live.key("tab")
-        live.click(780, 650)
-        live.wait_screen("installation complete")
+        if options.candidate:
+            for _ in range(3):
+                live.key("tab")
+            live.key("spc")
+        else:
+            live.click(780, 650)
+        live.wait_screen("installation complete", 1200)
         live.click(380, 770)
         live.proc.wait(120)
     finally:
@@ -180,12 +191,22 @@ with tempfile.TemporaryDirectory(prefix="ace-install-qa-") as tmp:
         guest.type(password)
         guest.key("ret")
         time.sleep(4)
+        expected = "0.1.12" if options.candidate else "0.1.11"
+        before = ""
+        configure = ""
+        if options.candidate:
+            origin = "http://10.0.2.2:8088"
+            before = (f"curl -fsS {origin}/ace-preview-keyring.gpg -o /tmp/ace-qa.gpg "
+                      f"&& curl -fsS {origin}/qa.list -o /tmp/ace-qa.list && ")
+            configure = ' from pathlib import Path; r.SOURCE=Path("/tmp/ace-qa.list");'
         verifier = (
-            "cd /opt/ace-os; "
-            "sudo -S /usr/bin/python3 -c 'from desktop.release_channel import check, installed;"
-            " result=check(); candidate=result[1].get(\"available\") if result[0] else None;"
-            " applied=check(candidate) if candidate else result;"
-            " assert applied[0] and installed()==\"0.1.11\",applied;"
+            f"cd /opt/ace-os; {before}"
+            "sudo -S /usr/bin/python3 -c 'from desktop import release_channel as r;"
+            f"{configure} result=r.check();"
+            " assert result[0],result;"
+            f" assert result[1].get(\"available\")==\"{expected}\",result;"
+            f" applied=r.check(\"{expected}\");"
+            f" assert applied[0] and r.installed()==\"{expected}\",applied;"
             " print(\"ACE SIGNED UPDATE VERIFIED\",file=open(\"/dev/ttyS0\",\"w\"))'"
         )
         guest.type(verifier)

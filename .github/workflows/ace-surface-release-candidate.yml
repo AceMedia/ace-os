@@ -1,0 +1,32 @@
+name: Ace Surface release candidate
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - name: Get the exact workflow revision
+        run: |
+          git init
+          git fetch --no-tags --depth=1 "https://github.com/$GITHUB_REPOSITORY.git" "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+      - name: Set up Linux installer and guest tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils ovmf tesseract-ocr xorriso squashfs-tools apt-utils dpkg-dev gnupg
+          curl --fail --location --retry 3 --output installer.iso \
+            https://github.com/AceMedia/ace-os/releases/download/network-installer-preview-3/Ace-installer-preview.iso
+      - name: Build and test the proposed installer and package
+        run: bash scripts/test-surface-release-candidate.sh installer.iso
+      - name: Save evidence and the package only if verified
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: surface-vm-evidence
+          path: surface-vm-evidence/
+          if-no-files-found: ignore
+          retention-days: 7
+
