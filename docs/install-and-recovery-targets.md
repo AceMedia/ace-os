@@ -18,7 +18,7 @@ I build the Command line profile from a separate Debian console filesystem. It h
 
 On Desktop / Lightweight and Desktop / Full, the installer shows compatible optional apps and recommendations below the selected profile. The table estimates fit using architecture, available memory and a render-device check. The review adds the measured base payload and selected package estimates, and shows the target capacity before partitioning. Lightweight and Full currently share the same desktop payload. Unmeasured extras, filesystem overhead and future downloads can add more space. It does not benchmark games or guarantee performance. Full can include Steam or IGA. The installer bundles the selected apps and dependency packages for offline installation. Network status shows local routing readiness and can pick up a wired link while a connection comes up. The Python row shows whether piwheels is eligible on the platform.
 
-I want later work to extend the catalogue beyond bundled apps, include package size and support app discovery from approved sources. The AMD64 preview does not qualify for the existing piwheels path. The VM installer still only accepts a designated empty QEMU fixture disk. [Installer issue #27](https://github.com/AceMedia/ace-os/issues/27)
+I can select bundled apps or choose from six optional Debian downloads. The installer verifies downloaded packages before erasing the selected drive. The x64 installer accepts eligible UEFI targets after I review their partitions and confirm the drive identity. The designated empty QEMU fixture remains available for testing. [Installer issue #27](https://github.com/AceMedia/ace-os/issues/27)
 
 ## Boot from a USB drive
 
@@ -31,7 +31,7 @@ Check the preview ISO against its SHA-256 file. Use a boot-image writer with a s
 | **Live - persistent desktop** | Keep changes with a configured Ace persistence volume. |
 | **Recovery - back up files** | Open a plain NTFS or ext4 source read-only, copy to a separate writable drive and verify the backup. |
 | **Ace AIO OS utilities** | Run a read-only system report or check the boot media. |
-| **Install to a drive (VM test)** | Install onto the designated empty test disk in QEMU. |
+| **Install Ace OS to a drive** | Review an eligible drive, choose a profile and apps, and confirm before replacing its partitions. |
 
 I start with a verified backup before attempting repairs. Windows boot repair, BitLocker access and repair writes to real drives need dedicated validation.
 

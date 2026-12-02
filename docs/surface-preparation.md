@@ -1,6 +1,6 @@
 # Ace AIO OS on Surface
 
-The x86-64 UEFI preview has booted as a virtual USB mass-storage device in QEMU. The GUI installer accepted a designated empty QEMU disk and produced a bootable system. The Surface itself is still untested.
+An earlier Ace live preview booted on a physical Intel Surface and joined its Wi-Fi network. I have tested x64 UEFI installation and standalone disk boot on virtual hardware. Installation of this release on the physical Surface still awaits confirmation.
 
 ## First live boot
 
@@ -13,16 +13,16 @@ The x86-64 UEFI preview has booted as a virtual USB mass-storage device in QEMU.
 
 I record the Surface model and the kernel version from `uname -r`. In **Ace Task Manager → Capabilities**, the Vulkan row shows the device, driver-reported device type and API version. In Ace Terminal I can run `vulkaninfo --summary` for the full list. If it lists a GPU, I can use the matching GPU number in `vkcube --gpu_number 0 --c 120` to check that the driver can present frames. A CPU entry such as llvmpipe means software rendering. I also try sleep and wake with touch and the Type Cover before calling the tablet usable.
 
-I booted the `469f09b` USB image in QEMU with Microsoft-enrolled OVMF. Ace Setup appeared, and Linux reported `SecureBoot = 1` and `SetupMode = 0` in its EFI variables. The Surface has its own firmware and trust settings. I’m keeping its first test in live mode.
+I booted the `469f09b` USB image in QEMU with Microsoft-enrolled OVMF. Ace Setup appeared, and Linux reported `SecureBoot = 1` and `SetupMode = 0` in its EFI variables. I check the live session on the exact model before choosing an internal drive.
 
 ## Can I boot this from a Flipper Zero?
 
-I’ve prepared the official Mass Storage app and a verified copy of the Ace image for the Flipper’s microSD. Open **Apps → USB → Mass Storage → Select disk image**, choose **Ace-AIO-OS.img**, then connect the Flipper to the powered-off Surface using a USB data cable. Follow the Volume Down and Power steps above and choose **Live – full desktop**. Keep the Flipper connected and the app open until the Surface has shut down. The stock app allows host writes, so keep the original ISO and checksum on the PC.
+I copy the verified `Ace-Surface-Installer.img` to `/ext/apps_data/mass_storage/` on the microSD. In **Apps → USB → Mass Storage → Select disk image**, I choose that file and connect the Flipper to the powered-off Surface with a USB data cable. I follow the Volume Down and Power steps above, choose Wi-Fi and select my network. I keep the Flipper connected until the desktop opens.
 
-I tested the staged image in a VM with USB mass storage and Secure Boot. Enumeration on a physical Flipper and a live boot on the Surface are still to be checked. [My transfer and verification guide](flipper-transfer.md) · [Mass Storage app](https://lab.flipper.net/apps/mass_storage) · [Ace imaging work](https://github.com/AceMedia/ace-os/issues/2)
+Each Mini live boot downloads the desktop again. [Wi-Fi bootstrap guide](wifi-bootstrap.md) · [Mass Storage app](https://lab.flipper.net/apps/mass_storage)
 
 ## Before switching the internal drive
 
-The installer in this preview accepts designated empty QEMU disks. Replacing Windows requires a hardware installer and a successful live session on the exact Surface. The installed-disk bootloader has a separate signing path to validate before I offer a Secure Boot installation on hardware.
+Before replacing Windows, I verify my backup and keep the recovery media and BitLocker recovery key on a separate device. In Ace Setup I review the drive model, capacity and existing partitions, select the profile and apps, and enter the drive-specific erase confirmation. Installation replaces all partitions on that drive. After shutdown I disconnect the boot media and start the Surface from its internal drive. Standalone boot on this physical tablet remains to be confirmed.
 
 Keep the family disk workflow separate. The tested Recovery path mounts a plain NTFS source read-only, copies to a separate ext4 destination, and verifies hashes. BitLocker, a disk with read errors, and Windows boot repairs need separate validation.

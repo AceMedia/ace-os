@@ -10,7 +10,7 @@ Maintainers select licensed firmware from a verified distribution package for th
 
 ```sh
 python3 sign-firmware.py --kernel 6.12.117+deb13-amd64 \
-  --release-sha256 676613a16cb53edcafa29736bd21771b8e48725cd4c08b8560b224cc79327c12 \
+  --release-sha256 a13bf107d35b45fcf0dd264aa62203dc5c106a1ee1c9fa688377ac59f6b97201 \
   --private-key ~/.local/share/ace-netboot-signing/firmware.key \
   --firmware-root /path/to/extracted/firmware --output ./ace-firmware \
   mrvl/usb8797_uapsta.bin
@@ -18,4 +18,4 @@ python3 sign-firmware.py --kernel 6.12.117+deb13-amd64 \
 
 Copy the resulting directory to the labelled FAT volume. Supply the matching public RSA-3072 key as `/etc/ace-netboot/firmware-key.pem` at bootstrap build time. The SHA-256 fingerprint of this release's DER-encoded public key is `5aada82e137c0ac52cd2bdbbe3081797fd9dfcd53b6cb09c5d4269f44d5eca45`.
 
-The bootstrap Wi-Fi menu supports scanning, rescan, hidden SSID, WPA2 Personal, WPA3 Personal where the adapter supports SAE, and open networks. Ethernet requires explicit selection. Credentials are used only until the verified root filesystem is downloaded. Desktop networking can ask for a fresh connection after boot.
+The bootstrap Wi-Fi menu supports scanning, rescan, hidden SSID, WPA2 Personal, WPA3 Personal where the adapter supports SAE, and open networks. Ethernet requires explicit selection. After a verified download, the live desktop can reconnect using credentials held in RAM for this boot.

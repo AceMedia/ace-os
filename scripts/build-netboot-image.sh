@@ -5,8 +5,8 @@ if [[ ${1:-} == --inside-build-mounts ]]; then shift; mounted_namespace=yes; els
 # With just the source ISO and destination, use the public Surface preview.
 # Pin the tag and payload together so a later upload cannot silently change it.
 if [[ $# == 2 ]]; then
-    set -- "$1" 'https://github.com/AceMedia/ace-os/releases/download/surface-preview-0a4b915/filesystem.squashfs' \
-        '676613a16cb53edcafa29736bd21771b8e48725cd4c08b8560b224cc79327c12' "$2"
+    set -- "$1" 'https://github.com/AceMedia/ace-os/releases/download/surface-installer-preview-2/filesystem.squashfs' \
+        'a13bf107d35b45fcf0dd264aa62203dc5c106a1ee1c9fa688377ac59f6b97201' "$2"
 fi
 if [[ $# -lt 4 || $# -gt 5 || $EUID != 0 ]]; then
     echo "Usage (as root): $0 source.iso new.img" >&2

@@ -2,7 +2,7 @@
 
 Run Boot Studio on Windows, Linux or macOS to assemble an image for another computer. Select the target hardware, choose the boot modes, then choose the release files and a new output filename. The tool verifies the source files and writes an image, a SHA-256 sidecar and a build manifest.
 
-The [Surface Wi-Fi preview](https://github.com/AceMedia/ace-os/releases/tag/surface-preview-0a4b915) includes `Ace-Surface-WiFi.img`. The mini needs network access at boot. The full desktop needs a separate full Ace ISO. Board profiles need their matching board release manifest and media.
+For an x64 build I use `Ace-Surface-Installer.img` for the Wi-Fi Mini, `Ace-installer-preview.iso` for offline modes, or both for a combined menu. Boot Studio recognises these release files and checks their pinned SHA-256 digests. For a board build I need the matching board release manifest and media. [Download the release files](https://github.com/AceMedia/ace-os/releases/tag/surface-installer-preview-2)
 
 ## Run from source
 

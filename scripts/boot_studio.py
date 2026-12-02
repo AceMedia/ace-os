@@ -171,15 +171,15 @@ ICONS = {
 }
 BG, RAIL, FACE, EDGE = "#191b1c", "#101415", "#222627", "#424a49"
 INK, MUTED, ORANGE, MINT = "#f1eee9", "#b0b9b5", "#ffa52d", "#91dece"
-RELEASES = "https://github.com/AceMedia/ace-os/releases"
+RELEASES = "https://github.com/AceMedia/ace-os/releases/tag/surface-installer-preview-2"
 KNOWN = {
     "full": (
-        "88b871a044431822fd93591079fe20b1da372267b876d6ae277b3de2a6250fd6",
-        ("ace-uefi-usb-0a4b915.iso",),
+        "f5338a0fae7771fbe1bf223c773605e6370caf578d831af513dd7ab2551cbfe6",
+        ("Ace-installer-preview.iso",),
     ),
     "mini": (
-        "3a99acb2d603c5dee9e7587f608e1ff190e7c551116124bdf14e5626de202628",
-        ("Ace-Surface-WiFi.img",),
+        "075772ea176cb8792c9ed9075eb78a66b6d68c4104f1e1f8cddf8080b22eea99",
+        ("Ace-Surface-Installer.img",),
     ),
 }
 

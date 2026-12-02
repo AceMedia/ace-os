@@ -21,7 +21,7 @@ PRESETS = {"mini": ("mini",), "full": ("full", "light", "persistent", "installer
            "recovery": ("recovery", "diagnostics"), "everything": ENTRIES}
 HARDWARE = ("auto", "pc-intel", "pc-amd", "pc-nvidia", "surface-x64", "steam-deck", "intel-mac")
 TITLES = {"full": "Live - full desktop", "light": "Live - lightweight launcher",
-          "persistent": "Live - persistent desktop", "installer": "Install to a drive (VM test)",
+          "persistent": "Live - persistent desktop", "installer": "Install Ace OS to a drive",
           "recovery": "Recovery - back up Windows files", "diagnostics": "System diagnostics (read-only)"}
 MIB = 1 << 20
 OFFSET = MIB
@@ -169,8 +169,11 @@ def compose(output, entries, *, full_iso=None, full_sha256=None, mini_image=None
                 return Asset(size, lambda: iso.open_file_from_iso(rr_path=name))
             cfg = read_text(iso_asset("/boot/grub/grub.cfg"))
             for entry in offline:
-                kernel, initrd, args = pick_entry(cfg, TITLES[entry])
-                selected[entry] = [(TITLES[entry], kernel, initrd, args)]
+                title = TITLES[entry]
+                if entry == "installer" and title not in cfg:
+                    title = "Install to a drive (VM test)"
+                kernel, initrd, args = pick_entry(cfg, title)
+                selected[entry] = [(title, kernel, initrd, args)]
                 for name in (kernel, initrd):
                     if name.casefold() not in assets: add(name, iso_asset(name))
             for name in ("/live/filesystem.squashfs", "/live/filesystem.packages", "/.disk/info",
@@ -179,7 +182,9 @@ def compose(output, entries, *, full_iso=None, full_sha256=None, mini_image=None
                 add(name, iso_asset(name))
             for name in ("bootx64.efi", "grubx64.efi"):
                 add("/EFI/BOOT/"+name.upper(), iso_asset("/EFI/boot/"+name))
-            if "installer" in entries:
+            # Recent media embed the installer assets inside the live root.
+            if "installer" in entries and any(item.file_identifier().upper() == b"INSTALL"
+                                               for item in iso.list_children(rr_path="/")):
                 for root, _, files in iso.walk(rr_path="/install"):
                     for filename in files:
                         name = str(PurePosixPath(root)/filename)
