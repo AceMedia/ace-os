@@ -1,4 +1,5 @@
 """Show first-run Steam download progress and errors on a graphical desktop."""
+from datetime import datetime, timezone
 import os
 from pathlib import Path
 import shutil
@@ -19,6 +20,22 @@ def client_ready():
     root = client_root()
     return all(os.access(root / item, os.X_OK) for item in
                ("steam.sh", "ubuntu12_32/steam", "ubuntu12_32/steam-runtime/run.sh"))
+
+
+def download_failure(lines, code):
+    # curl prints a generic explanation after the actual certificate error.
+    detail = next((line.strip() for line in reversed(lines)
+                   if line.lstrip().lower().startswith("curl: (")), "")
+    if detail.startswith(("curl: (60)", "curl: (51)", "curl: (77)")):
+        utc = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+        if detail.startswith("curl: (77)"):
+            return f"{detail[:250]}\nCheck the installed ca-certificates package and its readable CA bundle."
+        return (f"{detail[:250]}\nSystem clock: {utc}. Check the date and time, then retry. "
+                "If the clock is correct, check the network sign-in page and the system CA certificates.")
+    reason = detail or next((line for line in reversed(lines) if any(word in line.lower()
+                            for word in ("failed", "cancelled", "space left", "permission denied"))),
+                            f"Steam exited with status {code}.")
+    return reason[:220] + "\nCheck the network or open the log, then retry."
 
 
 def steam_window():
@@ -136,10 +153,7 @@ def first_launch(steam, args, offer_software=False):
             with log.open("rb") as stream:
                 stream.seek(max(0, log.stat().st_size - 3000))
                 lines = stream.read().decode(errors="replace").splitlines()
-            reason = next((line for line in reversed(lines) if any(word in line.lower()
-                           for word in ("curl:", "failed", "cancelled", "space left", "permission denied"))),
-                          f"Steam exited with status {code}.")
-            status.set(reason[:220] + "\nCheck the network or open the log, then retry.")
+            status.set(download_failure(lines, code))
             start.configure(state="normal")
             return
         if client_ready():

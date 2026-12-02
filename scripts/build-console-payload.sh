@@ -14,7 +14,7 @@ debootstrap --arch=amd64 --components=main,non-free-firmware --variant=minbase -
 printf '#!/bin/sh\nexit 101\n' >"$root/usr/sbin/policy-rc.d"
 chmod 755 "$root/usr/sbin/policy-rc.d"
 chroot "$root" apt-get update
-chroot "$root" env DEBIAN_FRONTEND=noninteractive apt-get -y --no-install-recommends install linux-image-amd64 sudo network-manager wpasupplicant firmware-libertas firmware-iwlwifi btm ripgrep jq tmux curl less nano python3-venv
+chroot "$root" env DEBIAN_FRONTEND=noninteractive apt-get -y --no-install-recommends install linux-image-amd64 sudo network-manager wpasupplicant systemd-timesyncd firmware-libertas firmware-iwlwifi btm ripgrep jq tmux curl less nano python3-venv
 chroot "$root" apt-get clean
 rm -f "$root/usr/sbin/policy-rc.d"
 find "$root/var/lib/apt/lists" -type f -delete

@@ -36,6 +36,7 @@ python3-venv
 xterm
 network-manager
 wpasupplicant
+systemd-timesyncd
 python3-dbus
 polkitd
 openssh-server
