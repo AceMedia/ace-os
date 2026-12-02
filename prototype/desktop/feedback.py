@@ -10,16 +10,31 @@ import subprocess
 import tempfile
 import threading
 import tkinter as tk
-from tkinter import filedialog
+from tkinter import filedialog, ttk
 from urllib.parse import urlencode
 
-from . import effects, theme as t
+from . import capabilities, effects, theme as t
 
 REPOSITORY = "AceMedia/ace-os"
 ISSUES = f"https://github.com/{REPOSITORY}/issues"
 ISSUE_URL = re.compile(re.escape(ISSUES) + r"/[0-9]+")
 MAX_BODY = 4000
 LOG_BYTES = 1600
+GAME_RUNTIMES = ("Steam / Proton", "Steam / Native Linux", "Native Linux", "Other")
+PRIVATE_PATH = re.compile(r"(?i)(?:[a-z]:[\\/]users[\\/][^\\/\r\n]+(?=[\\/])|/(?:home|Users)/[^/\s]+(?=/))")
+SECRET_VALUE = re.compile(
+    r"(?i)((?:[a-z0-9_-]*(?:token|password|secret|api[_-]?key)[a-z0-9_-]*)[\"']?\s*[:=]\s*)"
+    r"(?:\"[^\"\r\n]*\"|'[^'\r\n]*'|[^\s,;]+)"
+)
+AUTH_HEADER = re.compile(r"(?i)(\bauthorization\s*:\s*(?:bearer|basic)\s+)\S+")
+GITHUB_TOKEN = re.compile(r"\b(?:gh[pousr]_[a-zA-Z0-9]+|github_pat_[a-zA-Z0-9_]+)\b")
+
+
+def redact_game_log(text):
+    text = PRIVATE_PATH.sub("<home>", text)
+    text = SECRET_VALUE.sub(r"\1<redacted>", text)
+    text = AUTH_HEADER.sub(r"\1<redacted>", text)
+    return GITHUB_TOKEN.sub("<redacted>", text)
 
 
 def diagnostics(root, preferences):
@@ -40,12 +55,14 @@ def diagnostics(root, preferences):
     ))
 
 
-def issue_body(attempt, expected, actual, details="", game_log=""):
+def issue_body(attempt, expected, actual, details="", game_log="", game_context=""):
     body = (f"### What I was trying to do\n{attempt}\n\n"
             f"### What I expected\n{expected or 'Not specified.'}\n\n"
             f"### What happened\n{actual or 'Not specified.'}\n")
     if details:
         body += f"\n### Ace session diagnostics\n```text\n{details}\n```\n"
+    if game_context:
+        body += "\n### Game context\n" + "\n".join("    " + line for line in game_context.splitlines()) + "\n"
     if game_log:
         body += "\n### Game crash log excerpt\n" + "\n".join("    " + line for line in game_log.splitlines()) + "\n"
     return body
@@ -101,6 +118,7 @@ def open_feedback(root, preferences):
     include_screenshot = tk.BooleanVar(value=False)
     status = tk.StringVar()
     game_log = ""
+    game_context = ""
 
     def preview(name, image=None):
         view = t.app_window(window)
@@ -140,12 +158,23 @@ def open_feedback(root, preferences):
         try:
             if not path.is_file():
                 raise OSError()
-            tail = log_tail(path)
+            tail = redact_game_log(log_tail(path))
         except OSError:
             status.set("Could not read that game log.")
             return
         editor = t.app_window(window)
         editor.title("Review game crash excerpt")
+        fields = tk.Frame(editor, padx=8, pady=6)
+        fields.pack(fill="x")
+        tk.Label(fields, text="Game").grid(row=0, column=0, sticky="w")
+        name = tk.Entry(fields, width=36)
+        name.grid(row=0, column=1, sticky="ew")
+        tk.Label(fields, text="Runtime").grid(row=1, column=0, sticky="w")
+        runtime = ttk.Combobox(fields, values=GAME_RUNTIMES, state="readonly")
+        runtime.grid(row=1, column=1, sticky="ew")
+        drivers = ", ".join(capabilities.render_devices()) or "Unavailable"
+        tk.Label(fields, text=f"Detected graphics drivers: {drivers}", wraplength=440,
+                 justify="left").grid(row=2, column=0, columnspan=2, sticky="w")
         tk.Label(editor, text="Review the end of the log. Remove any private details before attaching it.",
                  padx=8, pady=6, wraplength=440, justify="left").pack(anchor="w")
         excerpt = tk.Text(editor, width=56, height=10, wrap="word")
@@ -153,8 +182,12 @@ def open_feedback(root, preferences):
         excerpt.insert("1.0", tail)
 
         def use_excerpt():
-            nonlocal game_log
-            game_log = excerpt.get("1.0", "end-1c").strip()[-LOG_BYTES:]
+            nonlocal game_log, game_context
+            game_log = redact_game_log(excerpt.get("1.0", "end-1c").strip())[-LOG_BYTES:]
+            game = redact_game_log(name.get().strip())[:120]
+            game_context = (f"Game: {game or 'Unspecified'}\n"
+                            f"Runtime: {runtime.get() or 'Unspecified'}\n"
+                            f"Detected drivers: {drivers}") if game_log else ""
             status.set("Game crash excerpt attached." if game_log else "Game crash excerpt removed.")
             editor.destroy()
 
@@ -162,8 +195,8 @@ def open_feedback(root, preferences):
         editor.bind("<Escape>", lambda _: editor.destroy())
 
     def clear_game_log():
-        nonlocal game_log
-        game_log = ""
+        nonlocal game_log, game_context
+        game_log = game_context = ""
         status.set("Game crash excerpt removed.")
 
     tk.Button(evidence, text="Add game crash log…", command=add_game_log).grid(row=2, column=0, sticky="w")
@@ -175,7 +208,7 @@ def open_feedback(root, preferences):
         if not heading or len(heading) > 120 or not text[0] or not any(text[1:]):
             status.set("Add a summary, what you tried, and what you expected or saw.")
             return None
-        body = issue_body(*text, detail if include_detail.get() else "", game_log)
+        body = issue_body(*text, detail if include_detail.get() else "", game_log, game_context)
         if len(body) > MAX_BODY:
             status.set("Keep the report under 4,000 characters.")
             return None
