@@ -82,6 +82,7 @@ def open_store(parent):
     card_apps = {}
     responses = queue.Queue()
     active = None
+    poll_timer = None
 
     def package_states():
         result = subprocess.run(["dpkg-query", "-W", "-f=${Package} ${db:Status-Abbrev}\n"],
@@ -156,6 +157,7 @@ def open_store(parent):
             responses.put(("plan", (key, name, plan)))
 
         threading.Thread(target=worker, daemon=True).start()
+        schedule_poll()
 
     def transact(key, name, verb):
         status.set(f"{'Removing' if verb == 'remove' else 'Installing'} {name}…")
@@ -165,6 +167,7 @@ def open_store(parent):
             responses.put(("done", message))
 
         threading.Thread(target=worker, daemon=True).start()
+        schedule_poll()
 
     def open_vivaldi():
         if not webbrowser.open("https://vivaldi.com/download/"):
@@ -182,6 +185,25 @@ def open_store(parent):
     rows_id = canvas.create_window(0, 0, window=rows, anchor="nw")
     rows.bind("<Configure>", lambda _: canvas.configure(scrollregion=canvas.bbox("all")))
     canvas.bind("<Configure>", lambda event: canvas.itemconfigure(rows_id, width=event.width))
+
+    def wheel(event):
+        if event.num in (4, 5):
+            direction = -1 if event.num == 4 else 1
+        else:
+            direction = -1 if event.delta > 0 else 1
+        canvas.yview_scroll(direction, "units")
+        return "break"
+
+    for sequence in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
+        window.bind(sequence, wheel, add="+")
+    window.bind("<Control-f>", lambda _: search.focus_set())
+
+    def clear_search(event=None):
+        query.set("")
+        search.focus_set()
+        return "break"
+
+    search.bind("<Escape>", clear_search)
 
     cards = {}
     card_metadata = {}
@@ -302,13 +324,20 @@ def open_store(parent):
 
         catalogue_thread = threading.Thread(target=worker, daemon=True)
         catalogue_thread.start()
+        schedule_poll()
 
     query.trace_add("write", filter_apps)
     category.trace_add("write", filter_apps)
     filter_apps()
 
+    def schedule_poll():
+        nonlocal poll_timer
+        if poll_timer is None:
+            poll_timer = window.after(150, poll)
+
     def poll():
-        nonlocal active, installed_packages
+        nonlocal active, installed_packages, poll_timer
+        poll_timer = None
         if not responses.empty():
             kind, payload = responses.get()
             if kind == "plan":
@@ -355,7 +384,14 @@ def open_store(parent):
                 empty.configure(text=error or "No apps match your search.")
                 empty.pack()
             refresh()
-        window.after(150, poll)
+        if active is not None or (catalogue_thread is not None and catalogue_thread.is_alive()) or not catalogue_results.empty():
+            schedule_poll()
 
+    def close(event):
+        if event.widget is window:
+            for timer in (pending, poll_timer):
+                if timer is not None:
+                    window.after_cancel(timer)
+
+    window.bind("<Destroy>", close, add="+")
     refresh()
-    poll()
