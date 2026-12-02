@@ -89,15 +89,19 @@ class Guest:
 
     def wait_screen(self, phrase, timeout=420, *, layout="11"):
         until = time.monotonic() + timeout
+        text = ""
         while time.monotonic() < until:
             self.snap()
             text = subprocess.check_output(["tesseract", str(self.screenshot), "stdout", "--psm", layout],
                                            text=True, stderr=subprocess.DEVNULL)
-            if phrase.casefold() in " ".join(text.casefold().split()):
+            normal = " ".join(text.casefold().split())
+            if phrase.casefold() in normal:
                 print(f"{self.phase}: visible {phrase}", flush=True)
                 return
+            if "installation stopped" in normal:
+                break
             time.sleep(4)
-        raise RuntimeError(f"{self.phase}: did not see {phrase}")
+        raise RuntimeError(f"{self.phase}: did not see {phrase}. Last screen: {text[-1500:]}")
 
     def click(self, x, y):
         width, height = self.snap()

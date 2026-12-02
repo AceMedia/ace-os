@@ -22,3 +22,11 @@ jobs:
       - name: Install, sign in and verify the signed channel
         run: python3 scripts/check-surface-guest.py installer.iso
 
+      - name: Save disposable guest diagnostics
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: baseline-surface-vm
+          path: surface-vm-evidence/
+          if-no-files-found: ignore
+          retention-days: 7
