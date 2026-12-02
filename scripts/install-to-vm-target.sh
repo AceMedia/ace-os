@@ -68,11 +68,19 @@ for app in "$@"; do
     if [[ "$app" == ge-proton ]]; then [[ $steam == 1 ]]; fi
 done
 cache=
+wifi_stage=
 scratch=$(mktemp -d)
 target="$scratch/root"
 esp="$scratch/efi"
 mkdir "$target" "$esp"
-trap 'if [[ -n ${cache:-} ]]; then if mountpoint -q "$cache"; then umount "$cache"; fi; rmdir "$cache"; fi; if mountpoint -q "$target/proc"; then umount "$target/proc"; fi; if mountpoint -q "$esp"; then umount "$esp"; fi; if mountpoint -q "$target"; then umount "$target"; fi; rmdir "$esp" "$target" "$scratch"' EXIT
+trap 'if [[ -n "$wifi_stage" ]]; then rm -f "$wifi_stage/profile"; rmdir "$wifi_stage"; fi; if [[ -n ${cache:-} ]]; then if mountpoint -q "$cache"; then umount "$cache"; fi; rmdir "$cache"; fi; if mountpoint -q "$target/proc"; then umount "$target/proc"; fi; if mountpoint -q "$esp"; then umount "$esp"; fi; if mountpoint -q "$target"; then umount "$target"; fi; rmdir "$esp" "$target" "$scratch"' EXIT
+
+# Capture the active bootstrap profile before the online preflight. A later
+# disconnection does not lose the network selected in the mini installer.
+if (( physical )) && [[ -f /run/NetworkManager/system-connections/ace-netboot.nmconnection ]]; then
+    wifi_stage=$(mktemp -d /run/ace-install-wifi.XXXXXXXX)
+    /usr/lib/ace-os/import-live-wifi --stage-install "$wifi_stage/profile"
+fi
 
 # Resolve against the immutable deployment root, not the live overlay.
 if (( ${#online[@]} )); then
@@ -197,6 +205,11 @@ mount -t vfat -o umask=0077 "$efi_partition" "$esp"
 unsquashfs -f -no-progress -processors 2 -excludes -d "$target" "$payload" opt/ace-os/install opt/ace-os/install-efi
 
 stage 'Configuring the installation profile'
+if [[ -n "$wifi_stage" && -f "$wifi_stage/profile" ]]; then
+    install -d -m700 "$target/etc/NetworkManager/system-connections"
+    install -o root -g root -m600 "$wifi_stage/profile" \
+        "$target/etc/NetworkManager/system-connections/ace-netboot.nmconnection"
+fi
 if [[ $profile != console && " $* " != *" iga "* ]] &&
    [[ $(chroot "$target" dpkg-query -W -f '${db:Status-Status}' ace-iga 2>/dev/null) == installed ]]; then
     chroot "$target" env DEBIAN_FRONTEND=noninteractive dpkg --purge ace-iga
