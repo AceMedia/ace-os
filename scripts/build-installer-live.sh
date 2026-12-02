@@ -47,6 +47,8 @@ fi
 bash "$repo/scripts/build-console-payload.sh" install/console.squashfs \
     root/usr/share/keyrings/debian-archive-keyring.gpg install/profile-sizes
 bash "$repo/scripts/bundle-install-apps.sh" root install/apps
+mv install root/opt/ace-os/install
+bash "$repo/scripts/install-live-iga.sh" root root/opt/ace-os/install/apps/iga
 chroot root apt-get clean
 rm -f root/usr/sbin/policy-rc.d
 : >root/etc/resolv.conf
@@ -94,9 +96,8 @@ PY
 bash "$repo/scripts/ace-grub-assets.sh" boot/grub
 grub-script-check boot/grub/grub.cfg
 grub-script-check boot/grub/theme.cfg
-desktop_bytes=$(du -sb root | cut -f1)
-printf 'light %s\nfull %s\n' "$desktop_bytes" "$desktop_bytes" >>install/profile-sizes
-mv install root/opt/ace-os/install
+desktop_bytes=$(du -sb --exclude=root/opt/ace-os/install root | cut -f1)
+printf 'light %s\nfull %s\n' "$desktop_bytes" "$desktop_bytes" >>root/opt/ace-os/install/profile-sizes
 mksquashfs root live/filesystem.squashfs -comp zstd -Xcompression-level 5 -processors 8 -no-progress
 # Use the same paths for the manifest and the ISO overlay. Other entries in
 # /boot/grub belong to the base image and must remain in the manifest.
