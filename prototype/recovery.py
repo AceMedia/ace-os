@@ -22,12 +22,12 @@ brand.pack(anchor="w")
 section = tk.Label(frame, text="QUICK TOOLS / RECOVERY", font=("Press Start 2P", 12),
                    bg=BG, fg=ORANGE)
 section.pack(anchor="w", pady=10)
-heading = tk.Label(frame, text="Back up Windows files", font=(FONT, 28), bg=BG, fg=INK)
+heading = tk.Label(frame, text="Back up files", font=(FONT, 28), bg=BG, fg=INK)
 heading.pack(anchor="w")
 choices = {}
 fields = {}
 labels = []
-for key, title in (("ntfs", "Windows source · read-only"), ("ext4", "Separate backup drive")):
+for key, title in (("source", "Windows or Linux source · read-only"), ("destination", "Separate ext4 backup drive")):
     label = tk.Label(frame, text=title, bg=BG, fg=INK, font=(FONT, 15))
     label.pack(anchor="w", pady=(10, 2))
     labels.append(label)
@@ -56,11 +56,14 @@ buttons = []
 def execute(action):
     if any(str(button["state"]) == "disabled" for button in buttons):
         return
-    source = choices.get(fields["ntfs"].get(), "")
-    destination = choices.get(fields["ext4"].get(), "")
+    source = choices.get(fields["source"].get(), "")
+    destination = choices.get(fields["destination"].get(), "")
     if (action in ("browse", "backup") and not source or
             action in ("backup", "verify") and not destination):
         status.set("Select the required drives first.")
+        return
+    if action == "backup" and source == destination:
+        status.set("Choose a different disk for the backup.")
         return
     for button in buttons:
         button.configure(state="disabled")
@@ -98,11 +101,12 @@ def receive():
             for key, field in fields.items():
                 labels = []
                 for device in devices:
-                    if device["fstype"] != key or any(device["mountpoints"] or []):
+                    filesystems = ("ntfs", "ext4") if key == "source" else ("ext4",)
+                    if device["fstype"] not in filesystems or any(device["mountpoints"] or []):
                         continue
-                    if key == "ext4" and device["ro"]:
+                    if key == "destination" and device["ro"]:
                         continue
-                    label = f'{device["path"]}  ·  {device["label"] or "Unlabelled"}  ·  {device["size"]}'
+                    label = f'{device["path"]}  ·  {device["label"] or "Unlabelled"}  ·  {device["fstype"]}  ·  {device["size"]}'
                     choices[label] = device["path"]
                     labels.append(label)
                 field["values"] = labels

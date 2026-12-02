@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""Read-only Windows file recovery for the Ace live system."""
+"""Read-only Windows and Linux file recovery for the Ace live system."""
 import argparse
 import errno
 import hashlib
@@ -18,17 +18,17 @@ def run(*args):
     return subprocess.check_output(args, text=True).strip()
 
 
-def disk(device, filesystem):
+def disk(device, filesystems):
     path = Path(device).resolve(strict=True)
     if not stat.S_ISBLK(path.stat().st_mode):
         raise ValueError(f"Not a block device: {path}")
     kind, actual, parent = (run("lsblk", "-dnro", field, str(path))
                             for field in ("TYPE", "FSTYPE", "PKNAME"))
-    if kind not in ("disk", "part") or actual != filesystem:
-        raise ValueError(f"Expected a plain {filesystem} disk or partition: {path}")
+    if kind not in ("disk", "part") or actual not in filesystems:
+        raise ValueError(f"Expected a plain {', '.join(filesystems)} disk or partition: {path}")
     if run("lsblk", "-nro", "MOUNTPOINTS", str(path)).strip():
         raise ValueError(f"Device is already mounted: {path}")
-    return str(path), parent or path.name
+    return str(path), parent or path.name, actual
 
 
 def files(root):
@@ -72,8 +72,8 @@ def main():
     if args.action == "devices":
         print(run("lsblk", "-o", "PATH,SIZE,MODEL,FSTYPE,LABEL,RO,MOUNTPOINTS"))
         return
-    source = disk(args.source, "ntfs") if args.action in ("browse", "backup") else None
-    destination = disk(args.destination, "ext4") if args.action in ("backup", "verify") else None
+    source = disk(args.source, ("ntfs", "ext4")) if args.action in ("browse", "backup") else None
+    destination = disk(args.destination, ("ext4",)) if args.action in ("backup", "verify") else None
     if source and destination and source[1] == destination[1]:
         raise ValueError("Source and destination must be on separate disks")
     with tempfile.TemporaryDirectory(prefix="ace-recovery-") as scratch:
@@ -83,6 +83,8 @@ def main():
                 target = Path(scratch) / name
                 target.mkdir()
                 options = ("ro" if readonly else "rw") + ",nodev,nosuid,noexec"
+                if readonly and filesystem == "ext4":
+                    options += ",noload"
                 run("mount", "-t", filesystem, "-o", options, device, str(target))
                 mounted.append(target)
                 state = run("findmnt", "-nro", "OPTIONS", "--target", str(target)).split(",")
@@ -91,7 +93,7 @@ def main():
                 return target
 
             if source:
-                root = attach(source[0], "source", "ntfs3", True)
+                root = attach(source[0], "source", "ntfs3" if source[2] == "ntfs" else source[2], True)
                 entries = files(root)
                 if args.action == "browse":
                     for name in entries:

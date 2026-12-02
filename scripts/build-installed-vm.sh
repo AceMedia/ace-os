@@ -1,7 +1,9 @@
 #!/bin/bash
 # Stage a fresh, disposable UEFI test disk from an Ace live ISO.
 set -euo pipefail
-[[ $# == 2 && $EUID == 0 ]] || { echo "Usage (as root): $0 live.iso new.raw" >&2; exit 2; }
+[[ ($# == 2 || $# == 3) && $EUID == 0 ]] || { echo "Usage (as root): $0 live.iso new.raw [console|light|full]" >&2; exit 2; }
+profile=${3:-full}
+[[ "$profile" == console || "$profile" == light || "$profile" == full ]]
 repo=$(cd "$(dirname "$0")/.." && pwd)
 iso=$(realpath -e "$1")
 parent=$(realpath -e "$(dirname "$2")")
@@ -18,15 +20,20 @@ xorriso -osirrox on -indev "$iso" \
     -extract /live live -extract /boot/grub/ace-theme.txt ace-theme.txt \
     -extract /boot/grub/ace.pf2 ace.pf2 -extract /boot/grub/ace.png ace.png \
     -extract /boot/grub/splash.png splash.png
-unsquashfs -processors 8 -d root live/filesystem.squashfs
-install -m644 "$repo"/prototype/{shell,setup}.py root/opt/ace-os/
-install -d root/opt/ace-os/desktop
-install -m644 "$repo"/prototype/desktop/*.py root/opt/ace-os/desktop/
-install -Dm755 "$repo/prototype/ace-system-monitor" root/usr/bin/ace-system-monitor
+if [[ "$profile" == console ]]; then
+    xorriso -osirrox on -indev "$iso" -extract /install/console.squashfs console.squashfs
+    unsquashfs -processors 8 -d root console.squashfs
+else
+    unsquashfs -processors 8 -d root live/filesystem.squashfs
+    install -m644 "$repo"/prototype/{shell,setup}.py root/opt/ace-os/
+    install -d root/opt/ace-os/desktop
+    install -m644 "$repo"/prototype/desktop/*.py root/opt/ace-os/desktop/
+    install -Dm755 "$repo/prototype/ace-system-monitor" root/usr/bin/ace-system-monitor
+fi
 root_uuid=$(cat /proc/sys/kernel/random/uuid)
 esp_id=$(tr -d '-' </proc/sys/kernel/random/uuid | cut -c1-8 | tr 'a-f' 'A-F')
 bash "$repo/scripts/stage-installed-root.sh" "$scratch/root" "$scratch/live" "$scratch" \
-    "$root_uuid" "${esp_id:0:4}-${esp_id:4:4}" "$scratch/BOOTX64.EFI"
+    "$root_uuid" "${esp_id:0:4}-${esp_id:4:4}" "$scratch/BOOTX64.EFI" "$profile"
 
 # Build each filesystem in an ordinary file. No loop devices or physical drives are used.
 truncate -s 128M esp.img

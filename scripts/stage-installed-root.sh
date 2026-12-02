@@ -22,11 +22,11 @@ install -m644 "$brand"/{ace-theme.txt,ace.pf2,ace.png} "$target/boot/grub/"
 touch "$target/etc/ace-os/installed-vm"
 printf 'ace-os\n' >"$target/etc/hostname"
 printf '127.0.0.1 localhost\n127.0.1.1 ace-os\n::1 localhost ip6-localhost\n' >"$target/etc/hosts"
-groups=()
+groups=
 if [[ "$profile" != console ]]; then
-    groups=(--groups audio,video,input,render,netdev)
+    groups=audio,video,input,render,netdev
 fi
-chroot "$target" useradd --create-home --user-group --shell /bin/bash "${groups[@]}" ace
+bash "$(dirname "$0")/provision-local-user.sh" "$target" ace "$groups"
 systemctl --root="$target" mask ssh.service ssh.socket
 printf '%s\n' "$profile" >"$target/etc/ace-os/install-profile"
 terminal_source="$(dirname "$0")"
