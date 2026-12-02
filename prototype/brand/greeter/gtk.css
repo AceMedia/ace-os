@@ -5,7 +5,12 @@
   box-shadow: none;
   color: #f6f1f7;
 }
-#login_box { margin-top: 104px; }
+#login_box { margin-top: 110px; }
+#login_window #buttonbox_frame {
+  background: transparent;
+  border: none;
+  padding: 4px 0 0 20px;
+}
 #panel_window {
   background-color: #20202a;
   border-bottom: 1px solid #524258;
@@ -22,8 +27,9 @@
   border-radius: 4px;
   box-shadow: inset 0 2px #0e0d13;
   color: #f6f1f7;
-  min-height: 38px;
-  padding: 0 10px;
+  min-width: 290px;
+  min-height: 44px;
+  padding: 0 14px;
 }
 #prompt_entry:focus, #user_combobox button:focus {
   border-color: #ffab25;
@@ -37,10 +43,11 @@
   border-radius: 4px;
   box-shadow: inset 0 -3px #22202a;
   color: #f6f1f7;
-  min-height: 36px;
-  padding: 0 12px;
+  min-height: 44px;
+  padding: 0 14px;
   text-shadow: none;
 }
+#login_window #cancel_button { min-width: 84px; }
 #login_window button:hover { background-color: #494050; }
 #login_window button:focus { border-color: #ffab25; }
 #login_window #login_button {
@@ -50,9 +57,16 @@
   box-shadow: inset 0 -4px #a95611, inset 0 2px #ffbc50;
   font-family: "Press Start 2P", sans-serif;
   font-size: 11px;
+  min-width: 140px;
 }
 #login_window #login_button:hover { background-image: none; background-color: #ffba4b; }
 #login_window #login_button:disabled { opacity: .65; }
 #user_image_border { border: 1px solid #655568; border-radius: 4px; }
+#greeter_infobar > revealer > box {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  margin: 0 24px 8px;
+}
 #login_window #message_label { color: #ffc078; }
 
