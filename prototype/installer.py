@@ -12,6 +12,7 @@ import tkinter as tk
 from tkinter import ttk
 
 from desktop import capabilities, dialog, theme as t
+from install_keyboard import ReviewKeyboard
 from install_profiles import (APPS, PROFILES, RECOMMENDED, app_fit, bundle_sizes, compatible,
                               profile_sizes, selected_bundle_sizes, validate_account)
 
@@ -53,7 +54,7 @@ def physical_confirmation(parent, disk, profile, apps):
     for title, masked in (("Primary username", False), ("Password", True),
                           ("Confirm password", True), ("Type ERASE to confirm this drive", False)):
         line(title)
-        field = ttk.Entry(body, show="*" if masked else "")
+        field = ttk.Entry(body, show="*" if masked else "", exportselection=False)
         field.pack(fill="x", pady=(1, 5))
         fields.append(field)
     error = tk.StringVar()
@@ -74,6 +75,8 @@ def physical_confirmation(parent, disk, profile, apps):
         result = [disk["identity"], username, password]
         window.destroy()
 
+    keyboard = ReviewKeyboard(window, fields)
+    t.secondary_button(body, text="On-screen keyboard", command=keyboard.toggle).pack(anchor="w", pady=(0, 6))
     actions = tk.Frame(body, bg=t.PANEL)
     actions.pack(fill="x")
     t.secondary_button(actions, text="Cancel", command=window.destroy).pack(side="left")

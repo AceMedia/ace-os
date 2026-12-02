@@ -88,6 +88,22 @@ def check(root):
         if cancel:
             next(x for x in elements if isinstance(x, ttk.Button) and x['text']=='CANCEL').invoke()
             return
+        keyboard_button = next(x for x in elements if isinstance(x, ttk.Button) and x["text"] == "ON-SCREEN KEYBOARD")
+        keyboard_button.invoke()
+        root.update()
+        keyboard = next(x for x in dialog.winfo_children() if isinstance(x, tk.Toplevel))
+        def tap(name):
+            next(x for x in keyboard.winfo_children() if x["text"] == name).invoke()
+        for name in ("a", "Shift", "B", "Symbols", "!", "Backspace"):
+            tap(name)
+        assert fields[0].get() == "aB"
+        tap("Next")
+        tap("@")
+        assert fields[1].get() == "@" and fields[1]["show"] == "*"
+        tap("Close")
+        assert not keyboard.winfo_exists()
+        for field in fields:
+            field.delete(0, "end")
         submit = next(x for x in elements if isinstance(x, ttk.Button) and x['text']=='ERASE AND INSTALL')
         for x,value in zip(fields, ('operator',password,'different','')):
             x.insert(0,value)
