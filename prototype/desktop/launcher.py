@@ -5,7 +5,7 @@ import subprocess
 import sys
 import tempfile
 import tkinter as tk
-from . import theme as t
+from . import power, theme as t
 from .catalogue import APPS as STORE_APPS
 from .xdg_apps import applications
 
@@ -109,8 +109,7 @@ class Launcher(tk.Frame):
         self.on_launch = on_launch
         self.search = tk.StringVar()
         self.search.trace_add("write", lambda *_: self.refresh())
-        tk.Label(self, text="APPLICATIONS", bg=t.PANEL, fg=t.ORANGE,
-                 font=(t.PIXEL, 10)).pack(anchor="w", pady=(0, 10))
+        power.add_controls(self, "APPLICATIONS", on_launch)
         self.entry = tk.Entry(self, textvariable=self.search, bg=t.BG, fg=t.INK,
                               insertbackground=t.INK, font=(t.BODY, 15))
         self.entry.pack(fill="x", ipady=5)
@@ -205,8 +204,7 @@ class TileLauncher(tk.Frame):
                        ("APPS", sorted((app for app in available_apps() if app[0] not in pinned),
                                        key=lambda app: app[0].casefold())))
         self.search = tk.StringVar()
-        tk.Label(self, text="ACE START", bg=t.PANEL, fg=t.ORANGE,
-                 font=(t.PIXEL, 11)).pack(anchor="w", pady=(0, 8))
+        power.add_controls(self, "ACE START", on_launch)
         tk.Label(self, text="Search apps and tools", bg=t.PANEL, fg=t.MUTED).pack(anchor="w")
         self.entry = tk.Entry(self, textvariable=self.search, font=(t.BODY, 15))
         self.entry.pack(fill="x", ipady=4, pady=(0, 10))

@@ -4,7 +4,7 @@ import subprocess
 import tkinter as tk
 from pathlib import Path
 from tkinter import ttk
-from . import input_settings, hardware_profile, dialog, sound, theme as t
+from . import input_settings, hardware_profile, power, sound, theme as t
 
 
 def xrandr(*args):
@@ -187,16 +187,10 @@ def open_settings(parent, persistent=False, page="System"):
             finish(False)
         window.destroy()
 
-    def power(action):
+    def session_action(action):
         if pending is not None:
             finish(False)
-        label = "Restart" if action == "reboot" else "Shut down"
-        if not dialog.confirm(window, label, "Save your work in open apps before continuing.", label):
-            return
-        try:
-            subprocess.run(["systemctl", "--no-ask-password", action], text=True, capture_output=True, timeout=5, check=True)
-        except (OSError, subprocess.SubprocessError) as error:
-            report(error)
+        power.request(window, action)
 
     row = tk.Frame(display_controls, bg=t.BG)
     row.pack(anchor="w", pady=10)
@@ -216,7 +210,7 @@ def open_settings(parent, persistent=False, page="System"):
     tk.Label(session, text="Boot preference · " + profile.description(), bg=t.BG, fg=t.INK,
              anchor="w", justify="left").pack(fill="x", pady=(0, 8))
     for actions in (
-        (("Restart", lambda: power("reboot")), ("Shut down", lambda: power("poweroff"))),
+        (("Restart", lambda: session_action("reboot")), ("Shut down", lambda: session_action("poweroff"))),
         (("Sound", lambda: sound.open_sound(window)), ("Updates", getattr(parent, "ace_open_updates", None))),
     ):
         group = tk.Frame(session, bg=t.BG)
