@@ -22,12 +22,14 @@ I can select bundled apps or choose from six optional Debian downloads. The inst
 
 ## Boot from a USB drive
 
+Use **Ace Mini** to download the live release over Wi-Fi or Ethernet. Use **Ace Lite** for the lightweight live desktop and **Ace Full** for the full desktop. Ace Recovery and diagnostics are toolkit entries available independently of the desktop profile. [Choose or combine boot media with Boot Studio](boot-studio.md)
+
 Check the preview ISO against its SHA-256 file. Use a boot-image writer with a spare USB drive and select that drive in the PC UEFI boot menu. Check the device before flashing because the writer replaces the USB contents. See the Surface preparation guide for the device-specific checks.
 
 | Ace boot menu | Use it to |
 | --- | --- |
-| **Live - full desktop** | Try the desktop and tools directly from the USB. |
-| **Live - lightweight launcher** | Start the lower-memory session. |
+| **Live - full desktop** | Try Ace Full and its tools directly from the USB. |
+| **Live - lightweight launcher** | Start Ace Lite, the lower-memory session. |
 | **Live - persistent desktop** | Keep changes with a configured Ace persistence volume. |
 | **Recovery - back up files** | Open a plain NTFS or ext4 source read-only, copy to a separate writable drive and verify the backup. |
 | **Ace AIO OS utilities** | Run a read-only system report or check the boot media. |

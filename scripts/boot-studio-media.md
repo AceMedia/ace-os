@@ -8,7 +8,7 @@ python scripts/boot_studio_media.py Ace-rescue.img --entries mini recovery \
   --mini-image Ace-mini.img --mini-sha256 MINI_RELEASE_DIGEST
 ```
 
-Use `--preset mini`, `full`, `recovery` or `everything` for standard menus. Use `--entries` to order individual boot choices. Mini includes Wi-Fi and Ethernet. Offline recovery, diagnostics and desktop sessions use a shared live filesystem. Selecting installer adds the release's console payload, size metadata and offline application packages. Persistent desktop can use a separate volume labelled `ACE_DESKTOP_RW`. The composer verifies each file after reading it back from the finished FAT filesystem.
+Use `--preset mini` for Ace Mini, `lite` for Ace Lite, `full` for Ace Full, `recovery` for the recovery toolkit, or `everything` for the combined menu. Use `--entries` to order individual boot choices. Mini includes Wi-Fi and Ethernet. Offline recovery, diagnostics and desktop sessions use a shared live filesystem. Selecting installer adds the release's console payload, size metadata and offline application packages. Persistent desktop can use a separate volume labelled `ACE_DESKTOP_RW`. The composer verifies each file after reading it back from the finished FAT filesystem.
 
 The `hardware` argument defaults to `auto`. Choices are `pc-intel`, `pc-amd`, `pc-nvidia`, `surface-x64`, `steam-deck` and `intel-mac`. Surface prefers network boot when selected. Steam Deck prefers the full desktop when selected. The preference is recorded in `/ace/boot-studio.json` and passed as `ace.hardware=` on the kernel command line. Hardware probing remains active. ARM machines need their own native release media.
 
