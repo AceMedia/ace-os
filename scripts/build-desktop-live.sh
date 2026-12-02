@@ -42,7 +42,7 @@ sed -i '/<theme>/,/<\/theme>/s@<name>[^<]*</name>@<name>Ace</name>@' root/etc/xd
 sed -i '\|/var/lib/openbox/debian-menu.xml|d' root/etc/xdg/openbox/rc.xml
 # The desktop and lightweight launcher share the native graphics stack.
 # Only the optional gaming build needs the extra i386 driver.
-desktop_packages=(python3-venv python3-pil.imagetk mesa-vulkan-drivers vulkan-tools)
+desktop_packages=(python3-venv python3-pil.imagetk mesa-vulkan-drivers vulkan-tools wmctrl x11-utils x11-xserver-utils)
 if [[ ! -x root/usr/bin/picom || ! -x root/usr/bin/gh ]] ||
    [[ $(chroot root dpkg-query -W -f '${Status}\n' "${desktop_packages[@]}" 2>/dev/null |
         grep -cx 'install ok installed') != ${#desktop_packages[@]} ]]; then

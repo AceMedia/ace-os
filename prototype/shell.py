@@ -4,7 +4,7 @@ import subprocess
 import tkinter as tk
 from pathlib import Path
 
-from desktop import appearance, capabilities, desktop_widgets, diagnostics, files, launcher, monitor, panel, settings, store, theme as t, updates, wallpaper
+from desktop import appearance, capabilities, desktop_widgets, diagnostics, files, launcher, monitor, panel, settings, store, theme as t, updates, wallpaper, window_snap
 
 installed = Path("/etc/ace-os/installed-vm").is_file()
 persistent = installed or ("persistence-label=ACE_DESKTOP_RW" in Path("/proc/cmdline").read_text().split()
@@ -36,6 +36,10 @@ panel_window = root if light else panel.dock(root)
 root.ace_appearance = preferences
 root.ace_persistent = persistent
 root.ace_status = status
+try:
+    window_snap.install()
+except (OSError, ValueError, subprocess.SubprocessError) as error:
+    print(f"Ace window shortcuts: {error}", flush=True)
 if preferences:
     try:
         preferences.chrome.apply(preferences.values["window_style"], preferences.values["theme"])

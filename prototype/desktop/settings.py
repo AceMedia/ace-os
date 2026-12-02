@@ -216,6 +216,11 @@ def open_settings(parent, persistent=False, page="System"):
         for label, command in actions:
             if command is not None:
                 t.secondary_button(group, text=label, command=command).pack(side="left", padx=(0, 8))
+    hint = tk.Label(session, text="Drag a titlebar to either side of a screen to tile the window. "
+                    "The default shortcuts are Super+Left and Super+Right.",
+                    bg=t.BG, fg=t.MUTED, anchor="w", justify="left")
+    hint.pack(fill="x", pady=(6, 0))
+    hint.bind("<Configure>", lambda event: hint.configure(wraplength=max(1, event.width)))
     window.protocol("WM_DELETE_WINDOW", close)
     window.bind("<Escape>", lambda _: close())
     def enter(event):

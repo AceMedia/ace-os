@@ -24,7 +24,7 @@ Package: ace-os-desktop
 Version: $version
 Architecture: all
 Maintainer: AceMedia
-Depends: python3-tk, python3-pil.imagetk
+Depends: python3-tk, python3-pil.imagetk, wmctrl, x11-utils, x11-xserver-utils
 Suggests: python3-yaml, poppler-utils, ffmpeg, python3-gi, python3-gi-cairo, gir1.2-gtk-3.0, gir1.2-vte-2.91
 Description: Ace AIO OS desktop applications and settings
 EOF

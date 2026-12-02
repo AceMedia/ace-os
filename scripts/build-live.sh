@@ -24,6 +24,9 @@ user-setup
 systemd-sysv
 lightdm
 xorg
+wmctrl
+x11-utils
+x11-xserver-utils
 openbox
 picom
 python3-tk
