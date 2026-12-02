@@ -1,5 +1,13 @@
 # Ace AIO OS VM validation
 
+## Files, edge docking and hardware checks, 2 December 2026
+
+I booted the `0a4b915` x64 USB image in the Windows-hosted VM with Secure Boot and integrity lockdown. All 440 media checks passed. I used Super + Left on Ace Files and dragged Device capabilities to the right edge. Their 640-pixel frames shared the 1280-pixel display and kept the pinned taskbar visible. I also tried the auto-hide reveal, open menus and clicks in the shadow at all four edges.
+
+I tested numeric file sorting with selection retained, undoing a rename and opening another Files window. The live guest reported no battery, touchscreen or pen. The 60-frame Vulkan presentation test completed using llvmpipe. I tested power and input classification with fixtures and the graphics sample on a Pi with V3D as well.
+
+The Windows copy staged for the Flipper is 1,915,027,456 bytes with SHA-256 `88b871a044431822fd93591079fe20b1da372267b876d6ae277b3de2a6250fd6`. The layout, x64 EFI executable, full-image digest and F7 API 88.2 app passed the kit audit. Physical transfer and Surface boot still need the devices. [Flipper verification guide](flipper-transfer.md)
+
 ## Surface and Flipper USB preview, 2 December 2026
 
 I built the x64 USB preview from `469f09b`. The image is 1,915,027,456 bytes. Its SHA-256 is `4ee8dc62ae263e5506946d8abdf78d35de4adee4603cc6c1c7189110953a0076`. All 440 media checks passed. I booted the USB image with Microsoft-enrolled OVMF and found Secure Boot enabled, setup mode off, kernel lockdown in integrity mode and zero failed units. I opened Settings from Start, clicked each of the six tabs in dark and light mode, and checked widths of 360, 470, 680 and 941 pixels.
