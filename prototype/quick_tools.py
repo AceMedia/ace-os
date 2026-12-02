@@ -105,6 +105,8 @@ def main():
     destination = disk(args.destination, ("ext4",)) if args.action in ("backup", "verify") else None
     if source and destination and source[1] == destination[1]:
         raise ValueError("Source and destination must be on separate disks")
+    if args.action == "backup" and run("blockdev", "--getro", destination[0]) == "1":
+        raise ValueError("Choose a writable backup drive to copy files")
     with tempfile.TemporaryDirectory(prefix="ace-recovery-") as scratch:
         mounted = []
         try:
