@@ -27,6 +27,20 @@ def main():
     margin = 14 if compact else 26
     header = tk.Frame(root, bg=t.PANEL, padx=margin, pady=8 if compact else 14)
     header.grid(row=0, column=0, sticky="ew")
+    grain = tk.Canvas(header, bg=t.PANEL, borderwidth=0, highlightthickness=0)
+    grain.place(relwidth=1, relheight=1)
+
+    def header_grain(event):
+        grain.delete("grain")
+        # Let the amber dots gather towards the right edge, clear of the title.
+        span = min(420, event.width // 2)
+        for x in range(event.width - span, event.width, 8):
+            density = 1 + 5 * (x - event.width + span) // max(span, 1)
+            for y in range(0, event.height, 8):
+                if (x // 8 * 3 + y // 8 * 5) % 11 < density:
+                    grain.create_rectangle(x, y, x + 2, y + 2, fill="#614932", outline="", tags="grain")
+
+    grain.bind("<Configure>", header_grain)
     logo = tk.PhotoImage(file=Path(__file__).parent / "brand/logo.png").subsample(3 if compact else 2)
     tk.Label(header, image=logo, bg=t.PANEL).pack(side="left", padx=(0, margin))
     tk.Label(header, text="Install Ace AIO OS", bg=t.PANEL, fg=t.INK,

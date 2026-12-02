@@ -66,6 +66,11 @@ def defaults(root):
                   bordercolor=[("disabled", LINE), ("focus", focus), ("active", edge)],
                   lightcolor=[("focus", focus)], darkcolor=[("focus", focus)],
                   arrowcolor=[("disabled", MUTED), ("active", focus)])
+    style.configure("TScrollbar", background=edge, troughcolor=BG, bordercolor=LINE,
+                    lightcolor=edge, darkcolor=edge, gripcount=0, arrowcolor=INK)
+    style.map("TScrollbar", background=[("pressed", focus), ("active", edge)],
+              lightcolor=[("pressed", focus)], darkcolor=[("pressed", focus)],
+              arrowcolor=[("pressed", BG)])
     style.configure("Ace.TNotebook", background=PANEL, borderwidth=0, tabmargins=0)
     style.configure("Ace.TNotebook.Tab", background=PANEL, foreground=INK,
                     borderwidth=0, padding=(14, 7), font=(BODY, 12))
