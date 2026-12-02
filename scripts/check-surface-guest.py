@@ -165,12 +165,10 @@ with tempfile.TemporaryDirectory(prefix="ace-install-qa-") as tmp:
             live.type(field)
             if field != "ERASE":
                 live.key("tab")
-        if options.candidate:
-            for _ in range(3):
-                live.key("tab")
-            live.key("spc")
-        else:
-            live.click(780, 650)
+        for _ in range(3 if options.candidate else 2):
+            live.key("tab")
+        live.key("spc")
+        live.wait_screen("stage", 75)
         live.wait_screen("installation complete", 1200)
         live.click(380, 770)
         live.proc.wait(120)
