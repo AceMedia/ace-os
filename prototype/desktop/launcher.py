@@ -65,6 +65,13 @@ def gaming_session_available():
     return GAMING_HELPER.is_file() and all(shutil.which(name) for name in ("gamescope", "steam"))
 
 
+def gaming_failure(code, output):
+    if "VK_EXT_physical_device_drm" in output or "supports no DRM format modifiers" in output:
+        return "Gamescope needs Vulkan DRM support. Open Steam from the desktop on this display."
+    details = output.strip().splitlines()
+    return details[-1] if details else f"Gaming Mode exited with status {code}."
+
+
 def start_gaming_session(desktop, status):
     with tempfile.TemporaryFile() as output:
         process = subprocess.Popen([sys.executable, str(GAMING_HELPER), "session"],
@@ -80,8 +87,7 @@ def start_gaming_session(desktop, status):
                     status.set("Returned to the Ace desktop.")
                     return
                 errors.seek(max(0, errors.seek(0, 2) - 2048))
-                details = errors.read().decode(errors="replace").strip().splitlines()
-                status.set(details[-1] if details else f"Gaming Mode exited with status {code}.")
+                status.set(gaming_failure(code, errors.read().decode(errors="replace")))
 
         errors = os.fdopen(os.dup(output.fileno()), "rb")
     desktop.after(350, finished)

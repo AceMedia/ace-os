@@ -122,3 +122,17 @@ return to Ace. The launcher leaves a running desktop Steam session alone.
 I still need to test this with a real GPU, controller, sound and a Steam game
 using Proton. [Valve's Gamescope documentation](https://github.com/ValveSoftware/gamescope)
 covers the nested compositor and graphics requirements.
+
+
+### Ace VM gaming check
+
+The signed-in Steam desktop client launched the original Binding of Isaac
+(App ID 113200) via the configured Proton runtime. I started a run and
+checked horizontal movement and firing in the first room.
+
+I also unpacked Gamescope 3.16.22 from Debian Trixie backports into a
+temporary directory in that guest and tried its nested X11 launch.
+It selected Mesa llvmpipe, found no DRM format modifiers and failed on
+`VK_EXT_physical_device_drm`. The QEMU VGA preview exposed a DRM card but no
+render node. Gamescope needs another graphics path for this VM. The desktop
+Steam game run uses its own rendering path.
