@@ -29,7 +29,14 @@ def read_batteries(root=Path("/sys/class/power_supply")):
             if full is not None and design and full >= 0 and design > 0:
                 health = round(full / design * 100)
                 break
-        batteries.append((device.name, percent, status, health))
+        if percent is not None and not 0 <= percent <= 100:
+            percent = None
+        timer = {"Charging": "time_to_full_now", "Discharging": "time_to_empty_now"}.get(status)
+        seconds = number(device / timer) if timer else None
+        watts = number(device / "power_now")
+        batteries.append((device.name, percent, status, health,
+                          seconds if seconds and seconds > 0 else None,
+                          abs(watts) / 1_000_000 if watts else None))
     return batteries
 
 
@@ -60,8 +67,8 @@ class Battery:
         fresh = read_batteries()
         if fresh != self.rows:
             self.rows = fresh
-            levels = [level for _, level, _, _ in fresh if level is not None]
-            state = " +" if any(status == "Charging" for _, _, status, _ in fresh) else ""
+            levels = [level for _, level, *_ in fresh if level is not None]
+            state = " +" if any(status == "Charging" for _, _, status, *_ in fresh) else ""
             self.button.configure(text=(f"{round(sum(levels) / len(levels))}%{state}" if levels else "Battery"))
             self.place()
         self.button.after(15000, self.tick)
@@ -72,11 +79,18 @@ class Battery:
         button = self.button
         menu = tk.Menu(button, tearoff=False, bg=surface, fg=ink, activebackground=hover,
                        activeforeground=ink, disabledforeground=ink)
-        for name, level, status, health in self.rows:
+        for name, level, status, health, seconds, watts in self.rows:
             charge = f"{level}%" if level is not None else "Charge unavailable"
             menu.add_command(label=f"{name}   {charge}   {status}", state="disabled")
             if health is not None:
                 menu.add_command(label=f"Full capacity is {health}% of design", state="disabled")
+            if seconds is not None:
+                hours, minutes = divmod(max(1, round(seconds / 60)), 60)
+                remaining = f"{hours} h {minutes} min" if hours else f"{minutes} min"
+                endpoint = "full" if status == "Charging" else "empty"
+                menu.add_command(label=f"About {remaining} until {endpoint}", state="disabled")
+            if watts is not None:
+                menu.add_command(label=f"Battery power {watts:.1f} W", state="disabled")
         menu.update_idletasks()
         edge = self.preferences.values["taskbar_edge"] if self.preferences else "bottom"
         x, y = popup_position(button, edge, menu.winfo_reqwidth(), menu.winfo_reqheight())

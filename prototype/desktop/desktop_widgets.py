@@ -65,6 +65,7 @@ class DesktopWidgets:
         self.backdrop = backdrop
         self.appearance = appearance
         self.cards = {}
+        self.painted = {}
         self.samples = {kind: deque(maxlen=40) for kind in KINDS}
         self.values = {}
         self.cpu = None
@@ -85,29 +86,42 @@ class DesktopWidgets:
 
     def sample(self):
         if self.records and self.backdrop.winfo_viewable():
-            try:
-                with Path("/proc/stat").open() as stats:
-                    fields = list(map(int, stats.readline().split()[1:9]))
-                total, idle = sum(fields), sum(fields[3:5])
-                if self.cpu and total > self.cpu[0]:
-                    fraction = 1 - (idle - self.cpu[1]) / (total - self.cpu[0])
-                    self.values["CPU"] = fraction, f"{fraction * 100:.0f}% used"
-                self.cpu = total, idle
-                memory = {}
-                for row in Path("/proc/meminfo").read_text().splitlines():
-                    name, _, value = row.partition(":")
-                    if name in ("MemTotal", "MemAvailable"):
-                        memory[name] = int(value.split()[0])
-                used = memory["MemTotal"] - memory["MemAvailable"]
-                self.values["Memory"] = used / memory["MemTotal"], f"{used / 1048576:.1f} GiB used"
-                disk = shutil.disk_usage(Path.home())
-                self.values["Storage"] = disk.used / disk.total, f"{disk.free / 1024**3:.1f} GiB free"
-            except (OSError, ValueError, KeyError, ZeroDivisionError):
-                pass
-            for kind, (value, _) in self.values.items():
-                self.samples[kind].append(max(0, min(1, value)))
+            readers = {"CPU": self.read_cpu, "Memory": self.read_memory, "Storage": self.read_storage}
+            for kind in {item["kind"] for item in self.records}:
+                try:
+                    result = readers[kind]()
+                    if result is not None:
+                        self.values[kind] = result
+                        self.samples[kind].append(max(0, min(1, result[0])))
+                except (OSError, ValueError, KeyError, ZeroDivisionError):
+                    continue
             self.paint()
         self.backdrop.after(1500, self.sample)
+
+    def read_cpu(self):
+        with Path("/proc/stat").open() as stats:
+            fields = list(map(int, stats.readline().split()[1:9]))
+        total, idle = sum(fields), sum(fields[3:5])
+        previous, self.cpu = self.cpu, (total, idle)
+        if previous and total > previous[0]:
+            fraction = 1 - (idle - previous[1]) / (total - previous[0])
+            return fraction, f"{fraction * 100:.0f}% used"
+        return None
+
+    @staticmethod
+    def read_memory():
+        memory = {}
+        for row in Path("/proc/meminfo").read_text().splitlines():
+            name, _, value = row.partition(":")
+            if name in ("MemTotal", "MemAvailable"):
+                memory[name] = int(value.split()[0])
+        used = memory["MemTotal"] - memory["MemAvailable"]
+        return used / memory["MemTotal"], f"{used / 1048576:.1f} GiB used"
+
+    @staticmethod
+    def read_storage():
+        disk = shutil.disk_usage(Path.home())
+        return disk.used / disk.total, f"{disk.free / 1024**3:.1f} GiB free"
 
     def paint(self):
         for item in self.records:
@@ -116,21 +130,28 @@ class DesktopWidgets:
             _, title, value, chart = self.cards[item["id"]]
             kind, style = item["kind"], item["style"]
             accent = {"CPU": t.ORANGE, "Memory": t.CYAN, "Storage": t.LIME}[kind]
-            title.configure(fg=accent)
-            value.configure(text=self.values.get(kind, (0, "Waiting for data"))[1])
-            if style == "Value":
-                if chart.find_all():
-                    chart.delete("all")
-                continue
-            chart.delete("all")
-            if not self.samples[kind]:
-                continue
+            text = self.values.get(kind, (0, "Waiting for data"))[1]
             w, h = max(1, chart.winfo_width()), max(1, chart.winfo_height())
+            values = self.samples[kind]
+            if style == "Line":
+                data = tuple(values)
+            elif style == "Bar" and values:
+                data = (values[-1],)
+            else:
+                data = ()
+            state = (text, style, data, accent, t.LINE, w, h)
+            if self.painted.get(item["id"]) == state:
+                continue
+            self.painted[item["id"]] = state
+            title.configure(fg=accent)
+            value.configure(text=text)
+            chart.delete("all")
+            if not data:
+                continue
             if style == "Bar":
                 chart.create_rectangle(0, 8, w, h - 8, fill=t.LINE, outline="")
-                chart.create_rectangle(0, 8, w * self.samples[kind][-1], h - 8, fill=accent, outline="")
-            elif len(self.samples[kind]) > 1:
-                data = self.samples[kind]
+                chart.create_rectangle(0, 8, w * data[0], h - 8, fill=accent, outline="")
+            elif len(data) > 1:
                 points = [coord for i, sample in enumerate(data)
                           for coord in (i * (w - 1) / (len(data) - 1), (1 - sample) * (h - 4) + 2)]
                 chart.create_line(*points, fill=accent, width=2)
@@ -164,6 +185,7 @@ class DesktopWidgets:
         keys = {item["id"] for item in self.records}
         for key in self.cards.keys() - keys:
             self.cards.pop(key)[0].destroy()
+            self.painted.pop(key, None)
         for item in self.records:
             key = item["id"]
             if key in self.cards:
@@ -175,6 +197,7 @@ class DesktopWidgets:
             value.pack(anchor="w", pady=(7, 4))
             chart = tk.Canvas(box, bg=t.PANEL, highlightthickness=0)
             chart.pack(fill="both", expand=True)
+            chart.bind("<Configure>", lambda _: self.paint())
             self.cards[key] = box, title, value, chart
             for control in self.cards[key]:
                 control.bind("<ButtonPress-1>", lambda event, key=key: self.begin(key, event))
