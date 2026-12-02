@@ -6,6 +6,7 @@ import platform
 import shutil
 from pathlib import Path
 import subprocess
+from time import monotonic
 
 from . import theme as t, widgets
 
@@ -82,16 +83,19 @@ def attach(canvas, appearance):
     phase = 0
     info = ""
     previous_columns = None
+    next_refresh = 0
+    backdrop = None
     font = "monospace"
     items = []
 
     def animate():
-        nonlocal phase, info, previous_columns
+        nonlocal phase, info, previous_columns, next_refresh, backdrop
         visible = appearance.values["wallpaper_status"] and canvas.winfo_viewable()
         if not visible:
             if items:
                 canvas.delete("wallpaper-status")
                 items.clear()
+                backdrop = None
             canvas.after(500, animate)
             return
         width, height = canvas.winfo_width(), canvas.winfo_height()
@@ -101,16 +105,20 @@ def attach(canvas, appearance):
         top = height // 2 - size * (8 if compact else 0)
         info_x = width // 2 if compact else left + size * 16
         info_y = top + size * 15 if compact else top
+        motion = appearance.values["wallpaper_status_motion"]
         try:
-            layers = frame(phase % 48)
+            layers = frame(phase % 48 if motion else 0)
             columns = max(13, min(46, int((width - info_x - 14) / (size * 0.6)) - 8)) if not compact else 38
-            if phase % 20 == 0 or not info or columns != previous_columns:
+            now = monotonic()
+            if now >= next_refresh or columns != previous_columns:
                 info = system_text(columns)
                 previous_columns = columns
+                next_refresh = now + 2
         except (OSError, ValueError, KeyError, subprocess.SubprocessError):
             canvas.after(1000, animate)
             return
         if not items:
+            backdrop = canvas.create_rectangle(0, 0, 0, 0, tags="wallpaper-status", width=0)
             items.extend(canvas.create_text(0, 0, tags="wallpaper-status") for _ in range(5))
         depths = (t.CYAN, t.VIOLET, t.ORANGE if t.mode == "dark" else "#904a00")
         for item, text, colour in zip(items[:3], layers, depths):
@@ -120,8 +128,26 @@ def attach(canvas, appearance):
             canvas.coords(item, info_x + offset, info_y + offset)
             canvas.itemconfigure(item, text=info, fill=colour, font=(font, -size),
                                  anchor="center" if compact else "w", justify="left")
+        contrast = appearance.values["wallpaper_status_contrast"]
+        canvas.itemconfigure(backdrop, state="hidden")
+        bounds = canvas.bbox("wallpaper-status")
+        position = appearance.values["wallpaper_status_position"]
+        if bounds:
+            x1, y1, x2, y2 = bounds
+            margin = 40
+            available = height - 2 * margin
+            offset = 0
+            if y2 - y1 <= available:
+                offset = {"Top": margin - y1, "Bottom": height - margin - y2}.get(position, 0)
+            if offset:
+                for item in items:
+                    canvas.move(item, 0, offset)
+            if contrast:
+                canvas.coords(backdrop, x1 - 8, y1 + offset - 8, x2 + 8, y2 + offset + 8)
+                canvas.itemconfigure(backdrop, state="normal", fill=t.BG)
         canvas.tag_raise("wallpaper-status")
-        phase += 1
-        canvas.after(95, animate)
+        if motion:
+            phase += 1
+        canvas.after(95 if motion else 300, animate)
 
     canvas.after(120, animate)

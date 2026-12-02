@@ -15,7 +15,9 @@ class Appearance:
         self.picture = self.folder / "wallpaper.png"
         self.preferences = self.folder / "appearance.json"
         self.values = {"picture": False, "autohide": False, "theme": "dark",
-                       "animated": True, "wallpaper_status": False, "desktop_widgets": list(desktop_widgets.DEFAULTS),
+                       "animated": True, "wallpaper_status": False, "wallpaper_status_motion": True,
+                       "wallpaper_status_contrast": False, "wallpaper_status_position": "Centre",
+                       "desktop_widgets": list(desktop_widgets.DEFAULTS),
                        "system_widget": True, "storage_widget": True,
                        "show_date": True, "notifications": True, "taskbar_edge": "bottom", "taskbar_layout": "Left",
                        "taskbar_icons_only": False, "taskbar_colour": "", "dither_density": "Standard",
@@ -42,7 +44,8 @@ class Appearance:
                     self.values[key] = window_style.saved_presets(value)
                     continue
                 choices = {"theme": t.PALETTES, "taskbar_edge": panel.EDGES,
-                           "taskbar_layout": panel.LAYOUTS, "dither_density": wallpaper.DENSITIES}.get(key)
+                           "taskbar_layout": panel.LAYOUTS, "dither_density": wallpaper.DENSITIES,
+                           "wallpaper_status_position": wallpaper.STATUS_POSITIONS}.get(key)
                 if type(value) is type(self.values[key]) and (choices is None or value in choices):
                     if key == "taskbar_colour" and value:
                         if len(value) != 7 or not value.startswith("#") or any(c not in "0123456789abcdefABCDEF" for c in value[1:]):
@@ -162,8 +165,12 @@ class Appearance:
                   command=lambda: effects.screensaver(window._root())).pack(side="left")
         select(desktop, "dither_density", "Wallpaper pixels", wallpaper.DENSITIES, desktop_status)
         for key, caption in (("animated", "Animate Ace dither"),
-                             ("wallpaper_status", "Show animated ASCII logo and live system info")):
+                             ("wallpaper_status", "Show ASCII logo and live system info"),
+                             ("wallpaper_status_motion", "Rotate the ASCII wallpaper logo"),
+                             ("wallpaper_status_contrast", "Use a solid backdrop for system info")):
             check(desktop, key, caption, desktop_status)
+        select(desktop, "wallpaper_status_position", "System layer position",
+               wallpaper.STATUS_POSITIONS, desktop_status)
         toggle = tk.Button(desktop, command=lambda: self.switch_theme(toggle))
 
         def sync_toggle(_=None):

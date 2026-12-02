@@ -4,6 +4,8 @@ import tkinter as tk
 
 from . import theme as t, wallpaper_status
 
+STATUS_POSITIONS = ("Top", "Centre", "Bottom")
+
 BAYER = (
     (0, 8, 2, 10),
     (12, 4, 14, 6),
