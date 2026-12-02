@@ -28,9 +28,8 @@ trace = Path("surface-vm-evidence").resolve()
 trace.mkdir(exist_ok=True)
 keyboard = {" ": "spc", ".": "dot", "/": "slash", "-": "minus", "_": "shift+minus",
             ":": "shift+semicolon", "=": "equal", "'": "apostrophe", '"': "shift+apostrophe",
-            "(": "shift+9", ")": "shift+0", ",": "comma", ";": "semicolon"}
-
-keyboard.update({"&": "shift+7"})
+            "(": "shift+9", ")": "shift+0", ",": "comma", ";": "semicolon",
+            "[": "bracket_left", "]": "bracket_right", "&": "shift+7"}
 
 
 class Guest:
