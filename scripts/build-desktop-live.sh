@@ -78,7 +78,7 @@ if [[ ${ACE_GAMING:-0} == 1 ]]; then
     chroot root dpkg --add-architecture i386
     chroot root apt-get -o Acquire::Check-Valid-Until=false update
     chroot root env DEBIAN_FRONTEND=noninteractive apt-get -y --no-install-recommends install \
-        steam-installer steam-libs-i386:i386 \
+        steam-installer steam-libs-i386:i386 libva-drm2:amd64 \
         mesa-vulkan-drivers:i386
     chroot root apt-get clean
     chroot root dpkg-query -W >root/opt/ace-os/gaming-packages.tsv
