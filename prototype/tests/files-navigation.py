@@ -122,5 +122,21 @@ with tempfile.TemporaryDirectory() as temp:
     assert len(root.winfo_children()) == 3
     assert set(names(tree(root.winfo_children()[2]), tree(root.winfo_children()[2]).get_children())) == {
         "folder", "photo2.jpg", "photo10.jpg", "shortcut", "replaced"}
+    key(listing, "<Control-a>")
+    assert len(listing.selection()) == len(listing.get_children())
+    second.selection_remove(second.selection())
+    key(second, "<Control-Shift-C>")
+    assert second.clipboard_get() == str(folder)
+    key(second, "<Alt-Up>")
+    assert "folder" in names(second, second.get_children())
+    bar = next(w for w in descendants(window) if isinstance(w, tk.Entry) and w.winfo_ismapped())
+    with patch.object(Path, "iterdir", side_effect=AssertionError("Filter scanned disk")):
+        bar.insert(0, "photo10")
+        root.update()
+        assert names(listing, listing.get_children()) == ["photo10.jpg"]
+        bar.delete(0, "end")
+    (directory / "new-on-disk").touch()
+    key(listing, "<F5>")
+    assert "new-on-disk" in names(listing, listing.get_children())
     root.destroy()
 print("Natural sort, selection, rename undo and independent folder windows passed.")

@@ -50,6 +50,8 @@ def open_files(parent, directory=None):
     search = tk.StringVar()
     current = directory if directory is not None else Path.home()
     entries = []
+    snapshot = []
+    displayed = None
     if not hasattr(parent, "_ace_file_clipboard"):
         parent._ace_file_clipboard = []
     clipboard = parent._ace_file_clipboard
@@ -65,12 +67,10 @@ def open_files(parent, directory=None):
     last_rename = None
 
     def show(directory, select=None, remember=True, focused=None):
-        nonlocal current, entries, history_index
+        nonlocal current, history_index, displayed
         try:
             directory = directory.resolve(strict=True)
-            items = sorted((item for item in directory.iterdir()
-                            if hidden.get() or not item.name.startswith(".")),
-                           key=name_key)
+            items = [item for item in directory.iterdir() if hidden.get() or not item.name.startswith(".")]
         except (OSError, RuntimeError) as error:
             status.set(str(error))
             return False
@@ -78,37 +78,44 @@ def open_files(parent, directory=None):
             del history[history_index + 1:]
             history.append(directory)
             history_index = len(history) - 1
+        if current != directory or displayed is None:
+            for path, control in place_controls.items():
+                control.configure(bg=t.LINE if path == directory else t.PANEL,
+                                  fg=t.CYAN if path == directory else t.INK)
+            update_path(directory)
+            displayed = directory
         current = directory
-        for path, control in place_controls.items():
-            control.configure(bg=t.LINE if path == directory else t.PANEL,
-                              fg=t.CYAN if path == directory else t.INK)
-        needle = search.get().strip().casefold()
-        entries = [item for item in items if needle in item.name.casefold()]
         location.set(str(directory))
-        update_path(directory)
-        selection_info.set("")
-        listing.delete(*listing.get_children())
-        rows = []
-        for item in entries:
-            folder = item.is_dir()
-            size, modified = 0, 0
-            date = ""
+        snapshot.clear()
+        for item in items:
+            size, modified, date = 0, 0, ""
+            folder = False
             try:
                 details = item.lstat()
+                folder = stat.S_ISDIR(details.st_mode) or (stat.S_ISLNK(details.st_mode) and item.is_dir())
                 size, modified = details.st_size, details.st_mtime
                 date = datetime.fromtimestamp(modified).strftime("%d %b %y  %H:%M")
             except (OSError, ValueError, OverflowError):
                 pass
             kind = "Folder" if folder else item.suffix.lstrip(".").upper()[:8] or "File"
-            rows.append((item, folder, kind, size, modified, date))
-        sort_keys = {"#0": lambda row: name_key(row[0]), "kind": lambda row: row[2],
+            snapshot.append((item, folder, kind, size, modified, date, name_key(item)))
+        render(select, focused)
+        return True
+
+    def render(select=None, focused=None):
+        nonlocal entries
+        needle = search.get().strip().casefold()
+        rows = [row for row in snapshot if needle in row[0].name.casefold()]
+        selection_info.set("")
+        listing.delete(*listing.get_children())
+        sort_keys = {"#0": lambda row: row[6], "kind": lambda row: row[2],
                      "size": lambda row: row[3], "modified": lambda row: row[4]}
         rows.sort(key=sort_keys[order], reverse=descending)
         rows.sort(key=lambda row: not row[1])
         entries = [row[0] for row in rows]
         selection = {select} if isinstance(select, Path) else set(select or ())
         first_selected = None
-        for index, (item, folder, kind, size, _, date) in enumerate(rows):
+        for index, (item, folder, kind, size, _, date, _) in enumerate(rows):
             row = str(index)
             listing.insert("", "end", iid=row, text=item.name,
                            image=folder_icon if folder else file_icon,
@@ -121,8 +128,11 @@ def open_files(parent, directory=None):
             listing.focus(first_selected)
             listing.see(first_selected)
         result = f"{len(entries)} {'item' if len(entries) == 1 else 'items'}"
-        status.set(result + (f" of {len(items)}" if needle else ""))
-        return True
+        status.set(result + (f" of {len(snapshot)}" if needle else ""))
+
+    def update_results(*_):
+        focus = listing.focus()
+        render(selected(), focused=entries[int(focus)] if focus else None)
 
     def sort_by(column):
         nonlocal order, descending
@@ -131,8 +141,7 @@ def open_files(parent, directory=None):
         for key, title, _ in columns:
             marker = (" ▾" if descending else " ▴") if key == order else ""
             listing.heading(key, text=title + marker)
-        focus = listing.focus()
-        show(current, selected(), remember=False, focused=entries[int(focus)] if focus else None)
+        update_results()
 
     def history_buttons():
         back.configure(state="normal" if history_index > 0 else "disabled")
@@ -409,6 +418,16 @@ def open_files(parent, directory=None):
             window.clipboard_append("\n".join(map(str, values)))
             status.set("Path copied." if len(values) == 1 else f"Copied {len(values)} paths.")
 
+    def copy_folder_path():
+        window.clipboard_clear()
+        window.clipboard_append(str(current))
+        status.set("Folder path copied.")
+        return "break"
+
+    def select_all(event=None):
+        listing.selection_set(listing.get_children())
+        return "break"
+
     def context(event):
         row = listing.identify_row(event.y)
         if listing.identify_region(event.x, event.y) == "heading":
@@ -430,6 +449,7 @@ def open_files(parent, directory=None):
             menu.add_command(label="Move to Trash", command=trash)
             menu.add_separator()
         if not row:
+            menu.add_command(label="Copy folder path", command=copy_folder_path)
             menu.add_command(label="Open this folder in new window", accelerator="Ctrl+N",
                              command=lambda: new_window(current_folder=True))
         menu.add_command(label="Undo rename", accelerator="Ctrl+Z", command=undo,
@@ -578,16 +598,19 @@ def open_files(parent, directory=None):
     listing.bind("<Control-z>", undo)
     listing.bind("<space>", preview_selected)
     listing.bind("<Double-ButtonRelease-1>", open_selected)
+    listing.bind("<Control-a>", select_all)
     listing.bind("<Control-c>", copy)
     listing.bind("<Control-v>", paste)
     listing.bind("<F2>", rename)
     listing.bind("<Delete>", trash)
+    window.bind("<Alt-Up>", lambda _: browse(current.parent))
+    window.bind("<Control-Shift-C>", lambda _: copy_path() if selected() else copy_folder_path())
     window.bind("<Alt-Left>", lambda _: move_in_history(-1))
     window.bind("<Alt-Right>", lambda _: move_in_history(1))
     window.bind("<Control-n>", lambda _: new_window(current_folder=True))
     window.bind("<Control-l>", lambda _: edit_path())
     window.bind("<Control-Shift-N>", create_folder)
-    search.trace_add("write", lambda *_: show(current, remember=False))
+    search.trace_add("write", update_results)
     window.bind("<Control-f>", lambda _: filter_box.focus_set())
     window.bind("<F5>", lambda _: show(current, remember=False))
     browse(current)
