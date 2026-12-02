@@ -17,6 +17,13 @@ from . import dialog, theme as t
 TEXT_LIMIT = 64 * 1024
 IMAGE_LIMIT = 8 * 1024 * 1024
 IMAGE_SUFFIXES = {".png", ".gif"}
+RENDER_LIMIT = 32 * 1024 * 1024
+MEDIA_SUFFIXES = {
+    ".jpg": "mjpeg", ".jpeg": "mjpeg", ".webp": "webp_pipe",
+    ".mp4": "mov", ".m4v": "mov", ".mov": "mov", ".webm": "matroska", ".mkv": "matroska",
+    ".mp3": "mp3", ".wav": "wav", ".ogg": "ogg", ".flac": "flac",
+}
+AUDIO_SUFFIXES = {".mp3", ".wav", ".ogg", ".flac"}
 
 
 def image_dimensions(data):
@@ -28,38 +35,61 @@ def image_dimensions(data):
 
 
 
-def pdf_preview(window, read):
+def render_pdf(data):
+    return subprocess.run(["pdftoppm", "-f", "1", "-l", "1", "-scale-to", "640",
+                           "-singlefile", "-png", "-"], input=data, capture_output=True,
+                          timeout=15, check=True).stdout
+
+
+def render_media(data, suffix):
+    # Limit decoding to the chosen demuxer and the bounded input stream. The
+    # cache protocol gives FFmpeg seek support for MP4s with an index at the end.
+    args = ["ffmpeg", "-nostdin", "-v", "error", "-threads", "1", "-filter_threads", "1",
+            "-filter_complex_threads", "1", "-protocol_whitelist", "cache,pipe",
+            "-read_ahead_limit", "-1", "-f", MEDIA_SUFFIXES[suffix]]
+    if suffix in AUDIO_SUFFIXES:
+        args += ["-t", "10", "-i", "cache:pipe:0", "-filter_complex",
+                 "[0:a:0]showwavespic=s=640x180:colors=0x3fd0e8[preview]", "-map", "[preview]"]
+    else:
+        args += ["-i", "cache:pipe:0", "-map", "0:v:0",
+                 "-vf", "scale=640:360:force_original_aspect_ratio=decrease"]
+    args += ["-frames:v", "1", "-c:v", "png", "-threads", "1", "-f", "image2pipe", "pipe:1"]
+    return subprocess.run(args, input=data, capture_output=True, timeout=15, check=True).stdout
+
+
+def rendered_preview(window, read, render_image, heading, package):
     result = queue.SimpleQueue()
-    label = tk.Label(window, text="Rendering PDF page 1…", bg=t.BG, fg=t.INK)
+    label = tk.Label(window, text=heading, bg=t.BG, fg=t.INK)
     label.pack(fill="both", expand=True)
 
     def render():
         try:
-            data = read(32 * 1024 * 1024 + 1)
-            if len(data) > 32 * 1024 * 1024:
-                raise ValueError("PDF preview is limited to 32 MiB.")
-            png = subprocess.run(["pdftoppm", "-f", "1", "-l", "1", "-scale-to", "640",
-                                  "-singlefile", "-png", "-"], input=data, capture_output=True,
-                                 timeout=15, check=True).stdout
-            result.put(png)
+            data = read(RENDER_LIMIT + 1)
+            if len(data) > RENDER_LIMIT:
+                raise ValueError("This preview is limited to 32 MiB.")
+            result.put(render_image(data))
         except (OSError, ValueError, RuntimeError, subprocess.SubprocessError, zipfile.BadZipFile, tarfile.TarError) as error:
             result.put(error)
 
+    poll = None
+
     def show():
+        nonlocal poll
+        poll = None
         if result.empty():
-            window.after(80, show)
+            poll = window.after(80, show)
             return
         picture = result.get()
         if isinstance(picture, Exception):
-            message = str(picture) if isinstance(picture, ValueError) else "Could not render this PDF."
+            message = str(picture) if isinstance(picture, ValueError) else "Could not render this preview."
             if isinstance(picture, FileNotFoundError):
-                message = "Install poppler-utils to preview PDFs."
+                message = f"Install {package} to render this preview."
             label.configure(text=message)
             return
         try:
             window.picture = tk.PhotoImage(master=window, data=b64encode(picture))
         except tk.TclError:
-            label.configure(text="Could not render this PDF.")
+            label.configure(text="Could not render this preview.")
             return
         label.destroy()
         canvas = tk.Canvas(window, bg=t.BG, highlightthickness=0)
@@ -73,8 +103,14 @@ def pdf_preview(window, read):
         canvas.bind("<Button-4>", lambda _: canvas.yview_scroll(-3, "units"))
         canvas.bind("<Button-5>", lambda _: canvas.yview_scroll(3, "units"))
 
+    def stop_polling(event):
+        if event.widget is window and poll is not None:
+            window.after_cancel(poll)
+
+    window.bind("<Destroy>", stop_polling, add="+")
     threading.Thread(target=render, daemon=True).start()
-    window.after(80, show)
+    poll = window.after(80, show)
+
 
 def preview(parent, name, size, read=None, kind="File"):
     window = t.app_window(parent)
@@ -92,7 +128,10 @@ def preview(parent, name, size, read=None, kind="File"):
     suffix = PurePosixPath(name).suffix.casefold()
     try:
         if read is not None and suffix == ".pdf":
-            pdf_preview(window, read)
+            rendered_preview(window, read, render_pdf, "Rendering PDF page 1…", "poppler-utils")
+        elif read is not None and suffix in MEDIA_SUFFIXES:
+            heading = "Rendering waveform from the first 10 seconds…" if suffix in AUDIO_SUFFIXES else "Rendering first frame…"
+            rendered_preview(window, read, lambda data: render_media(data, suffix), heading, "ffmpeg")
         elif read is not None and suffix in IMAGE_SUFFIXES and size <= IMAGE_LIMIT:
             data = read(IMAGE_LIMIT + 1)
             width, height = image_dimensions(data)
