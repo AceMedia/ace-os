@@ -1,5 +1,7 @@
 # Ace AIO OS
 
+The [Surface Wi-Fi preview](https://github.com/AceMedia/ace-os/releases/tag/surface-preview-0a4b915) boots from a Flipper Zero or USB drive and downloads the live desktop directly from GitHub. [Boot instructions](docs/wifi-bootstrap.md)
+
 I'm building Ace AIO OS as a modular Linux system for my PCs and smaller devices. My first image is an x86-64 UEFI preview based on Debian 13. I can boot into the full desktop or the lightweight launcher, back up files in graphical Recovery, run diagnostics, or install to an empty QEMU test disk.
 
 ## Contribute

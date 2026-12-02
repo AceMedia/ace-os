@@ -2,8 +2,15 @@
 # Make a small x64 UEFI disk from the signed boot chain of an Ace release.
 set -euo pipefail
 if [[ ${1:-} == --inside-build-mounts ]]; then shift; mounted_namespace=yes; else mounted_namespace=no; fi
+# With just the source ISO and destination, use the public Surface preview.
+# Pin the tag and payload together so a later upload cannot silently change it.
+if [[ $# == 2 ]]; then
+    set -- "$1" 'https://github.com/AceMedia/ace-os/releases/download/surface-preview-0a4b915/filesystem.squashfs' \
+        '676613a16cb53edcafa29736bd21771b8e48725cd4c08b8560b224cc79327c12' "$2"
+fi
 if [[ $# -lt 4 || $# -gt 5 || $EUID != 0 ]]; then
-    echo "Usage (as root): $0 source.iso squashfs-url squashfs-sha256 new.img [private-ca.pem]" >&2
+    echo "Usage (as root): $0 source.iso new.img" >&2
+    echo "Custom release: $0 source.iso squashfs-url squashfs-sha256 new.img [private-ca.pem]" >&2
     exit 2
 fi
 if [[ $mounted_namespace == no ]]; then
