@@ -1,5 +1,13 @@
 # Ace AIO OS VM validation
 
+## Arc installer USB preview, 2 December 2026
+
+I booted the x86-64 preview from emulated USB storage using OVMF and KVM. I saw the Ace GRUB menu, the Plymouth symbol rain and the graphical installer. The serial login showed the Ace ASCII logo before I signed in. The system reported `running` with zero failed systemd units.
+
+I checked all 440 entries in the media manifest and hashed the copy on Windows. The image built from `7d552eb` is 1,915,027,456 bytes. Its SHA-256 is `88c5f264727537cf0dd3f901430c4d95f00c80f83c8504380147f0a6ef340ba6`. This is a remaster of my existing preview and carries its offline app bundles.
+
+I used a separate 12 GiB blank virtual disk to check the installer. I also exercised its profile switch, focus, scrolling and confirmation cancellation at 640 × 480, 800 × 600 and 1280 × 800. I still need to test the physical Surface. I’m tracking the busy live-media loopback warning at power-off in [#43](https://github.com/AceMedia/ace-os/issues/43).
+
 ## Boot and setup
 
 The x64 Debian 13 preview boots under QEMU with UEFI and KVM on the Windows machine. The image has an El Torito boot entry and a GPT EFI System Partition. Both virtual optical and virtual USB boot paths reached Ace's graphical session. GRUB offers the full live desktop, the lightweight launcher, persistent live mode, an installer for a designated empty VM target, Recovery and Utilities. The default selects the full desktop unless the persistent disk label is present.
