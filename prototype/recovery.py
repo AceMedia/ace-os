@@ -56,8 +56,8 @@ buttons = []
 def execute(action):
     if any(str(button["state"]) == "disabled" for button in buttons):
         return
-    source = choices.get(fields["source"].get(), "")
-    destination = choices.get(fields["destination"].get(), "")
+    source, source_type = choices.get(fields["source"].get(), ("", ""))
+    destination, _ = choices.get(fields["destination"].get(), ("", ""))
     if (action in ("browse", "backup", "check") and not source or
             action in ("backup", "verify") and not destination):
         status.set("Select the required drives first.")
@@ -65,7 +65,7 @@ def execute(action):
     if action == "backup" and source == destination:
         status.set("Choose a different disk for the backup.")
         return
-    if action == "check" and " · ext4 · " not in fields["source"].get():
+    if action == "check" and source_type != "ext4":
         status.set("Choose an unmounted ext4 source for this check.")
         return
     for button in buttons:
@@ -117,7 +117,7 @@ def receive():
                     if key == "destination" and device["ro"]:
                         continue
                     label = f'{device["path"]}  ·  {device["label"] or "Unlabelled"}  ·  {device["fstype"]}  ·  {device["size"]}'
-                    choices[label] = device["path"]
+                    choices[label] = (device["path"], device["fstype"])
                     labels.append(label)
                 field["values"] = labels
                 current = next((label for label in labels if choices[label] == selected[key]), "")
