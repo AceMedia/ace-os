@@ -126,6 +126,17 @@ class Guest:
     def sign_in(self):
         self.wait_screen("log in", layout="6")
         shutil.copyfile(self.screenshot, trace / f"{self.phase}-greeter.png")
+        if options.candidate:
+            width, height = self.snap()
+            area = f"{width * 2 // 5}x{height // 5}+{width * 3 // 10}+{height * 3 // 10}"
+            gold = subprocess.check_output([
+                "convert", str(self.screenshot), "-crop", area, "+repage",
+                "-fuzz", "8%", "-fill", "white", "-opaque", "#f39510",
+                "-fuzz", "0%", "-fill", "black", "+opaque", "white",
+                "-format", "%[fx:mean]", "info:"
+            ], text=True)
+            if float(gold) < .004:
+                raise RuntimeError(f"{self.phase}: Ace wordmark missing from the graphical sign-in screen")
         # LightDM focuses the username on the first manual PAM prompt. Leaving it
         # starts a new conversation that can clear the password field under TCG.
         self.key("ctrl+a")

@@ -10,7 +10,8 @@ from unittest.mock import patch
 
 import gi
 gi.require_version("Gtk", "3.0")
-from gi.repository import Gtk
+gi.require_version("GdkPixbuf", "2.0")
+from gi.repository import GdkPixbuf, Gtk
 
 repo = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(repo / "prototype"))
@@ -36,7 +37,13 @@ with tempfile.TemporaryDirectory() as temporary:
     config = configparser.ConfigParser()
     config.read(root / "etc/lightdm/lightdm-gtk-greeter.conf.d/60-ace-style.conf")
     background = config["greeter"]["background"]
-    assert (root / background.lstrip("/")).read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
+    pixbuf = GdkPixbuf.Pixbuf.new_from_file(str(root / background.lstrip("/")))
+    channels = pixbuf.get_n_channels()
+    pixels = pixbuf.get_pixels()
+    stride = pixbuf.get_rowstride()
+    for left, right, colour in ((650, 780, b"\xf3\x95\x10"), (805, 878, b"\xf6\xf1\xf7")):
+        assert any(pixels[y * stride + x * channels:y * stride + x * channels + 3] == colour
+                   for y in range(350, 425) for x in range(left, right)), colour
     assert not config["greeter"].getboolean("hide-user-image")
     target = root / "etc/lightdm/lightdm.conf.d/60-ace-account-list.conf"
     target.parent.mkdir()
