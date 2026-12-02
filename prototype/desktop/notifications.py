@@ -56,21 +56,110 @@ def open_sidebar(panel, desktop, preferences, notes, position):
     update_action = getattr(desktop, "ace_open_updates", None)
     if update_action is not None:
         t.secondary_button(actions, text="Updates", command=update_action).pack(side="left")
-    listing = tk.Listbox(sidebar, borderwidth=0, highlightthickness=0, activestyle="none",
-                         bg=t.BG, fg=t.INK, font=(t.BODY, 12))
-    listing.pack(fill="both", expand=True, padx=12, pady=(8, 12))
+    search = tk.StringVar(master=sidebar)
+    entry = tk.Entry(sidebar, textvariable=search, bg=t.BG, fg=t.INK, insertbackground=t.INK)
+    entry.pack(fill="x", padx=12, pady=(8, 0))
+    def clear_search(_):
+        search.set("")
+        return "break"
 
-    def refresh():
-        listing.delete(0, "end")
-        for note in notes or ("You're all caught up.",):
-            listing.insert("end", note)
+    entry.bind("<Escape>", clear_search)
+    sidebar.bind("<Control-f>", lambda _: entry.focus_set())
+    tk.Label(sidebar, text="Filter notifications", bg=t.PANEL, fg=t.MUTED,
+             anchor="w").pack(fill="x", padx=12)
+
+    content = tk.Frame(sidebar, bg=t.BG)
+    content.pack(fill="both", expand=True, padx=12, pady=(8, 12))
+    listing = tk.Listbox(content, borderwidth=0, highlightthickness=0, activestyle="none",
+                         bg=t.BG, fg=t.INK, font=(t.BODY, 12), exportselection=False)
+    scroll = tk.Scrollbar(content, command=listing.yview)
+    scroll.pack(side="right", fill="y")
+    listing.configure(yscrollcommand=scroll.set)
+    listing.pack(side="left", fill="both", expand=True)
+
+    visible = []
+    previous = ()
+    pending = None
+
+    def refresh(*_):
+        nonlocal previous, visible, pending
+        if pending is not None:
+            sidebar.after_cancel(pending)
+            pending = None
+        query = search.get().strip().casefold()
+        visible = [index for index, note in enumerate(notes) if query in note.casefold()]
+        fresh = tuple(notes[index] for index in visible)
+        display = fresh or (("No matching notifications." if query else "You're all caught up."),)
+        if display == previous:
+            return
+        if not query and previous and fresh and fresh[1:] == previous[:len(fresh)-1]:
+            top = listing.nearest(0)
+            listing.insert(0, fresh[0])
+            if listing.size() > len(fresh):
+                listing.delete(len(fresh), "end")
+            if top:
+                listing.yview(top + 1)
+        else:
+            listing.delete(0, "end")
+            listing.insert("end", *display)
+        previous = display
+
+    def schedule(*_):
+        nonlocal pending
+        if pending is None:
+            pending = sidebar.after_idle(refresh)
+
+    def selected_index():
+        current = listing.curselection()
+        return visible[current[0]] if current and current[0] < len(visible) else None
+
+    def copy_selected(_=None):
+        index = selected_index()
+        if index is not None:
+            sidebar.clipboard_clear()
+            sidebar.clipboard_append(notes[index])
+        return "break"
+
+    def dismiss(_=None):
+        index = selected_index()
+        if index is not None:
+            del notes[index]
+            refresh()
+        return "break"
 
     def clear():
         notes.clear()
         refresh()
 
+    menu = tk.Menu(listing, tearoff=False)
+    menu.add_command(label="Copy notification", command=copy_selected)
+    menu.add_command(label="Dismiss notification", command=dismiss)
+
+    def context(event):
+        row = listing.nearest(event.y)
+        if row < len(visible) and listing.bbox(row):
+            x, y, width, height = listing.bbox(row)
+            if y <= event.y < y + height:
+                listing.selection_clear(0, "end")
+                listing.selection_set(row)
+                try:
+                    menu.tk_popup(event.x_root, event.y_root)
+                finally:
+                    menu.grab_release()
+        return "break"
+
+    listing.bind("<Button-3>", context)
+    listing.bind("<Control-c>", copy_selected)
+    listing.bind("<Delete>", dismiss)
+    search.trace_add("write", refresh)
     t.secondary_button(actions, text="Clear all", command=clear).pack(side="right")
     refresh()
-    signal = desktop.ace_status.trace_add("write", lambda *_: sidebar.after_idle(refresh))
-    sidebar.bind("<Destroy>", lambda event: desktop.ace_status.trace_remove("write", signal)
-                 if event.widget is sidebar else None)
+    signal = desktop.ace_status.trace_add("write", schedule)
+
+    def close(event):
+        if event.widget is sidebar:
+            if pending is not None:
+                sidebar.after_cancel(pending)
+            desktop.ace_status.trace_remove("write", signal)
+
+    sidebar.bind("<Destroy>", close)
