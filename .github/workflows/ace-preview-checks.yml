@@ -1,0 +1,26 @@
+name: Ace preview host checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  host-checks:
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    timeout-minutes: 12
+    steps:
+      - name: Install test dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates git python3 python3-tk             python3-dbus fonts-dejavu-core xvfb xauth x11-utils x11-xserver-utils xinput             libxi6 libxtst6
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Run the host-safe preview suite
+        run: bash scripts/check-preview-host.sh
+
