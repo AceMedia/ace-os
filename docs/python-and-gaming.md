@@ -162,3 +162,22 @@ for that VM. I check which Vulkan device the guest sees before starting
 Gamescope. The launcher checks the host prerequisites before it opens a
 disk or starts the preview proxy. Actual Gamescope and Isaac on Venus
 still need a compatible host to verify.
+
+
+### Native Linux Gamescope checks
+
+Run `python3 /opt/ace-os/ace-gaming.py check` on the candidate desktop.
+It reports the available Steam and Gamescope commands and groups the
+Vulkan DRM and foreign-queue extensions by device. I then run a native
+Vulkan sample inside Gamescope before trying Steam or using game saves.
+The extension report alone does not establish that Gamescope can open a
+window.
+
+I checked my ARM64 Pi and uConsole without changing their installed
+packages. The Pi's V3D supported the DRM extensions but lacked foreign
+queues, and Gamescope 3.11 stopped at Vulkan device creation. The newer
+uConsole V3D exposed all three checked extensions. Gamescope 3.16.22
+reported no primary DRM node with the Wayland backend and failed Vulkan
+device creation with SDL/X11. Both tests used `vkcube`. The Steam and
+Proton run still needs a reachable x86-64 Linux desktop with a compatible
+Vulkan driver.
