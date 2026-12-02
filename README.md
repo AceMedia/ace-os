@@ -1,6 +1,16 @@
 # Ace AIO OS
 
-I can boot the x64 installer from a Flipper Zero or USB drive. The network mini downloads the live system over Wi-Fi or Ethernet. The full ISO carries the same desktop for offline installation. [Download the x64 network installer](https://github.com/AceMedia/ace-os/releases/tag/network-installer-preview-3) · [Boot instructions](docs/wifi-bootstrap.md)
+I can boot the x64 installer from a Flipper Zero or USB drive. Ace Mini downloads the live system over Wi-Fi or Ethernet. The full ISO carries the desktop for offline use and installation. [Download the x64 network installer](https://github.com/AceMedia/ace-os/releases/tag/network-installer-preview-3) · [Boot instructions](docs/wifi-bootstrap.md)
+
+| Edition or tool | What it does |
+| --- | --- |
+| **Ace Mini** | Start the compact x64 UEFI network installer. Choose Wi-Fi or Ethernet to download the verified release. |
+| **Ace Lite** | Run the lightweight desktop and app launcher. |
+| **Ace Full** | Run the complete desktop with a panel, windows, widgets, Ace Files and Ace Store. |
+| **Ace Recovery and diagnostics** | Recover and verify files or inspect hardware and services from a bootable toolkit. |
+
+Boot Studio can create media for individual editions or combine compatible entries. Choose Auto-detect for a shared x64 UEFI release or select a hardware profile. ARM boards use matching native release media. [Boot Studio guide](docs/boot-studio.md)
+
 
 I'm building Ace AIO OS as a modular Linux system for my PCs and smaller devices. This x86-64 UEFI preview is based on Debian 13. I can try either desktop, back up files in graphical Recovery, run diagnostics, or replace the contents of an eligible drive after reviewing the partitions and confirming its identity.
 

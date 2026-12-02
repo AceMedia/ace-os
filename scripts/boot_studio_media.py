@@ -17,7 +17,8 @@ import zlib
 from flipper_media import ESP, SECTOR, inspect_image
 
 ENTRIES = ("mini", "full", "light", "persistent", "installer", "recovery", "diagnostics")
-PRESETS = {"mini": ("mini",), "full": ("full", "light", "persistent", "installer"),
+PRESETS = {
+    "lite": ("light",),"mini": ("mini",), "full": ("full", "light", "persistent", "installer"),
            "recovery": ("recovery", "diagnostics"), "everything": ENTRIES}
 HARDWARE = ("auto", "pc-intel", "pc-amd", "pc-nvidia", "surface-x64", "steam-deck", "intel-mac")
 TITLES = {"full": "Live - full desktop", "light": "Live - lightweight launcher",

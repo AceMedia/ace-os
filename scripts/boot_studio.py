@@ -13,14 +13,14 @@ from boot_studio_media import ENTRIES, PRESETS, compose
 
 TARGETS = {
     "auto": (
-        "Auto-detect",
-        "Let an x64 UEFI PC choose its graphics driver at boot.",
+        "Auto-detect x64 UEFI",
+        "Use the shared x64 release. Ace probes graphics, input and networking at boot.",
         "chip",
     ),
     "surface-x64": (
         "Microsoft Surface",
-        "Intel-based Surface tablets, including the Wi-Fi installer.",
-        "tablet",
+        "Intel Surface tablets with a Type Cover. The shared x64 release includes Surface support.",
+        "surface",
     ),
     "pc-intel": (
         "Intel PC",
@@ -45,8 +45,8 @@ TARGETS = {
     ),
     "uconsole-cm4": (
         "uConsole",
-        "Choose a release for the CM4 and uConsole carrier.",
-        "handheld",
+        "Choose a native release for the CM4 and uConsole carrier.",
+        "uconsole",
     ),
     "intel-mac": (
         "Intel Mac",
@@ -62,17 +62,22 @@ TARGETS = {
 BOARD_TARGETS = {"raspberry-pi", "uconsole-cm4", "apple-silicon"}
 FLAVOURS = {
     "mini": (
-        "Network installer",
-        "Download Ace OS over Wi-Fi or Ethernet on an x64 UEFI PC.",
+        "Ace Mini",
+        "Start the network installer. Download Ace OS over Wi-Fi or Ethernet on x64 UEFI.",
         "radio",
     ),
     "full": (
-        "Full desktop",
-        "Full and Light live desktops, persistence and the drive installer.",
+        "Ace Full",
+        "Complete desktop with live boot, persistence and drive installation.",
+        "desktop",
+    ),
+    "lite": (
+        "Ace Lite",
+        "Boot directly into the lightweight desktop.",
         "desktop",
     ),
     "recovery": (
-        "Recovery drive",
+        "Ace Recovery and diagnostics",
         "Read-only recovery and device diagnostics.",
         "recovery",
     ),
@@ -88,9 +93,9 @@ FLAVOURS = {
     ),
 }
 MODE_NAMES = {
-    "mini": "Network installer",
-    "full": "Full live desktop",
-    "light": "Light desktop",
+    "mini": "Ace Mini · network installer",
+    "full": "Ace Full · live desktop",
+    "light": "Ace Lite · lightweight desktop",
     "persistent": "Persistent desktop",
     "installer": "Install to an internal drive",
     "recovery": "File recovery",
@@ -117,14 +122,29 @@ ICONS = {
         "000010000",
         "001111100",
     ),
-    "tablet": (
-        "011111110",
-        "010000010",
-        "010000010",
-        "010000010",
-        "010000010",
-        "010010010",
-        "011111110",
+    "surface": (
+        "011111111110",
+        "120000000021",
+        "120022200021",
+        "120022200021",
+        "120000000021",
+        "111111111111",
+        "001000001000",
+        "011111111110",
+        "133330033331",
+        "111111111111",
+    ),
+    "uconsole": (
+        "001111111100",
+        "012222222210",
+        "012000000210",
+        "012222222210",
+        "013110011310",
+        "013333333310",
+        "013333333310",
+        "013303303310",
+        "001111111100",
+        "010000000010",
     ),
     "laptop": (
         "001111100",
@@ -251,15 +271,17 @@ def icon(parent, kind, selected):
     panel = tk.Canvas(parent, width=42, height=40, bg=bg, bd=0, highlightthickness=0)
     grid = ICONS.get(kind, ICONS["chip"])
     offset = (40 - len(grid) * 3) // 2
+    left = (42 - len(grid[0]) * 3) // 2
+    colours = {"1": ORANGE if selected else MINT, "2": "#719e9c", "3": MUTED}
     for y, row in enumerate(grid):
         for x, bit in enumerate(row):
-            if bit == "1":
+            if bit in colours:
                 panel.create_rectangle(
-                    7 + x * 3,
+                    left + x * 3,
                     offset + y * 3,
-                    10 + x * 3,
+                    left + (x + 1) * 3,
                     offset + y * 3 + 3,
-                    fill=ORANGE if selected else MINT,
+                    fill=colours[bit],
                     outline="",
                 )
     return panel
@@ -275,8 +297,8 @@ class Studio:
         root.minsize(780, 570)
         root.configure(bg=BG)
         self.target = options.hardware
-        self.flavour = "full"
-        self.entries = set(PRESETS["full"])
+        self.flavour = options.flavour
+        self.entries = set(PRESETS["full" if options.flavour == "custom" else options.flavour])
         self.files = {
             "mini": options.mini or "",
             "full": options.full or "",
@@ -291,12 +313,10 @@ class Studio:
         self.events = queue.Queue()
         self.scroll_positions = {}
         assets = Path(__file__).resolve().parent
-        logo = assets / "logo.png"
+        logo = assets / "boot-studio.png"
         if not logo.is_file():
-            logo = assets.parent / "prototype" / "brand" / "logo.png"
-        self.logo = (
-            tk.PhotoImage(file=str(logo)).subsample(2, 2) if logo.is_file() else None
-        )
+            logo = assets.parent / "prototype" / "brand" / "boot-studio.png"
+        self.logo = tk.PhotoImage(file=str(logo)) if logo.is_file() else None
         self.root.protocol("WM_DELETE_WINDOW", self.close)
         self.rail = tk.Frame(root, bg=RAIL, width=186)
         self.rail.pack(side="left", fill="y")
@@ -321,10 +341,9 @@ class Studio:
             if self.logo
             else label(self.rail, "ACE", 28, ORANGE, True, RAIL)
         )
-        mark.pack(anchor="w", padx=20, pady=(18, 0))
-        label(self.rail, "BOOT STUDIO", 12, INK, True, RAIL).pack(
-            anchor="w", padx=22, pady=(0, 28)
-        )
+        mark.pack(anchor="w", padx=18, pady=(18, 26))
+        if not self.logo:
+            label(self.rail, "Boot Studio", 12, INK, True, RAIL).pack(anchor="w", padx=22)
         for n, name in enumerate(self.steps):
             active = n == self.step
             row = tk.Frame(self.rail, bg=FACE if active else RAIL)
@@ -365,7 +384,9 @@ class Studio:
         )
         descriptions = (
             "Choose the machine you’ll boot. You can build its media from another computer.",
-            "The selected modes share one Ace core and appear in its boot menu.",
+            ("Choose the modes declared by the matching native board release."
+             if self.target in BOARD_TARGETS else
+             "Create Ace Mini, Ace Lite, Ace Full or mix compatible modes in one boot menu."),
             "Use the release files and expected SHA-256 for this selection.",
             "Keep a disk image for manual use or open it in the removable-drive writer.",
             "Check the target, boot menu and destination before starting.",
@@ -389,7 +410,7 @@ class Studio:
         self.next_btn.pack(side="right", padx=16, pady=10)
         content = tk.Frame(self.body, bg=BG)
         content.pack(fill="both", expand=True, padx=24, pady=(0, 12))
-        if self.step in (0, 1):
+        if self.step in (0, 1, 2):
             outer = content
             self.scroller = tk.Canvas(outer, bg=BG, highlightthickness=0)
             vs = ttk.Scrollbar(outer, orient="vertical", command=self.scroller.yview)
@@ -520,9 +541,15 @@ class Studio:
             title = {
                 "board": "Board-specific Ace release manifest",
                 "full": "Full x64 release (.iso)",
-                "mini": "Wi-Fi bootstrap (.img)",
+                "mini": "Ace Mini network image (.img)",
             }[role]
             label(parent, title, 12, INK, True).pack(fill="x", pady=(10, 3))
+            if role == "mini":
+                label(parent, f"Target: {TARGETS[self.target][0]}. The shared x64 Mini probes network devices at boot.",
+                      10, MUTED, wraplength=530).pack(fill="x")
+                button(parent, "Get Ace Mini", lambda: webbrowser.open(
+                    f"{RELEASES.replace('/tag/', '/download/')}/Ace-Network-Installer.img"
+                )).pack(anchor="w", pady=(2, 4))
             if role == "board":
                 label(
                     parent,
@@ -773,6 +800,7 @@ def main():
     parser.add_argument("--full")
     parser.add_argument("--mini")
     parser.add_argument("--hardware", choices=TARGETS, default="auto")
+    parser.add_argument("--flavour", choices=FLAVOURS, default="full")
     options = parser.parse_args()
     root = tk.Tk()
     Studio(root, options)

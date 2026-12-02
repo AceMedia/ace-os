@@ -4,9 +4,9 @@ from pathlib import Path
 from PyInstaller.utils.hooks import collect_entry_point, copy_metadata
 
 source = Path(SPECPATH)
-logo = source / 'logo.png'
+logo = source / 'boot-studio.png'
 if not logo.exists():
-    logo = source.parent / 'prototype' / 'brand' / 'logo.png'
+    logo = source.parent / 'prototype' / 'brand' / 'boot-studio.png'
 plugins, plugin_modules = collect_entry_point('fs.opener')
 analysis = Analysis(
     [str(source / 'boot_studio.py')], pathex=[str(source)],

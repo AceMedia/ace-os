@@ -1,5 +1,8 @@
 # Network installer for x64 UEFI
 
+Ace Mini is the compact Wi-Fi or Ethernet installer. Boot Studio can use it on its own or alongside Ace Lite, Ace Full and recovery tools on compatible x64 UEFI media. Use **Auto-detect x64 UEFI** for the shared release, or pick a matching hardware profile in [Boot Studio](boot-studio.md).
+
+
 I can start the network installer from an ordinary USB drive or a Flipper Zero running Mass Storage. The mini image includes the signed Debian shim, GRUB and Linux kernel. I need a compatible x64 UEFI computer, a supported Wi-Fi or Ethernet adapter and enough memory to run the downloaded system.
 
 1. I download **Ace-Network-Installer.img** and check its SHA-256 against the published checksums. [Network installer release](https://github.com/AceMedia/ace-os/releases/tag/network-installer-preview-3)
