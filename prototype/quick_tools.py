@@ -73,11 +73,20 @@ def interrupt(_signal, _frame):
 
 def check_ext4(path):
     result = subprocess.run(["e2fsck", "-f", "-n", str(path)], stdin=subprocess.DEVNULL,
-                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                            env={**os.environ, "LC_ALL": "C"})
     print(result.stdout, end="")
-    print("Read-only ext4 check passed." if result.returncode == 0
-          else f"Read-only ext4 check returned status {result.returncode}.")
-    return result.returncode
+    code = result.returncode
+    # e2fsck can return zero after declining some counter fixes in read-only mode.
+    if code == 0 and any(line.rstrip().endswith("? no") for line in result.stdout.splitlines()):
+        code = 4
+    if code == 0:
+        print("Read-only ext4 check passed.")
+    elif code == 4:
+        print("Filesystem inconsistencies found. No repairs were applied.")
+    else:
+        print(f"The read-only ext4 check could not complete (status {code}).")
+    return code
 
 
 def main():

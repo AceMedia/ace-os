@@ -123,7 +123,7 @@ def receive():
                 current = next((label for label in labels if choices[label] == selected[key]), "")
                 field.set(current or (labels[0] if len(labels) == 1 else ""))
             listing.delete(0, "end")
-            status.set("Choose drives, then browse, copy or verify.")
+            status.set("Choose a source to browse or check, or choose a backup drive to copy or verify.")
         elif action == "check":
             listing.delete(0, "end")
             for line in output.splitlines():
