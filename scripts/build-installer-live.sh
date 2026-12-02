@@ -72,6 +72,9 @@ StandardOutput=socket
 StandardError=journal
 EOF
 ln -sf ../ace-installer.socket root/etc/systemd/system/sockets.target.wants/ace-installer.socket
+if [[ -f root/etc/systemd/system/ace-recovery.socket ]]; then
+    sed -i 's/^ConditionKernelCommandLine=ace.recovery=1$/ConditionKernelCommandLine=|ace.recovery=1\nConditionKernelCommandLine=|boot=live/' root/etc/systemd/system/ace-recovery.socket
+fi
 mkdir -p live boot/grub
 python3 - <<'PY'
 import re
