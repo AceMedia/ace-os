@@ -3,7 +3,7 @@ import tkinter as tk
 from tkinter import ttk
 
 from .chrome import rounded_frame
-from . import pixel_keys
+from . import pixel_keys, touch_layout
 
 PALETTES = {
     "dark": ("#1c1a20", "#24212a", "#3a3540", "#f0ebf1", "#b0a9b6", "#3fd0e8", "#b2e33a", "#a98bff"),
@@ -98,6 +98,9 @@ def defaults(root):
                     bordercolor=LINE, lightcolor=LINE, darkcolor=LINE)
     style.map("AceFiles.Treeview", background=[("selected", ORANGE)],
               foreground=[("selected", "#211d25")])
+
+    touch_layout.configure(root)
+    touch_layout.rows(root._root())
 
 
 def apply(root, selected):

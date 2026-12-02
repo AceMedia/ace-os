@@ -73,6 +73,9 @@ def configure(root, style, mode, orange, on_orange, ink, muted, panel, line, foc
 
 
 def set_padding(widget, padx, pady):
+    widget.ace_base_padding = (padx, pady)
+    if getattr(widget._root(), "ace_large_touch", False):
+        padx, pady = max(padx, 12), max(pady, 10)
     # Move the label with its cap while keeping the socket and hit area still.
     name = f"p{padx}x{pady}.{widget.ace_font_style}"
     style = ttk.Style(widget)

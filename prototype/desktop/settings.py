@@ -4,7 +4,7 @@ import subprocess
 import tkinter as tk
 from pathlib import Path
 from tkinter import ttk
-from . import hardware_profile, dialog, sound, theme as t
+from . import touch_layout, hardware_profile, dialog, sound, theme as t
 
 
 def xrandr(*args):
@@ -206,6 +206,7 @@ def open_settings(parent, persistent=False, page="System"):
     message.pack(fill="x")
     message.bind("<Configure>", lambda event: message.configure(wraplength=max(1, event.width)))
 
+    touch_layout.settings_controls(parent, page_controls(content, "Touch input"))
     session = page_controls(system, "Session")
     profile = hardware_profile.detect()
     tk.Label(session, text="Boot preference · " + profile.description(), bg=t.BG, fg=t.INK,
