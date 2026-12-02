@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Exercise a pinned installer against a fresh, disposable QEMU disk."""
 import argparse
+import csv
+import io
 import hashlib
 import json
 import os
@@ -123,6 +125,36 @@ class Guest:
             key = keyboard.get(char, char.lower())
             self.key(f"shift+{key}" if char.isupper() else key)
 
+    def sign_in(self):
+        self.wait_screen("log in", layout="6")
+        shutil.copyfile(self.screenshot, trace / f"{self.phase}-greeter.png")
+        tsv = subprocess.check_output(
+            ["tesseract", str(self.screenshot), "stdout", "--psm", "11", "tsv"],
+            text=True, stderr=subprocess.DEVNULL)
+        words = [row for row in csv.DictReader(io.StringIO(tsv), delimiter="\t") if row["text"]]
+        for first, second in zip(words, words[1:]):
+            if (first["text"].casefold(), second["text"].casefold()) == ("log", "in"):
+                left, right = int(first["left"]), int(second["left"]) + int(second["width"])
+                x, y = (left + right) // 2, int(first["top"]) + int(first["height"]) // 2
+                break
+        else:
+            x, y = 711, 446
+        self.click(x - 90, y - 87)
+        self.key("ctrl+a")
+        self.type(username)
+        self.key("tab")
+        self.type(password)
+        self.click(x, y)
+
+    def console_sign_in(self):
+        self.key("ctrl+alt+f3")
+        self.wait_screen("ace-os login", 100)
+        self.type(username)
+        self.key("ret")
+        self.wait_screen("password:", 45, layout="6")
+        self.type(password)
+        self.key("ret")
+
     def wait_serial(self, marker, seconds):
         until = time.monotonic() + seconds
         while time.monotonic() < until:
@@ -178,24 +210,19 @@ with tempfile.TemporaryDirectory(prefix="ace-install-qa-") as tmp:
     subprocess.run(["qemu-img", "check", "-q", str(folder / "disk.qcow2")], check=True)
     guest = Guest(folder, "installed")
     try:
-        guest.wait_screen("log in", layout="6")
-        guest.click(620, 359)
-        guest.type(username)
-        guest.click(620, 400)
-        guest.type(password)
-        guest.click(711, 446)
+        guest.sign_in()
         time.sleep(12)
-        # The desktop's taskbar only exists after the application session starts.
         guest.click(21, 780)
-        guest.wait_screen("search apps and tools", 120)
+        try:
+            guest.wait_screen("search apps and tools", 90)
+        except RuntimeError:
+            shutil.copyfile(guest.screenshot, trace / "failed-graphical-sign-in.png")
+            guest.console_sign_in()
+            guest.wait_screen(f"{username}@ace-os", 45, layout="6")
+            print("Console sign-in accepted the installer password. Investigate the graphical greeter.", flush=True)
+            raise
         print("Graphical sign-in passed on the installed disk without the ISO.", flush=True)
-        guest.key("ctrl+alt+f3")
-        guest.wait_screen("ace-os login", 100)
-        guest.type(username)
-        guest.key("ret")
-        time.sleep(2)
-        guest.type(password)
-        guest.key("ret")
+        guest.console_sign_in()
         time.sleep(4)
         expected = "0.1.12" if options.candidate else "0.1.11"
         before = ""
@@ -231,12 +258,7 @@ with tempfile.TemporaryDirectory(prefix="ace-install-qa-") as tmp:
     if options.candidate:
         updated = Guest(folder, "updated")
         try:
-            updated.wait_screen("log in", layout="6")
-            updated.click(620, 359)
-            updated.type(username)
-            updated.click(620, 400)
-            updated.type(password)
-            updated.click(711, 446)
+            updated.sign_in()
             time.sleep(15)
             updated.click(21, 780)
             updated.wait_screen("search apps and tools", 120)
