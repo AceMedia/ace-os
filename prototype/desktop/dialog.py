@@ -29,11 +29,9 @@ def confirm(parent, heading, message, action):
     yes = t.primary_button(buttons, text=action, command=lambda: close(True),
                     font=(t.BODY, 13), padx=12, pady=4)
     yes.pack(side="right")
-    no = tk.Button(buttons, text="Cancel", command=close, bg=t.BG, fg=t.INK,
+    no = t.secondary_button(buttons, text="Cancel", command=close,
                    font=(t.BODY, 13), padx=12, pady=4)
     no.pack(side="right", padx=(0, 8))
-    for button in (no, yes):
-        button.bind("<Return>", lambda event: event.widget.invoke())
     window.bind("<Escape>", lambda _: close())
     window.protocol("WM_DELETE_WINDOW", close)
 

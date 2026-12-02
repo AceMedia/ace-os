@@ -23,6 +23,39 @@ def children(widget):
         yield from children(child)
 
 
+def check_inputs(root):
+    window = tk.Toplevel(root)
+    entry = tk.Entry(window)
+    entry.pack()
+    picker = ttk.Combobox(window, values=("Full desktop", "CLI only"), state="readonly")
+    picker.pack()
+    calls = []
+    key = theme.primary_button(window, text="Apply", command=lambda: calls.append(True))
+    key.pack()
+    window.update()
+    window.tk.call("ttk::combobox::PopdownWindow", picker)
+    style = ttk.Style(root)
+    for mode in ("light", "dark"):
+        theme.apply(root, mode)
+        focus = theme.FIELD_COLOURS[mode][1]
+        assert entry.cget("highlightcolor") == focus
+        assert style.lookup("TSpinbox", "bordercolor", ("focus",)) == focus
+        assert window.tk.call(f"{picker}.popdown.f.l", "cget", "-background") == theme.PANEL
+        assert style.lookup(key.cget("style"), "foreground", ("active",)) == theme.ON_ACCENT
+        key.focus_force()
+        window.update()
+        for event in ("<Key-space>", "<Return>"):
+            before = len(calls)
+            key.event_generate(event)
+            assert len(calls) == before + 1
+        key.configure(state="disabled")
+        key.invoke()
+        key.event_generate("<Return>")
+        assert len(calls) == before + 1
+        key.configure(state="normal")
+    window.destroy()
+
+
 def main():
     try:
         root = tk.Tk()
@@ -36,6 +69,7 @@ def main():
             workspace = Path(temp)
             prefs = appearance.Appearance(workspace / "settings")
             theme.apply(root, "dark")
+            check_inputs(root)
             canvas, redraw = wallpaper.build(root, prefs, allow_animation=False)
             prefs.refresh = redraw
             canvas.pack(fill="both", expand=True)

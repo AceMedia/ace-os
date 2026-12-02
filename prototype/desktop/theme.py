@@ -3,6 +3,7 @@ import tkinter as tk
 from tkinter import ttk
 
 from .chrome import rounded_frame
+from . import pixel_keys
 
 PALETTES = {
     "dark": ("#1c1a20", "#24212a", "#3a3540", "#f0ebf1", "#b0a9b6", "#3fd0e8", "#b2e33a", "#a98bff"),
@@ -11,6 +12,12 @@ PALETTES = {
 TOKEN_NAMES = ("BG", "PANEL", "LINE", "INK", "MUTED", "CYAN", "LIME", "VIOLET")
 globals().update(zip(TOKEN_NAMES, PALETTES["dark"]))
 ORANGE = "#f39510"
+ON_ACCENT = "#211722"
+# Field edge, keyboard focus and hover surface for each Kit colour scheme.
+FIELD_COLOURS = {
+    "dark": ("#766f7c", "#ffb34d", "#35303b"),
+    "light": ("#817986", "#914600", "#ddd6df"),
+}
 BODY = "Bricolage Grotesque 96pt ExtraBold 96pt"
 PIXEL = "Press Start 2P"
 mode = "dark"
@@ -18,30 +25,54 @@ mode = "dark"
 
 
 def primary_button(parent, **options):
-    return tk.Button(parent, bg=ORANGE, fg="#211722", disabledforeground="#493221",
-                     activebackground="#ffb34d", activeforeground="#211722",
-                     relief="flat", borderwidth=1, **options)
+    return pixel_keys.button(parent, "Primary", PIXEL, **options)
+
+
+def secondary_button(parent, **options):
+    return pixel_keys.button(parent, "Secondary", PIXEL, **options)
 
 def defaults(root):
+    edge, focus, hover = FIELD_COLOURS[mode]
     for pattern, value in {
         "*background": BG, "*foreground": INK, "*activeBackground": PANEL,
         "*activeForeground": INK, "*disabledForeground": MUTED, "*highlightBackground": LINE,
         "*highlightColor": ORANGE, "*insertBackground": INK, "*selectBackground": ORANGE,
         "*selectForeground": "#2a252e", "*Button.relief": "flat", "*Button.borderWidth": 1,
-        "*Entry.relief": "flat", "*Entry.highlightThickness": 1, "*Font": (BODY, 12),
+        "*Font": (BODY, 12),
+        "*Checkbutton.selectColor": PANEL, "*Radiobutton.selectColor": PANEL,
+        "*Scale.troughColor": LINE, "*Scale.sliderRelief": "flat",
+        "*TCombobox*Listbox.background": PANEL, "*TCombobox*Listbox.foreground": INK,
+        "*TCombobox*Listbox.selectBackground": ORANGE, "*TCombobox*Listbox.selectForeground": ON_ACCENT,
     }.items():
         root.option_add(pattern, value)
+    for kind in ("Entry", "Text", "Spinbox"):
+        for option, value in {
+            "background": PANEL, "relief": "flat", "borderWidth": 0,
+            "highlightThickness": 2, "highlightBackground": edge, "highlightColor": focus,
+        }.items():
+            root.option_add(f"*{kind}.{option}", value)
     style = ttk.Style(root)
-    style.theme_use("clam")
+    if style.theme_use() != "clam":
+        style.theme_use("clam")
     style.configure(".", background=PANEL, foreground=INK, fieldbackground=BG,
                     bordercolor=LINE, arrowcolor=INK, troughcolor=BG)
-    style.map("TCombobox", fieldbackground=[("readonly", BG)], foreground=[("readonly", INK)])
+    for name in ("TEntry", "TSpinbox", "TCombobox"):
+        style.configure(name, padding=(8, 5), foreground=INK, fieldbackground=PANEL,
+                        background=PANEL, bordercolor=edge, lightcolor=PANEL, darkcolor=PANEL,
+                        arrowcolor=INK, insertcolor=INK, selectbackground=ORANGE, selectforeground=ON_ACCENT)
+        style.map(name, foreground=[("disabled", MUTED), ("readonly", INK)],
+                  fieldbackground=[("disabled", BG), ("readonly", PANEL)],
+                  background=[("disabled", BG), ("active", hover)],
+                  bordercolor=[("disabled", LINE), ("focus", focus), ("active", edge)],
+                  lightcolor=[("focus", focus)], darkcolor=[("focus", focus)],
+                  arrowcolor=[("disabled", MUTED), ("active", focus)])
     style.configure("Ace.TNotebook", background=PANEL, borderwidth=0, tabmargins=0)
     style.configure("Ace.TNotebook.Tab", background=PANEL, foreground=INK,
                     borderwidth=0, padding=(14, 7), font=(BODY, 12))
     style.map("Ace.TNotebook.Tab", background=[("selected", ORANGE), ("active", LINE)],
               foreground=[("selected", "#211722")], expand=[("selected", (0, 0, 0, 0))])
     style.map("TButton", background=[("active", BG)], foreground=[("disabled", MUTED)])
+    pixel_keys.configure(root, style, mode, ORANGE, ON_ACCENT, INK, MUTED, PANEL, LINE, focus)
     style.configure("AceFiles.Treeview", background=BG, fieldbackground=BG, foreground=INK,
                     borderwidth=0, bordercolor=BG, lightcolor=BG, darkcolor=BG, rowheight=29, font=(BODY, 11))
     style.configure("AceFiles.Treeview.Heading", background=PANEL, foreground=INK,
@@ -53,15 +84,16 @@ def defaults(root):
 def apply(root, selected):
     global mode
     previous = PALETTES[mode]
+    previous_fields = FIELD_COLOURS[mode]
     mode = selected
     palette = PALETTES[selected]
     globals().update(zip(TOKEN_NAMES, palette))
     defaults(root)
-    replacements = dict(zip(previous, palette))
+    replacements = dict(zip((*previous, *previous_fields), (*palette, *FIELD_COLOURS[selected])))
 
     def recolour(widget):
         for key in ("background", "foreground", "activebackground", "activeforeground",
-                    "highlightbackground", "disabledforeground", "insertbackground",
+                    "highlightbackground", "highlightcolor", "troughcolor", "disabledforeground", "insertbackground",
                     "selectcolor", "selectbackground", "selectforeground"):
             try:
                 current = str(widget.cget(key))
@@ -69,6 +101,12 @@ def apply(root, selected):
                     widget.configure(**{key: replacements[current]})
             except tk.TclError:
                 pass
+        # Tk keeps an already-opened combobox list outside Tkinter's child tree.
+        if isinstance(widget, ttk.Combobox):
+            listbox = f"{widget}.popdown.f.l"
+            if widget.tk.call("winfo", "exists", listbox):
+                widget.tk.call(listbox, "configure", "-background", PANEL, "-foreground", INK,
+                               "-selectbackground", ORANGE, "-selectforeground", ON_ACCENT)
         for child in widget.winfo_children():
             recolour(child)
 

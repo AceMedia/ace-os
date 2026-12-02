@@ -206,8 +206,8 @@ def open_settings(parent, persistent=False, page="System"):
     row = tk.Frame(display_controls, bg=t.BG)
     row.pack(anchor="w", pady=10)
     apply = t.primary_button(row, text="Apply", command=change, state="disabled", padx=12)
-    keep_button = tk.Button(row, text="Keep", command=lambda: finish(True), state="disabled")
-    revert_button = tk.Button(row, text="Revert", command=lambda: finish(False), state="disabled")
+    keep_button = t.secondary_button(row, text="Keep", command=lambda: finish(True), state="disabled")
+    revert_button = t.secondary_button(row, text="Revert", command=lambda: finish(False), state="disabled")
     for button in (apply, keep_button, revert_button):
         button.pack(side="left", padx=(0, 8))
     message = tk.Label(display_controls, textvariable=status, fg=t.CYAN, bg=t.BG,
@@ -224,11 +224,11 @@ def open_settings(parent, persistent=False, page="System"):
         group.pack(anchor="w", pady=(0, 8))
         for label, command in actions:
             if command is not None:
-                tk.Button(group, text=label, command=command).pack(side="left", padx=(0, 8))
+                t.secondary_button(group, text=label, command=command, font=(t.BODY, 12)).pack(side="left", padx=(0, 8))
     window.protocol("WM_DELETE_WINDOW", close)
     window.bind("<Escape>", lambda _: close())
-    def enter(_):
-        if tabs.select() == str(content):
+    def enter(event):
+        if event.widget == picker and tabs.select() == str(content):
             finish(True) if pending is not None else change()
 
     window.bind("<Return>", enter)
