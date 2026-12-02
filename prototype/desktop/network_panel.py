@@ -212,7 +212,12 @@ class Connections:
                 return
             self.work("Connecting…", lambda nm: nm.activate(profile, device), lambda _: self.refresh("Connected."))
         else:
-            self.prompt(item)
+            saved = next((row for row in self.rows[1] if row[2] == WIFI and row[3] == item[0]), None)
+            if saved:
+                self.work("Connecting with saved settings…", lambda nm: nm.activate(saved[0], self.state["wifi"]),
+                          lambda _: self.refresh("Connected."))
+            else:
+                self.prompt(item)
 
     def prompt(self, item=None):
         device = self.state.get("wifi")
