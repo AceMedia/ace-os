@@ -134,7 +134,7 @@ class Appearance:
                 if not apply(key, variable.get(), status):
                     variable.set(self.values[key])
 
-            tk.Checkbutton(parent, text=caption, variable=variable, command=change).pack(anchor="w", pady=2)
+            ttk.Checkbutton(parent, text=caption, variable=variable, command=change).pack(anchor="w", pady=3)
 
         def select(parent, key, caption, options, status):
             row = tk.Frame(parent, bg=t.PANEL, padx=10, pady=4)

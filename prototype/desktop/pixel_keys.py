@@ -72,6 +72,68 @@ def configure(root, style, mode, orange, on_orange, ink, muted, panel, line, foc
         style.map(key_style, foreground=[("disabled", muted), ("!disabled", text)])
 
 
+def configure_fields(root, style, panel, edge, focus, shadow, ink, disabled):
+    root = root._root()
+    field_element = "AceInput.field"
+    indicator = "AceToggle.indicator"
+    first = not hasattr(root, "_ace_input_images")
+    if first:
+        root._ace_input_images = {
+            "field": {state: tk.PhotoImage(master=root, width=16, height=16)
+                      for state in ("normal", "focus", "disabled")},
+            "toggle": {state: tk.PhotoImage(master=root, width=17, height=17)
+                       for state in ("normal", "selected", "active", "disabled")},
+        }
+
+    def fill_tile(image, background, border, inner):
+        size = image.width()
+        image.blank()
+        for y in range(size):
+            step = (3, 1, 0)[min(2, y, size - 1 - y)]
+            colours = []
+            for x in range(step, size - step):
+                if y in (0, size - 1) or x in (step, size - step - 1):
+                    value = border
+                elif inner and y <= 3:
+                    value = inner
+                else:
+                    value = background
+                colours.append(value)
+            image.put("{" + " ".join(colours) + "}", to=(step, y))
+
+    fields = root._ace_input_images["field"]
+    for state, border in (("normal", edge), ("focus", focus), ("disabled", disabled)):
+        fill_tile(fields[state], panel, border, shadow)
+    toggles = root._ace_input_images["toggle"]
+    fill_tile(toggles["normal"], panel, edge, shadow)
+    fill_tile(toggles["active"], panel, focus, shadow)
+    fill_tile(toggles["disabled"], panel, disabled, None)
+    fill_tile(toggles["selected"], panel, focus, shadow)
+    for x, y in ((4, 8), (6, 10), (8, 8), (10, 6), (12, 4)):
+        toggles["selected"].put(ink, to=(x, y, x + 2, y + 3))
+
+    if first:
+        style.element_create(field_element, "image", fields["normal"],
+                             ("disabled", fields["disabled"]), ("focus", fields["focus"]),
+                             border=5, sticky="nsew")
+        style.element_create(indicator, "image", toggles["normal"],
+                             ("disabled", toggles["disabled"]), ("selected", toggles["selected"]),
+                             ("active", toggles["active"]), padding=(0, 0, 7, 0))
+
+        def substitute(layout, element, replacement):
+            return [(replacement if name == element else name,
+                     {**spec, "children": substitute(spec["children"], element, replacement)}
+                     if "children" in spec else spec) for name, spec in layout]
+
+        for name, element in (("TEntry", "Entry.field"), ("TCombobox", "Combobox.field"),
+                              ("TSpinbox", "Spinbox.field")):
+            style.layout(name, substitute(style.layout(name), element, field_element))
+        style.layout("TCheckbutton", substitute(style.layout("TCheckbutton"), "Checkbutton.indicator", indicator))
+
+    style.configure("TCheckbutton", background=shadow, foreground=ink, padding=(0, 3))
+    style.map("TCheckbutton", foreground=[("disabled", disabled)], background=[("active", shadow)])
+
+
 def set_padding(widget, padx, pady):
     widget.ace_base_padding = (padx, pady)
     if getattr(widget._root(), "ace_large_touch", False):

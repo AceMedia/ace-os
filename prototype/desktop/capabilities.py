@@ -99,7 +99,7 @@ def open_status(parent):
     tabs.pack(fill="both", expand=True)
 
     def page(title):
-        frame = tk.Frame(tabs, bg=t.PANEL, padx=10, pady=6)
+        frame = tk.Frame(tabs, bg=t.BG, padx=16, pady=12)
         frame.columnconfigure(1, weight=1)
         tabs.add(frame, text=title)
         return frame
@@ -126,18 +126,21 @@ def open_status(parent):
     ]
     for details, title, detail in rows:
         row = details.grid_size()[1]
-        tk.Label(details, text=title, bg=t.PANEL, fg=t.CYAN, font=(t.BODY, 12)).grid(
-            row=row, column=0, sticky="nw", padx=(0, 10), pady=4)
-        detail_label = tk.Label(details, text=detail, bg=t.PANEL, fg=t.INK, font=(t.BODY, 12),
-                                anchor="nw", justify="left", wraplength=450)
-        detail_label.grid(row=row, column=1, sticky="ew", pady=4)
+        tk.Label(details, text=title.upper(), bg=t.BG, fg=t.CYAN, font=(t.PIXEL, -9),
+                 anchor="w", padx=0).grid(row=row, column=0, sticky="nw", padx=(0, 16), pady=(9, 7))
+        detail_label = tk.Label(details, text=detail, bg=t.BG, fg=t.INK, font=(t.BODY, 12),
+                                anchor="nw", justify="left", wraplength=420)
+        detail_label.grid(row=row, column=1, sticky="ew", pady=(6, 7))
         detail_label.bind("<Configure>", lambda event: event.widget.configure(
             wraplength=max(1, event.width - 4)))
+        tk.Frame(details, bg=t.LINE, height=1).grid(row=row + 1, column=0, columnspan=2, sticky="ew")
         if title == "Vulkan devices":
             display_result(detail_label, window, vulkan_status)
 
     row = graphics.grid_size()[1]
-    result = tk.Label(graphics, text="", bg=t.PANEL, fg=t.INK, justify="left",
+    actions = tk.Frame(graphics, bg=t.BG)
+    actions.grid(row=row, column=0, columnspan=2, sticky="ew", pady=(12, 5))
+    result = tk.Label(graphics, text="", bg=t.BG, fg=t.INK, justify="left",
                       anchor="w", font=(t.BODY, 12))
     result.grid(row=row + 1, column=0, columnspan=2, sticky="ew")
     result.bind("<Configure>", lambda event: result.configure(wraplength=max(1, event.width - 4)))
@@ -147,11 +150,17 @@ def open_status(parent):
         result.configure(text="Rendering 60 frames…")
         display_result(result, window, presentation_status, button)
 
-    button = t.secondary_button(graphics, text="Test Vulkan presentation", command=test_cube)
-    button.grid(row=row, column=0, columnspan=2, sticky="w", pady=(8, 4))
-    t.secondary_button(graphics, text="Test WebGPU and WebGL",
-                       command=lambda: open_browser_graphics(window)).grid(
-                           row=row + 2, column=0, columnspan=2, sticky="w", pady=8)
+    button = t.secondary_button(actions, text="Test Vulkan presentation", command=test_cube)
+    web = t.secondary_button(actions, text="Test WebGPU and WebGL",
+                             command=lambda: open_browser_graphics(window))
+    button.grid(row=0, column=0, sticky="w", padx=(0, 8), pady=3)
+    web.grid(row=0, column=1, sticky="w", pady=3)
+
+    def arrange_actions(event):
+        side_by_side = event.width >= button.winfo_reqwidth() + web.winfo_reqwidth() + 12
+        web.grid_configure(row=0 if side_by_side else 1, column=1 if side_by_side else 0)
+
+    actions.bind("<Configure>", arrange_actions)
 
 
 

@@ -42,7 +42,7 @@ with tempfile.TemporaryDirectory() as temp, patch.object(Path, "home", return_va
     delay,rate,*_=(w for w in ws if isinstance(w,ttk.Entry) and not isinstance(w,ttk.Combobox))
     for entry,value in ((delay,"480"),(rate,"24")):
         entry.delete(0,"end");entry.insert(0,value)
-    for box in (w for w in ws if isinstance(w,tk.Checkbutton) and w["text"] in prefs.POINTER_LABELS.values()):
+    for box in (w for w in ws if isinstance(w,ttk.Checkbutton) and w["text"] in prefs.POINTER_LABELS.values()):
         box.invoke()
     speed=next(w for w in ws if isinstance(w,tk.Scale));speed.set(.55)
     submit=next(w for w in ws if isinstance(w,ttk.Button) and w["text"]=="APPLY INPUT SETTINGS")
@@ -86,8 +86,7 @@ with tempfile.TemporaryDirectory() as temp, patch.object(Path, "home", return_va
     assert prefs.pointers()[xid][1]["click"] == "Finger count"
     assert prefs.pointers()[xid][1]["scroll"] == "Off"
     target = next(w for w in ws if isinstance(w, tk.Canvas)
-                                      and isinstance(w.master, tk.LabelFrame)
-                                      and w.master["text"] == "Pointer click test")
+                                      and getattr(w.master, "ace_title", "") == "Pointer click test")
     target.event_generate("<ButtonPress-1>", x=20, y=20)
     target.event_generate("<ButtonRelease-1>", x=24, y=18)
     assert any("+4, -2 px" in root.getvar(w["textvariable"])

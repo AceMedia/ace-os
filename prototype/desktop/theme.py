@@ -73,7 +73,8 @@ def defaults(root):
               arrowcolor=[("pressed", BG)])
     style.configure("Ace.TNotebook", background=PANEL, borderwidth=0, tabmargins=0)
     style.configure("Ace.TNotebook.Tab", background=PANEL, foreground=INK,
-                    borderwidth=0, padding=(14, 7), font=(BODY, 12))
+                    borderwidth=0, bordercolor=LINE, lightcolor=PANEL, darkcolor=LINE,
+                    padding=(14, 7), font=(BODY, 12))
     style.map("Ace.TNotebook.Tab", background=[("selected", ORANGE), ("active", LINE)],
               foreground=[("selected", "#211722")], expand=[("selected", (0, 0, 0, 0))])
     style.configure("Settings.Ace.TNotebook", padding=0, borderwidth=0, tabmargins=0)
@@ -92,6 +93,7 @@ def defaults(root):
                     bordercolor=LINE, lightcolor=LINE, darkcolor=LINE)
     style.map("TButton", background=[("active", BG)], foreground=[("disabled", MUTED)])
     pixel_keys.configure(root, style, mode, ORANGE, ON_ACCENT, INK, MUTED, PANEL, LINE, focus)
+    pixel_keys.configure_fields(root, style, PANEL, edge, focus, BG, INK, MUTED)
     style.configure("AceFiles.Treeview", background=BG, fieldbackground=BG, foreground=INK,
                     borderwidth=0, bordercolor=BG, lightcolor=BG, darkcolor=BG, rowheight=29, font=(BODY, 11))
     style.configure("AceFiles.Treeview.Heading", background=PANEL, foreground=INK,

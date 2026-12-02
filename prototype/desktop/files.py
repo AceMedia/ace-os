@@ -496,23 +496,39 @@ def open_files(parent, directory=None):
             menu.grab_release()
         return "break"
 
-    bar = tk.Frame(window, bg=t.PANEL)
+    bar = tk.Frame(window, bg=t.PANEL, padx=8, pady=5)
     bar.pack(fill="x")
+    icons = window.ace_file_icons = {}
 
-    def button(row, title, command):
-        control = t.secondary_button(row, text=title, command=command, padx=6, pady=4)
-        control.pack(side="left", fill="y")
+    def recolour_icons(_):
+        for glyph, image in icons.items():
+            file_control_icon(window, glyph, image)
+
+    window.bind("<<AceThemeChanged>>", recolour_icons, add="+")
+
+    def button(row, title, command, glyph=None, icon_only=False):
+        options = {}
+        if glyph:
+            if glyph not in icons:
+                icons[glyph] = file_control_icon(window, glyph)
+            options = {"image": icons[glyph], "compound": "none" if icon_only else "left"}
+        control = t.secondary_button(row, text=title, command=command, padx=6, pady=4, **options)
+        control.pack(side="left", fill="y", padx=3)
         return control
 
-    back = button(bar, "‹", lambda: move_in_history(-1))
-    forward = button(bar, "›", lambda: move_in_history(1))
-    button(bar, "↑", lambda: browse(current.parent))
+    back = button(bar, "Back", lambda: move_in_history(-1), "back", True)
+    forward = button(bar, "Forward", lambda: move_in_history(1), "forward", True)
+    button(bar, "Parent folder", lambda: browse(current.parent), "up", True)
     path_view = tk.Frame(bar, bg=t.PANEL)
-    path_view.pack(side="left", fill="x", expand=True)
+    path_view.pack(side="left", fill="x", expand=True, padx=6)
     crumbs = tk.Frame(path_view, bg=t.PANEL)
     crumbs.pack(side="left", fill="x", expand=True)
-    button(bar, "Path…", lambda: edit_path())
-    address = tk.Entry(path_view, textvariable=location, bg=t.BG, fg=t.INK, insertbackground=t.INK)
+    edit_button = button(bar, "Edit path", lambda: edit_path(), "path")
+    edit_button.pack_forget()
+    edit_button.pack(side="right", fill="y", padx=3, before=path_view)
+    address = ttk.Entry(path_view, textvariable=location)
+    rendered_path = None
+
     def edit_path():
         crumbs.pack_forget()
         address.pack(fill="x", expand=True)
@@ -526,44 +542,86 @@ def open_files(parent, directory=None):
         listing.focus_set()
 
     def update_path(directory):
+        nonlocal rendered_path
+        capacity = max(2, path_view.winfo_width() // 108)
+        key = (directory, capacity)
+        if rendered_path == key:
+            return
+        rendered_path = key
         for child in crumbs.winfo_children():
             child.destroy()
         home = Path.home()
         chain = list(reversed(directory.parents)) + [directory]
         if home in chain:
             chain = chain[chain.index(home):]
-        for path in chain[-3:]:
-            label = "Home" if path == home else path.name or "/"
-            control = tk.Button(crumbs, text=label if len(label) < 23 else label[:21] + "…",
-                                bg=t.PANEL, fg=t.INK if path == directory else t.MUTED,
-                                relief="flat", command=lambda target=path: browse(target))
-            control.pack(side="left", padx=(0, 2))
-            if path != directory:
-                tk.Label(crumbs, text="›", bg=t.PANEL, fg=t.MUTED).pack(side="left")
 
+        def label(path):
+            return "Home" if path == home else path.name or "Filesystem"
+
+        visible = chain
+        hidden_ancestors = ()
+        if len(chain) > capacity:
+            visible = [chain[0], *chain[-(capacity - 1):]]
+            hidden_ancestors = chain[1:len(chain) - capacity + 1]
+        for index, path in enumerate(visible):
+            if index:
+                tk.Label(crumbs, text="›", bg=t.PANEL, fg=t.CYAN, padx=2).pack(side="left")
+            if hidden_ancestors and index == 1:
+                overflow = tk.Menubutton(crumbs, text="…", bg=t.PANEL, fg=t.INK, relief="flat")
+                menu = tk.Menu(overflow, tearoff=False)
+                overflow.configure(menu=menu)
+                for ancestor in hidden_ancestors:
+                    menu.add_command(label=label(ancestor), command=lambda target=ancestor: browse(target))
+                overflow.pack(side="left")
+                tk.Label(crumbs, text="›", bg=t.PANEL, fg=t.CYAN, padx=2).pack(side="left")
+            name = label(path)
+            control = tk.Button(crumbs, text=name if len(name) < 15 else name[:13] + "…",
+                                bg=t.LINE if path == directory else t.PANEL,
+                                fg=t.INK if path == directory else t.MUTED, padx=4,
+                                relief="flat", command=lambda target=path: browse(target))
+            control.pack(side="left", padx=(0, 1))
+
+    path_view.bind("<Configure>", lambda _: update_path(current))
     address.bind("<Return>", go)
     address.bind("<Escape>", close_path)
     tk.Frame(window, bg=t.LINE, height=1).pack(fill="x")
-    tools = tk.Frame(window, bg=t.PANEL)
+    tools = tk.Frame(window, bg=t.PANEL, padx=8, pady=4)
     tools.pack(fill="x")
-    button(tools, "New folder", create_folder)
-    rename_button = button(tools, "Rename", rename)
-    button(tools, "Copy", copy)
-    paste_button = button(tools, "Paste", paste)
-    trash_button = button(tools, "Trash", trash)
+    new_folder_button = button(tools, "New folder", create_folder, "add")
+    rename_button = button(tools, "Rename", rename, "path")
+    copy_button = button(tools, "Copy", copy, "copy")
+    paste_button = button(tools, "Paste", paste, "paste")
+    trash_button = button(tools, "Trash", trash, "trash")
     cancel_button = button(tools, "Cancel copy", stop_copy)
+    tool_controls = (new_folder_button, rename_button, copy_button, paste_button,
+                     trash_button, cancel_button)
+    for control in tool_controls:
+        control.pack_forget()
+    for column, control in enumerate(tool_controls):
+        control.grid(row=0, column=column, sticky="w", padx=3, pady=2)
+
+    def arrange_tools(event):
+        widths = [control.winfo_reqwidth() + 6 for control in tool_controls]
+        available = event.width - 16
+        columns = len(widths)
+        while columns > 1 and sum(max(widths[index::columns]) for index in range(columns)) > available:
+            columns -= 1
+        for index, control in enumerate(tool_controls):
+            row, column = divmod(index, columns)
+            control.grid_configure(row=row, column=column)
+
+    tools.bind("<Configure>", arrange_tools)
     cancel_button.configure(state="disabled")
     tk.Frame(window, bg=t.LINE, height=1).pack(fill="x")
     options = tk.Frame(window, bg=t.BG, padx=6, pady=4)
     options.pack(fill="x")
     tk.Label(options, text="Filter folder", bg=t.BG, fg=t.MUTED).pack(side="left", padx=(0, 6))
-    filter_box = tk.Entry(options, textvariable=search)
+    filter_box = ttk.Entry(options, textvariable=search)
     filter_box.pack(side="left", fill="x", expand=True)
     t.secondary_button(options, text="Clear", command=lambda: search.set(""), padx=6, pady=3).pack(side="left", padx=(4, 0))
     filter_box.bind("<Escape>", lambda _: search.set(""))
-    tk.Checkbutton(options, text="Hidden files", variable=hidden, command=lambda: show(current),
-                   bg=t.BG, activebackground=t.BG, fg=t.INK, activeforeground=t.INK,
-                   selectcolor=t.PANEL).pack(side="right", padx=(8, 0))
+    ttk.Checkbutton(options, text="Hidden files", variable=hidden,
+                    command=lambda: show(current)).pack(side="right", padx=(8, 0))
     tk.Frame(window, bg=t.LINE, height=1).pack(fill="x")
     footer = tk.Frame(window, bg=t.PANEL)
     footer.pack(side="bottom", fill="x")
@@ -578,10 +636,14 @@ def open_files(parent, directory=None):
     places.pack(side="left", fill="y")
     tk.Frame(scroll, width=1, bg=t.LINE).pack(side="left", fill="y")
     tk.Label(places, text="PLACES", fg=t.MUTED, bg=t.PANEL,
-             font=(t.PIXEL, 8)).pack(anchor="w", padx=8, pady=(0, 5))
+             font=(t.PIXEL, -9)).pack(anchor="w", padx=8, pady=(0, 5))
     def place_button(frame, label, path):
-        control = tk.Button(frame, text=label, anchor="w", bg=t.PANEL, fg=t.INK,
-                            relief="flat", padx=8, pady=3, command=lambda: browse(path))
+        glyph = "home" if path == Path.home() else "drive" if path == Path("/") or "media" in path.parts else "folder"
+        if glyph not in icons:
+            icons[glyph] = file_control_icon(window, glyph)
+        control = tk.Button(frame, text=label, image=icons[glyph], compound="left",
+                            anchor="w", bg=t.PANEL, fg=t.INK, relief="flat", padx=8, pady=4,
+                            command=lambda: browse(path))
         control.pack(fill="x")
         place_controls[path] = control
 
@@ -592,7 +654,7 @@ def open_files(parent, directory=None):
         if path.is_dir():
             place_button(places, label, path)
     tk.Label(places, text="DEVICES", fg=t.MUTED, bg=t.PANEL,
-             font=(t.PIXEL, 8)).pack(anchor="w", padx=8, pady=(10, 5))
+             font=(t.PIXEL, -9)).pack(anchor="w", padx=8, pady=(10, 5))
     place_button(places, "Filesystem", Path("/"))
     for media in (Path("/media"), Path("/run/media") / home.name):
         if media.is_dir():
@@ -664,6 +726,32 @@ def size_label(size):
         size /= 1024
         if size < 1024 or unit == "TiB":
             return f"{size:.1f} {unit}"
+
+
+FILE_CONTROL_PIXELS = {
+    "back": ("0001000", "0010000", "0100000", "1111110", "0100000", "0010000", "0001000"),
+    "forward": ("0001000", "0000100", "0000010", "0111111", "0000010", "0000100", "0001000"),
+    "up": ("0001000", "0011100", "0101010", "1001001", "0001000", "0001000", "0001000"),
+    "path": ("0000011", "0000111", "0001110", "0011100", "0111000", "1110000", "1000000"),
+    "add": ("1110000", "1111111", "1001001", "1011101", "1001001", "1000001", "1111111"),
+    "copy": ("1111100", "1000100", "1011111", "1010001", "1110001", "0010001", "0011111"),
+    "paste": ("0011100", "0111110", "1100011", "1000001", "1011101", "1000001", "1111111"),
+    "trash": ("0011100", "1111111", "0000000", "0101010", "0101010", "0101010", "0111110"),
+    "home": ("0001000", "0011100", "0111110", "1101011", "0100010", "0101010", "0111110"),
+    "drive": ("0111110", "0100010", "1000001", "1111111", "1000101", "1000001", "1111111"),
+    "folder": ("1110000", "1001111", "1111111", "1000001", "1000001", "1000001", "1111111"),
+}
+
+
+def file_control_icon(parent, key, image=None):
+    if image is None:
+        image = tk.PhotoImage(master=parent, width=16, height=16)
+    image.blank()
+    for y, row in enumerate(FILE_CONTROL_PIXELS[key]):
+        for x, bit in enumerate(row):
+            if bit == "1":
+                image.put(t.INK, to=(x * 2 + 1, y * 2 + 1, x * 2 + 3, y * 2 + 3))
+    return image
 
 
 def entry_icon(parent, folder):

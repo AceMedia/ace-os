@@ -264,8 +264,18 @@ def populate(parent, tab):
     layout = tk.StringVar(value=current_label)
     delay = tk.StringVar(value=str(current.get("delay", "")))
     rate = tk.StringVar(value=str(current.get("rate", "")))
-    keys = tk.LabelFrame(body, text="Keyboard", padx=8, pady=6)
-    keys.pack(fill="x", pady=4)
+    def section(title):
+        holder = tk.Frame(body, bg=theme.BG)
+        holder.pack(fill="x", pady=(5, 9))
+        tk.Label(holder, text=title.upper(), anchor="w", bg=theme.BG, fg=theme.CYAN,
+                 font=(theme.PIXEL, -9)).pack(fill="x", pady=(0, 5))
+        tk.Frame(holder, bg=theme.LINE, height=1).pack(fill="x", pady=(0, 5))
+        content = tk.Frame(holder, bg=theme.BG, padx=3)
+        content.ace_title = title
+        content.pack(fill="x")
+        return content
+
+    keys = section("Keyboard")
     keys.columnconfigure(1, weight=1)
     def field(frame, row, text, control):
         tk.Label(frame, text=text, anchor="w").grid(row=row, column=0, sticky="w", padx=(0,8), pady=2)
@@ -316,8 +326,7 @@ def populate(parent, tab):
     tk.Label(keys, text="Apply the layout, then try the keys above.",
              wraplength=460, justify="left").grid(row=7, columnspan=2, sticky="w", pady=4)
 
-    shortcuts = tk.LabelFrame(body, text="Desktop shortcuts", padx=8, pady=6)
-    shortcuts.pack(fill="x", pady=4)
+    shortcuts = section("Desktop shortcuts")
     for keys_text, action in (
         ("Alt+Tab / Alt+Shift+Tab", "Switch apps forwards or backwards"),
         ("Alt+F4", "Close the active window"),
@@ -327,8 +336,7 @@ def populate(parent, tab):
     ):
         tk.Label(shortcuts, text=f"{keys_text}  ·  {action}", anchor="w").pack(fill="x")
 
-    box = tk.LabelFrame(body, text="Mouse, touchpad and trackpad", padx=8, pady=6)
-    box.pack(fill="x", pady=4)
+    box = section("Mouse, touchpad and trackpad")
     populated = {}
     device = tk.StringVar()
     selector = ttk.Combobox(box, textvariable=device, state="readonly")
@@ -357,7 +365,7 @@ def populate(parent, tab):
                              state="readonly").pack(fill="x")
             elif key in POINTER_LABELS:
                 variable = tk.IntVar(value=value)
-                tk.Checkbutton(options, text=POINTER_LABELS[key], variable=variable).pack(anchor="w")
+                ttk.Checkbutton(options, text=POINTER_LABELS[key], variable=variable).pack(anchor="w")
             else:
                 continue
             variables[key] = variable
@@ -444,8 +452,7 @@ def populate(parent, tab):
     theme.primary_button(actions,text="Apply input settings",command=apply_changes).pack(side="left")
     theme.secondary_button(actions,text="Refresh devices",command=refresh).pack(side="left", padx=5)
     tk.Label(body,textvariable=message,anchor="w",justify="left",wraplength=480).pack(fill="x")
-    test = tk.LabelFrame(body, text="Pointer click test", padx=8, pady=6)
-    test.pack(fill="x", pady=4)
+    test = section("Pointer click test")
     test_result = tk.StringVar(value="Place the pointer on the centre mark, then tap or press.")
     target = tk.Canvas(test, height=76, highlightthickness=1, highlightbackground=theme.MUTED,
                        bg=theme.PANEL)
@@ -475,6 +482,6 @@ def populate(parent, tab):
     target.bind("<ButtonPress-1>", click_start)
     target.bind("<ButtonRelease-1>", click_end)
     tk.Label(test, textvariable=test_result, anchor="w", justify="left", wraplength=460).pack(fill="x")
-    touch = tk.LabelFrame(body,text="Touchscreen",padx=8,pady=6); touch.pack(fill="x",pady=4)
+    touch = section("Touchscreen")
     touch_layout.settings_controls(parent,touch)
     refresh()

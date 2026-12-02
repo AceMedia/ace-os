@@ -151,7 +151,7 @@ with tempfile.TemporaryDirectory() as temp:
     assert second.clipboard_get() == str(folder)
     key(second, "<Alt-Up>")
     assert "folder" in names(second, second.get_children())
-    bar = next(w for w in descendants(window) if isinstance(w, tk.Entry) and w.winfo_ismapped())
+    bar = next(w for w in descendants(window) if isinstance(w, (tk.Entry, ttk.Entry)) and w.winfo_ismapped())
     with patch.object(Path, "iterdir", side_effect=AssertionError("Filter scanned disk")):
         bar.insert(0, "photo10")
         root.update()
@@ -161,7 +161,7 @@ with tempfile.TemporaryDirectory() as temp:
     key(listing, "<F5>")
     assert "new-on-disk" in names(listing, listing.get_children())
     key(listing, "<Control-l>")
-    address = next(w for w in descendants(window) if isinstance(w, tk.Entry)
+    address = next(w for w in descendants(window) if isinstance(w, (tk.Entry, ttk.Entry))
                    and w.winfo_ismapped() and w.get() == str(directory))
     address.delete(0, "end")
     address.insert(0, "/edited-and-cancelled")
@@ -179,5 +179,23 @@ with tempfile.TemporaryDirectory() as temp:
         else:
             raise AssertionError("Accepted a changed copy source")
         assert not (directory / "unsafe-copy").exists()
+    nested = directory.joinpath("One", "Two", "Three", "Four", "Five")
+    nested.mkdir(parents=True)
+    before = set(root.winfo_children())
+    files.open_files(root, nested)
+    narrow = next(widget for widget in root.winfo_children() if widget not in before)
+    narrow.geometry("590x540")
+    root.update()
+    overflow = next(widget for widget in descendants(narrow) if isinstance(widget, tk.Menubutton))
+    menu = narrow.nametowidget(overflow["menu"])
+    assert menu.index("end") >= 0
+    edit = next(widget for widget in descendants(narrow) if isinstance(widget, ttk.Button)
+                and widget["text"] == "EDIT PATH")
+    assert edit.winfo_rootx() + edit.winfo_reqwidth() <= narrow.winfo_rootx() + narrow.winfo_width()
+    menu.invoke(0)
+    root.update()
+    assert not overflow.winfo_exists() or overflow["text"] == "…"
+    narrow.destroy()
+
     root.destroy()
 print("Natural sort, selection, rename undo and independent folder windows passed.")
