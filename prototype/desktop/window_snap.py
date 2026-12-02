@@ -228,7 +228,8 @@ def drop(window_id):
 
 
 def shortcut_address():
-    return f"\0ace-shortcuts-{os.getuid()}-{os.environ.get('DISPLAY', '')}"
+    display = os.environ.get("DISPLAY", "").removesuffix(".0")
+    return f"\0ace-shortcuts-{os.getuid()}-{display}"
 
 
 def listen_shortcuts(root, actions):

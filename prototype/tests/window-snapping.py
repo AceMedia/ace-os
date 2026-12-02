@@ -72,6 +72,24 @@ with tempfile.TemporaryDirectory() as folder:
         snap.install()
         assert config.read_bytes() == updated and snap.bindings(updated) == updated
         time.sleep(.25)
+        panel = tk.Toplevel(root)
+        panel.title("Ace snap test panel")
+        panel.attributes("-type", "dock")
+        panel.geometry("1000x40+0+660")
+        root.update()
+        dock = run("xdotool", "search", "--name", "^Ace snap test panel$").splitlines()[-1]
+        run("xprop", "-id", dock, "-f", "_NET_WM_STRUT_PARTIAL", "32c", "-set", "_NET_WM_STRUT_PARTIAL",
+            "0, 0, 0, 40, 0, 0, 0, 0, 0, 0, 0, 999")
+        until(lambda: snap.numbers(run("xprop", "-root", "_NET_WORKAREA"))[:4] == [0,0,1000,660])
+        windows = []
+        for i in range(2):
+            win = tk.Toplevel(root)
+            win.title(f"Ace snap test {i}")
+            win.geometry(f"300x200+{190 + i * 220}+115")
+            root.update()
+            wid = run("xdotool", "search", "--name", f"^Ace snap test {i}$").splitlines()[-1]
+            windows.append((win, wid))
+        run("xdotool", "windowactivate", "--sync", windows[0][1])
         actions = []
         snap.listen_shortcuts(root, {b"start": lambda: actions.append("start"),
                                       b"files": lambda: actions.append("files")})
@@ -90,23 +108,6 @@ with tempfile.TemporaryDirectory() as folder:
             finally:
                 xcape.terminate()
                 xcape.wait(timeout=4)
-        panel = tk.Toplevel(root)
-        panel.title("Ace snap test panel")
-        panel.attributes("-type", "dock")
-        panel.geometry("1000x40+0+660")
-        root.update()
-        dock = run("xdotool", "search", "--name", "^Ace snap test panel$").splitlines()[-1]
-        run("xprop", "-id", dock, "-f", "_NET_WM_STRUT_PARTIAL", "32c", "-set", "_NET_WM_STRUT_PARTIAL",
-            "0, 0, 0, 40, 0, 0, 0, 0, 0, 0, 0, 999")
-        until(lambda: snap.numbers(run("xprop", "-root", "_NET_WORKAREA"))[:4] == [0,0,1000,660])
-        windows = []
-        for i in range(2):
-            win = tk.Toplevel(root)
-            win.title(f"Ace snap test {i}")
-            win.geometry(f"300x200+{190 + i * 220}+115")
-            root.update()
-            wid = run("xdotool", "search", "--name", f"^Ace snap test {i}$").splitlines()[-1]
-            windows.append((win, wid))
         run("xdotool", "windowactivate", "--sync", windows[0][1], "key", "alt+Tab")
         until(lambda: run("xdotool", "getactivewindow") == windows[1][1])
         run("xdotool", "key", "alt+shift+Tab")
