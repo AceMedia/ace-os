@@ -43,6 +43,17 @@ def fake_loop(root):
     fields["source"].current(0)
     scope["select_drive"](type("Event", (), {"widget": fields["source"]})())
     assert str(buttons["browse"]["state"]) == str(buttons["backup"]["state"]) == "normal"
+    same_disk = dict(path="/dev/fixture", fstype=None, ro=False, type="disk", mountpoints=[],
+                     children=[disk("/dev/fixture1", "ntfs", True), disk("/dev/fixture2", "ext4")])
+    reply([same_disk])
+    fields["source"].current(0)
+    scope["select_drive"](type("Event", (), {"widget": fields["source"]})())
+    assert str(buttons["backup"]["state"]) == "disabled"
+    assert "separate physical drive" in scope["status"].get()
+    queue.put(("devices", "", False, "Read failed. Choose Refresh to retry."))
+    update()
+    assert not fields["source"]["values"]
+    assert str(buttons["browse"]["state"]) == str(buttons["verify"]["state"]) == "disabled"
     root.destroy()
     tested = True
 

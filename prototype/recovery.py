@@ -28,6 +28,7 @@ section.pack(anchor="w", pady=10)
 heading = tk.Label(frame, text="Back up files", font=(FONT, 28), bg=BG, fg=INK)
 heading.pack(anchor="w")
 choices = {}
+owners = {}
 fields = {}
 labels = []
 for key, title in (("source", "Windows or Linux source · read-only"), ("destination", "Separate ext4 backup drive")):
@@ -63,7 +64,7 @@ def update_actions():
     unlocked = bool(source) and filesystem.lower() != "bitlocker"
     allowed = {
         "devices": True, "browse": unlocked, "check": bool(source),
-        "backup": unlocked and bool(destination) and not readonly and source != destination,
+        "backup": unlocked and bool(destination) and not readonly and owners[source] != owners[destination],
         "verify": bool(destination),
     }
     for action, button in buttons.items():
@@ -82,7 +83,7 @@ def execute(action):
             action in ("backup", "verify") and not destination):
         status.set("Select the required drives first.")
         return
-    if action == "backup" and source == destination:
+    if action == "backup" and owners[source] == owners[destination]:
         status.set("Choose a different disk for the backup.")
         return
     if action == "backup" and destination_readonly:
@@ -114,10 +115,11 @@ def execute(action):
     root.after(80, receive)
 
 
-def flatten(devices):
+def flatten(devices, owner=None):
     for device in devices:
-        yield device
-        yield from flatten(device.get("children", []))
+        parent = owner or device["path"]
+        yield device, parent
+        yield from flatten(device.get("children", []), parent)
 
 
 def receive():
@@ -128,10 +130,11 @@ def receive():
         if ok and action == "devices":
             selected = {key: choices.get(field.get()) for key, field in fields.items()}
             choices.clear()
+            owners.clear()
             devices = list(flatten(json.loads(output)["blockdevices"]))
             for key, field in fields.items():
                 labels = []
-                for device in devices:
+                for device, owner in devices:
                     filesystems = ("ntfs", "ext4", "BitLocker", "bitlocker") if key == "source" else ("ext4",)
                     if (device["type"] not in ("disk", "part") or device["fstype"] not in filesystems
                             or any(device["mountpoints"] or [])):
@@ -140,6 +143,7 @@ def receive():
                     if device["ro"]:
                         label += "  ·  Read-only"
                     choices[label] = (device["path"], device["fstype"], device["ro"])
+                    owners[device["path"]] = owner
                     labels.append(label)
                 field["values"] = labels
                 current = next((label for label in labels if choices[label] == selected[key]), "")
@@ -148,6 +152,14 @@ def receive():
                 field.set(current or default)
             listing.delete(0, "end")
             show_drive_help()
+        elif action == "devices":
+            choices.clear()
+            owners.clear()
+            for field in fields.values():
+                field.set("")
+                field["values"] = ()
+            listing.delete(0, "end")
+            status.set(output.strip() or "Could not read the drive list. Choose Refresh to retry.")
         elif action == "check" and choices.get(fields["source"].get(), ("",))[0] != requested_source:
             listing.delete(0, "end")
             status.set("Source changed. Run the check on the selected source.")
@@ -234,6 +246,8 @@ def show_drive_help():
         status.set("You can browse or check the source read-only. Connect a separate ext4 drive to back up.")
     elif choices.get(fields["source"].get(), ("", "", False))[1].lower() == "bitlocker":
         status.set("The selected source is locked by BitLocker. You can check its status read-only.")
+    elif (source := choices.get(fields["source"].get())) and (target := choices.get(fields["destination"].get())) and owners[source[0]] == owners[target[0]]:
+        status.set("Choose a backup destination on a separate physical drive.")
     elif choices.get(fields["destination"].get(), ("", "", False))[2]:
         status.set("The selected backup drive is read-only. Choose a writable ext4 drive to copy files.")
     else:

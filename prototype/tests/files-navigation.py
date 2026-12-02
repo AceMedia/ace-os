@@ -1,4 +1,6 @@
 """Exercise Ace Files with real Tk events and ordinary files in a temporary directory."""
+import os
+import threading
 import sys
 import tempfile
 import tkinter as tk
@@ -158,5 +160,24 @@ with tempfile.TemporaryDirectory() as temp:
     (directory / "new-on-disk").touch()
     key(listing, "<F5>")
     assert "new-on-disk" in names(listing, listing.get_children())
+    key(listing, "<Control-l>")
+    address = next(w for w in descendants(window) if isinstance(w, tk.Entry)
+                   and w.winfo_ismapped() and w.get() == str(directory))
+    address.delete(0, "end")
+    address.insert(0, "/edited-and-cancelled")
+    key(address, "<Escape>")
+    key(listing, "<Control-l>")
+    assert address.get() == str(directory)
+
+    fifo = directory / "pipe"
+    os.mkfifo(fifo)
+    for invalid in (fifo, directory / "shortcut"):
+        try:
+            files.copy_file(invalid, directory / "unsafe-copy", threading.Event(), lambda _: None)
+        except OSError:
+            pass
+        else:
+            raise AssertionError("Accepted a changed copy source")
+        assert not (directory / "unsafe-copy").exists()
     root.destroy()
 print("Natural sort, selection, rename undo and independent folder windows passed.")

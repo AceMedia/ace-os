@@ -15,9 +15,17 @@ from . import dialog, file_preview, theme as t
 
 def copy_file(source, destination, cancelled, report):
     """Copy one ordinary file without overwriting an existing destination."""
+    descriptor = os.open(source, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW)
+    with os.fdopen(descriptor, "rb") as reader:
+        if not stat.S_ISREG(os.fstat(reader.fileno()).st_mode):
+            raise OSError("The copy source is no longer an ordinary file.")
+        copy_open_file(reader, destination, cancelled, report)
+
+
+def copy_open_file(reader, destination, cancelled, report):
     writing = False
     try:
-        with source.open("rb") as reader, destination.open("xb") as writer:
+        with destination.open("xb") as writer:
             writing = True
             while not cancelled.is_set():
                 chunk = reader.read(1024 * 1024)
@@ -512,6 +520,7 @@ def open_files(parent, directory=None):
         address.select_range(0, "end")
 
     def close_path(event=None):
+        location.set(str(current))
         address.pack_forget()
         crumbs.pack(fill="x", expand=True)
         listing.focus_set()

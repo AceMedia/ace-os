@@ -13,7 +13,7 @@ from tkinter import ttk
 
 from desktop import capabilities, dialog, theme as t
 from install_keyboard import ReviewKeyboard
-from install_profiles import (APPS, PROFILES, RECOMMENDED, app_fit, bundle_sizes, compatible,
+from install_profiles import (APPS, PROFILES, RECOMMENDED, AccountValidationError, app_fit, bundle_sizes, compatible,
                               profile_sizes, selected_bundle_sizes, validate_account)
 
 
@@ -63,14 +63,21 @@ def physical_confirmation(parent, disk, profile, apps):
     def accept():
         nonlocal result
         username, password, confirmation, erase = (field.get() for field in fields)
+        field = 0
         try:
             validate_account(username, password)
             if password != confirmation:
+                field = 2
                 raise ValueError("The two passwords must match.")
             if erase != "ERASE":
+                field = 3
                 raise ValueError("Type ERASE to confirm the selected drive.")
         except ValueError as exc:
+            if isinstance(exc, AccountValidationError):
+                field = 0 if exc.field == "username" else 1
             error.set(str(exc))
+            fields[field].focus_set()
+            fields[field].selection_range(0, "end")
             return
         result = [disk["identity"], username, password]
         window.destroy()
@@ -448,10 +455,12 @@ def main():
     actions.grid(row=4, column=0, sticky="ew")
     responses = queue.SimpleQueue()
     choices = {}
+    previous_target = None
 
     def request(action, target="", apps=None, account=None):
-        nonlocal busy
+        nonlocal busy, previous_target
         busy = True
+        previous_target = choices.get(selection.get()) if action == "disks" else None
         choices.clear()
         picker.configure(values=())
         if action == "disks":
@@ -534,7 +543,12 @@ def main():
                         name += f"  ·  {count} {'partition' if count == 1 else 'partitions'}"
                     choices[name] = disk
                 picker.configure(values=list(choices), state="readonly" if choices else "disabled")
-                selection.set(next(iter(choices)) if len(choices) == 1 and "identity" not in payload[0] else "")
+                same_target = next((label for label, disk in choices.items()
+                                    if previous_target and "identity" in disk
+                                    and (disk["path"], disk["identity"]) ==
+                                    (previous_target["path"], previous_target.get("identity"))), "")
+                selection.set(same_target or (next(iter(choices)) if len(choices) == 1
+                                              and "identity" not in payload[0] else ""))
                 state.set("Choose the target disk. Installation creates EFI and Linux partitions."
                           if choices else "No eligible installation drive found. Close mounted drives, then refresh.")
                 refresh_target()

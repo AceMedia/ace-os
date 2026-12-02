@@ -210,6 +210,12 @@ def open_store(parent):
 
     search.bind("<Escape>", clear_search)
 
+    def reset_filters():
+        category.set("All apps")
+        clear_search()
+
+    t.secondary_button(filters, text="Reset", command=reset_filters).pack(side="right", padx=(0, 8))
+
     cards = {}
     card_metadata = {}
     fallback = tk.PhotoImage(master=window, width=48, height=48)

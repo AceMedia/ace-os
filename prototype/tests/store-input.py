@@ -60,6 +60,10 @@ with patch.object(store.subprocess, "run", side_effect=package_query), \
     installed.assert_called_with({"fixture-1"}, "")
     assert any(isinstance(w, tk.Label) and w["text"] == "fixture-1" and w.winfo_ismapped()
                for w in descend(view))
+    reset = next(w for w in descend(view) if isinstance(w, ttk.Button) and w["text"] == "RESET")
+    search.insert(0, "fixture")
+    reset.invoke()
+    assert category.get() == "All apps" and not search.get()
     view.destroy()
     wait_ms(450)
     assert len(root.tk.call("after", "info")) == 0

@@ -70,6 +70,11 @@ def check(root):
     root.update()
     assert disk['model'] in picker.get() and 'GiB' in picker.get()
     assert 'Windows-compatible partitions' in picker.get()
+    chosen_label = picker.get()
+    refresh = next(w for w in items if isinstance(w, ttk.Button) and w["text"] == "REFRESH")
+    refresh.invoke()
+    wait(lambda: picker.get() == chosen_label)
+    assert requests.get()[0] == "disks"
     iga = next(x for x in items if isinstance(x, tk.Checkbutton) and x['text'].startswith('IGA'))
     assert root.getboolean(root.getvar(iga['variable']))
     iga.invoke()
@@ -117,9 +122,11 @@ def check(root):
             x.insert(0,value)
         submit.invoke()
         assert dialog.winfo_exists() and requests.empty()
+        assert fields[2].selection_present()
         fields[2].delete(0,'end'); fields[2].insert(0,password)
         submit.invoke()
         assert dialog.winfo_exists() and requests.empty()
+        assert dialog.focus_get() is fields[3]
         fields[3].insert(0,'ERASE')
         submit.invoke()
     root.after(150, lambda: review(True))
