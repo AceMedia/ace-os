@@ -41,6 +41,7 @@ shim=root/usr/lib/shim/shimx64.efi.signed.latest
 install -Dm644 "$shim" root/opt/ace-os/install-efi/shimx64.efi
 mkdir -p install
 if [[ -x root/usr/games/steam || -x root/usr/bin/steam ]]; then
+    chroot root env DEBIAN_FRONTEND=noninteractive apt-get -y --no-install-recommends install libva-drm2:amd64
     touch install/steam-component
 fi
 bash "$repo/scripts/build-console-payload.sh" install/console.squashfs \
