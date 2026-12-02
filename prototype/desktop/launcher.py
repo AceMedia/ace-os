@@ -62,7 +62,14 @@ GAMING_HELPER = Path("/opt/ace-os/ace-gaming.py")
 
 
 def gaming_session_available():
-    return GAMING_HELPER.is_file() and all(shutil.which(name) for name in ("gamescope", "steam"))
+    return GAMING_HELPER.is_file() and shutil.which("steam") is not None
+
+
+def gaming_session_action():
+    render_nodes = Path("/dev/dri").glob("renderD*")
+    if shutil.which("gamescope") and any(os.access(node, os.R_OK | os.W_OK) for node in render_nodes):
+        return "session"
+    return "big-picture"
 
 
 def gaming_failure(code, output):
@@ -73,8 +80,9 @@ def gaming_failure(code, output):
 
 
 def start_gaming_session(desktop, status):
+    action = gaming_session_action()
     with tempfile.TemporaryFile() as output:
-        process = subprocess.Popen([sys.executable, str(GAMING_HELPER), "session"],
+        process = subprocess.Popen([sys.executable, str(GAMING_HELPER), action],
                                    stdout=subprocess.DEVNULL, stderr=output)
 
         def finished():
@@ -84,7 +92,8 @@ def start_gaming_session(desktop, status):
                 return
             with errors:
                 if code == 0:
-                    status.set("Returned to the Ace desktop.")
+                    status.set("Returned to the Ace desktop." if action == "session"
+                               else "Steam Big Picture requested.")
                     return
                 errors.seek(max(0, errors.seek(0, 2) - 2048))
                 status.set(gaming_failure(code, errors.read().decode(errors="replace")))

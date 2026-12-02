@@ -81,9 +81,21 @@ def start_session(data):
         subprocess.run([gamescope, "-f", "-e", "--", steam, "-gamepadui"], check=True)
 
 
+def start_big_picture():
+    if not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
+        raise ValueError("Open a graphical Ace desktop before starting Gaming Mode.")
+    steam = shutil.which("steam")
+    if not steam:
+        raise ValueError("Gaming Mode needs Steam.")
+    subprocess.run([steam, "steam://open/bigpicture"], check=True)
+
+
 def main(action):
     if os.geteuid() == 0:
         raise ValueError("Run gaming setup as your desktop user.")
+    if action == "big-picture":
+        start_big_picture()
+        return
     data = Path.home() / ".local/share/ace-os/gaming"
     data.mkdir(parents=True, exist_ok=True)
     if action == "session":
@@ -113,8 +125,8 @@ def main(action):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2 or sys.argv[1] not in {"steam", "valve", "ge-proton", "nexus", "session"}:
-        raise SystemExit("Usage: ace-gaming.py {steam|valve|ge-proton|nexus|session}")
+    if len(sys.argv) != 2 or sys.argv[1] not in {"steam", "valve", "ge-proton", "nexus", "session", "big-picture"}:
+        raise SystemExit("Usage: ace-gaming.py {steam|valve|ge-proton|nexus|session|big-picture}")
     try:
         main(sys.argv[1])
     except (OSError, ValueError, tarfile.TarError, subprocess.SubprocessError) as error:

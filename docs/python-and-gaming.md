@@ -135,4 +135,8 @@ temporary directory in that guest and tried its nested X11 launch.
 It selected Mesa llvmpipe, found no DRM format modifiers and failed on
 `VK_EXT_physical_device_drm`. The QEMU VGA preview exposed a DRM card but no
 render node. Gamescope needs another graphics path for this VM. The desktop
-Steam game run uses its own rendering path.
+Steam game run uses its own rendering path. Start offers Steam's native Big
+Picture when Gamescope or an accessible DRM render node is unavailable.
+I ran the updated helper against the signed-in Steam client in the VM. It
+opened the fullscreen library and showed Isaac as the current game. I
+verified gameplay in the desktop Steam session separately.
