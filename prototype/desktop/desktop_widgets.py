@@ -1,0 +1,227 @@
+"""Desktop widget layout, sampling and editor."""
+from collections import deque
+from pathlib import Path
+import shutil
+import tkinter as tk
+from tkinter import ttk
+from uuid import uuid4
+
+from . import theme as t
+
+KINDS = ("CPU", "Memory", "Storage")
+STYLES = ("Value", "Bar", "Line")
+DEFAULTS = (
+    {"id": "memory", "kind": "Memory", "style": "Value", "x": 18, "y": 18},
+    {"id": "storage", "kind": "Storage", "style": "Value", "x": 18, "y": 192},
+)
+WIDTH, HEIGHT, GRID = 248, 138, 16
+
+
+def normalise(records):
+    cleaned = []
+    if not isinstance(records, list):
+        return list(DEFAULTS)
+    known = set()
+    for item in records[:12]:
+        if not isinstance(item, dict):
+            continue
+        key = item.get("id")
+        if (not isinstance(key, str) or not key or key in known or
+                item.get("kind") not in KINDS or item.get("style") not in STYLES or
+                any(type(item.get(field)) is not int for field in ("x", "y"))):
+            continue
+        cleaned.append({**item, "x": max(0, item["x"]), "y": max(0, item["y"])})
+        known.add(key)
+    return cleaned
+
+
+class DesktopWidgets:
+    def __init__(self, backdrop, appearance):
+        self.backdrop = backdrop
+        self.appearance = appearance
+        self.cards = {}
+        self.samples = {kind: deque(maxlen=40) for kind in KINDS}
+        self.values = {}
+        self.cpu = None
+        self.editing = False
+        self.drag = None
+        self.editor_update = lambda: None
+        self.backdrop.bind("<Configure>", lambda _: self.place(), add="+")
+        self.update()
+        self.sample()
+
+    @property
+    def records(self):
+        return self.appearance.values["desktop_widgets"]
+
+    def save(self, records):
+        self.appearance.update("desktop_widgets", records)
+        self.editor_update()
+
+    def sample(self):
+        if self.records:
+            try:
+                fields = list(map(int, Path("/proc/stat").read_text().splitlines()[0].split()[1:9]))
+                total, idle = sum(fields), sum(fields[3:5])
+                if self.cpu and total > self.cpu[0]:
+                    fraction = 1 - (idle - self.cpu[1]) / (total - self.cpu[0])
+                    self.values["CPU"] = fraction, f"{fraction * 100:.0f}% used"
+                self.cpu = total, idle
+                memory = {}
+                for row in Path("/proc/meminfo").read_text().splitlines():
+                    name, _, value = row.partition(":")
+                    if name in ("MemTotal", "MemAvailable"):
+                        memory[name] = int(value.split()[0])
+                used = memory["MemTotal"] - memory["MemAvailable"]
+                self.values["Memory"] = used / memory["MemTotal"], f"{used / 1048576:.1f} GiB used"
+                disk = shutil.disk_usage(Path.home())
+                self.values["Storage"] = disk.used / disk.total, f"{disk.free / 1024**3:.1f} GiB free"
+            except (OSError, ValueError, KeyError, ZeroDivisionError):
+                pass
+            for kind, (value, _) in self.values.items():
+                self.samples[kind].append(max(0, min(1, value)))
+            self.paint()
+        self.backdrop.after(1500, self.sample)
+
+    def paint(self):
+        for item in self.records:
+            if item["id"] not in self.cards:
+                continue
+            _, title, value, chart = self.cards[item["id"]]
+            kind, style = item["kind"], item["style"]
+            accent = {"CPU": t.ORANGE, "Memory": t.CYAN, "Storage": t.LIME}[kind]
+            title.configure(fg=accent)
+            value.configure(text=self.values.get(kind, (0, "Waiting for data"))[1])
+            chart.delete("all")
+            if not self.samples[kind] or style == "Value":
+                continue
+            w, h = max(1, chart.winfo_width()), max(1, chart.winfo_height())
+            if style == "Bar":
+                chart.create_rectangle(0, 8, w, h - 8, fill=t.LINE, outline="")
+                chart.create_rectangle(0, 8, w * self.samples[kind][-1], h - 8, fill=accent, outline="")
+            elif len(self.samples[kind]) > 1:
+                data = self.samples[kind]
+                points = [coord for i, sample in enumerate(data)
+                          for coord in (i * (w - 1) / (len(data) - 1), (1 - sample) * (h - 4) + 2)]
+                chart.create_line(*points, fill=accent, width=2)
+
+    def place(self):
+        edge = self.appearance.values["taskbar_edge"]
+        for item in self.records:
+            if item["id"] in self.cards and (not self.drag or self.drag[0] != item["id"]):
+                x, y = self.clamp(item["x"], item["y"])
+                self.cards[item["id"]][0].place(x=x, y=y, width=WIDTH, height=HEIGHT)
+
+    def clamp(self, x, y):
+        left = 140 if self.appearance.values["taskbar_edge"] == "left" else 0
+        top = 42 if self.appearance.values["taskbar_edge"] == "top" else 0
+        right = 140 if self.appearance.values["taskbar_edge"] == "right" else 0
+        bottom = 42 if self.appearance.values["taskbar_edge"] == "bottom" else 0
+        return (max(left, min(x, self.backdrop.winfo_width() - WIDTH - right)),
+                max(top, min(y, self.backdrop.winfo_height() - HEIGHT - bottom)))
+
+    def update(self):
+        keys = {item["id"] for item in self.records}
+        for key in self.cards.keys() - keys:
+            self.cards.pop(key)[0].destroy()
+        for item in self.records:
+            key = item["id"]
+            if key in self.cards:
+                continue
+            box = tk.Frame(self.backdrop, bg=t.PANEL, padx=12, pady=10)
+            title = tk.Label(box, text=item["kind"].upper(), bg=t.PANEL, font=(t.PIXEL, 10))
+            title.pack(anchor="w")
+            value = tk.Label(box, bg=t.PANEL, fg=t.INK, font=(t.BODY, 21))
+            value.pack(anchor="w", pady=(7, 4))
+            chart = tk.Canvas(box, bg=t.PANEL, highlightthickness=0)
+            chart.pack(fill="both", expand=True)
+            self.cards[key] = box, title, value, chart
+            for control in self.cards[key]:
+                control.bind("<ButtonPress-1>", lambda event, key=key: self.begin(key, event))
+                control.bind("<B1-Motion>", self.move)
+                control.bind("<ButtonRelease-1>", self.end)
+        self.place()
+        self.paint()
+
+    def begin(self, key, event):
+        if self.editing:
+            box = self.cards[key][0]
+            self.drag = key, event.x_root - box.winfo_x(), event.y_root - box.winfo_y()
+            box.lift()
+
+    def move(self, event):
+        if self.drag:
+            key, x, y = self.drag
+            next_x, next_y = self.clamp(round((event.x_root - x) / GRID) * GRID,
+                                        round((event.y_root - y) / GRID) * GRID)
+            self.cards[key][0].place_configure(x=next_x, y=next_y)
+
+    def end(self, event):
+        if self.drag:
+            self.move(event)
+            key, _, _ = self.drag
+            box = self.cards[key][0]
+            self.backdrop.update_idletasks()
+            self.drag = None
+            self.save([{**item, "x": box.winfo_x(), "y": box.winfo_y()} if item["id"] == key else item
+                       for item in self.records])
+
+    def populate(self, parent):
+        tk.Label(parent, text="Desktop widgets", font=(t.BODY, 18)).pack(anchor="w", pady=(8, 6))
+        listing = tk.Listbox(parent, height=7, exportselection=False)
+        listing.pack(fill="both", expand=True)
+        row = tk.Frame(parent)
+        row.pack(fill="x", pady=8)
+        kind = ttk.Combobox(row, values=KINDS, state="readonly", width=9)
+        kind.set(KINDS[0])
+        kind.pack(side="left")
+        style = ttk.Combobox(row, values=STYLES, state="readonly", width=8)
+        style.set(STYLES[0])
+        style.pack(side="left", padx=6)
+
+        def refresh():
+            if not listing.winfo_exists():
+                return
+            selected = listing.curselection()
+            listing.delete(0, "end")
+            for item in self.records:
+                listing.insert("end", f'{item["kind"]}  ·  {item["style"]}  ·  {item["x"]}, {item["y"]}')
+            if selected and selected[0] < len(self.records):
+                listing.selection_set(selected[0])
+
+        def edit(mode):
+            selected = listing.curselection()
+            if mode == "add":
+                if len(self.records) >= 12:
+                    status.set("The desktop supports up to 12 widgets.")
+                    return
+                y = 18 + len(self.records) % 4 * (HEIGHT + 16)
+                x = 18 + len(self.records) // 4 * (WIDTH + 16)
+                self.save([*self.records, {"id": uuid4().hex, "kind": kind.get(),
+                                           "style": style.get(), "x": x, "y": y}])
+            elif selected:
+                i = selected[0]
+                records = list(self.records)
+                if mode == "remove":
+                    del records[i]
+                else:
+                    records[i] = {**records[i], "style": style.get()}
+                self.save(records)
+
+        status = tk.StringVar(master=parent)
+        for text, mode in (("Add", "add"), ("Apply style", "style"), ("Remove", "remove")):
+            tk.Button(row, text=text, command=lambda mode=mode: edit(mode)).pack(side="left", padx=(0, 5))
+        arranging = tk.BooleanVar(master=parent, value=self.editing)
+
+        def arrange():
+            self.editing = arranging.get()
+            status.set("Drag widgets on the desktop. Positions snap to a 16 px grid." if self.editing else "")
+            for box, *controls in self.cards.values():
+                for control in (box, *controls):
+                    control.configure(cursor="fleur" if self.editing else "")
+
+        tk.Checkbutton(parent, text="Arrange widgets on desktop", variable=arranging,
+                       command=arrange).pack(anchor="w")
+        tk.Label(parent, textvariable=status, fg=t.CYAN).pack(anchor="w", pady=6)
+        self.editor_update = refresh
+        refresh()

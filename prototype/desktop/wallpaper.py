@@ -2,7 +2,7 @@
 import math
 import tkinter as tk
 
-from . import theme as t
+from . import theme as t, wallpaper_status
 
 BAYER = (
     (0, 8, 2, 10),
@@ -32,6 +32,7 @@ def build(parent, appearance, allow_animation=True):
                 ratio = max(1, math.ceil(source.width() / width), math.ceil(source.height() / height))
                 image = source.subsample(ratio)
                 canvas.create_image(width // 2, height // 2, image=image, tags="wallpaper")
+                canvas.tag_lower("wallpaper")
                 return
             except tk.TclError:
                 pass
@@ -60,6 +61,7 @@ def build(parent, appearance, allow_animation=True):
         image = tk.PhotoImage(master=canvas, data=ppm, format="ppm").zoom(step)
         canvas.delete("wallpaper")
         canvas.create_image(0, 0, image=image, anchor="nw", tags="wallpaper")
+        canvas.tag_lower("wallpaper")
 
     def schedule(_=None):
         nonlocal pending
@@ -92,5 +94,6 @@ def build(parent, appearance, allow_animation=True):
 
     if allow_animation:
         canvas.after(110, animate)
+        wallpaper_status.attach(canvas, appearance)
     canvas.bind("<Configure>", schedule)
     return canvas, schedule

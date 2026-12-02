@@ -7,6 +7,9 @@ dpkg --validate-version "$version"
 scratch=$(mktemp -d)
 trap 'rm -rf -- "$scratch"' EXIT
 install -d "$scratch/DEBIAN" "$scratch/opt/ace-os/desktop"
+install -m644 "$repo/prototype/shell.py" "$scratch/opt/ace-os/shell.py"
+install -Dm755 "$repo/prototype/ace-info" "$scratch/usr/bin/ace-info"
+install -m755 "$repo/prototype/ace-info" "$scratch/opt/ace-os/ace-info"
 install -m644 "$repo"/prototype/desktop/*.py "$scratch/opt/ace-os/desktop/"
 install -Dm644 "$repo/prototype/store-appstream.conf" "$scratch/etc/apt/apt.conf.d/90ace-store-appstream"
 install -d "$scratch/usr/share/themes/Ace/openbox-3"

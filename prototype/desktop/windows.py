@@ -3,6 +3,7 @@ import re
 import shutil
 import subprocess
 import tkinter as tk
+from . import panel_colours
 from . import theme as t
 
 
@@ -86,8 +87,8 @@ def taskbar(frame, context):
         capacity = frame.winfo_height() // 30 if vertical else frame.winfo_width() // (36 if icon_only else 128)
         visible = items[:min(12, capacity)]
         focused = active_id[0] if active_id else None
-        surface, ink, hover, divider = getattr(frame, "ace_colours", (t.PANEL, t.INK, t.LINE, t.LINE))
-        state = (visible, focused, vertical, layout, icon_only, surface, ink, hover, divider)
+        surface, ink, hover, divider, accent, accent_ink = getattr(frame, "ace_colours", None) or panel_colours.palette(t.PANEL)
+        state = (visible, focused, vertical, layout, icon_only, surface, ink, hover, divider, accent, accent_ink)
         if state != shown:
             for child in frame.winfo_children():
                 child.destroy()
@@ -95,12 +96,12 @@ def taskbar(frame, context):
                 if key[0] not in {window_id for window_id, _ in items}:
                     del icons[key]
             group = tk.Frame(frame, bg=surface)
-            group.bind("<Button-3>", context)
+            group.bind("<ButtonRelease-3>", context)
             group.pack(expand=True, fill="x" if vertical else "y",
                        anchor="center" if layout != "Left" else ("n" if vertical else "w"))
             for window_id, title in visible:
                 selected = window_id == focused
-                foreground = "#211d25" if selected else ink
+                foreground = accent_ink if selected else ink
                 key = (window_id, foreground)
                 if key not in icons:
                     icons[key] = window_icon(frame, window_id, foreground)
@@ -109,16 +110,16 @@ def taskbar(frame, context):
                 if icon_only:
                     label = "" if icon else title[:1].upper()
                 button = tk.Button(group, text=label, image=icon or "", compound="left",
-                                   font=(t.BODY, 11), padx=10, pady=2, activebackground=hover, activeforeground=ink,
+                                   font=(t.BODY, 11), padx=10, pady=2, activebackground=hover, activeforeground=panel_colours.readable(hover, ink, 4.5),
                                    borderwidth=0, highlightthickness=0, relief="flat",
-                                   bg=t.ORANGE if selected else surface, fg=foreground,
+                                   bg=accent if selected else surface, fg=foreground,
                                    command=lambda key=window_id: activate(key))
                 if icon_only and icon:
                     button.configure(width=36)
-                button.bind("<Button-3>", lambda event, key=window_id: context(event, key))
+                button.bind("<ButtonRelease-3>", lambda event, key=window_id: context(event, key))
                 button.pack(side="top" if vertical else "left", fill="x" if vertical else "y")
                 rule = tk.Frame(group, bg=divider, width=1, height=1)
-                rule.bind("<Button-3>", context)
+                rule.bind("<ButtonRelease-3>", context)
                 rule.pack(side="top" if vertical else "left", fill="x" if vertical else "y")
             shown = state
         frame.after(1500, refresh)

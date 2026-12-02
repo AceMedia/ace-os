@@ -4,7 +4,7 @@ import subprocess
 import tkinter as tk
 from pathlib import Path
 
-from desktop import appearance, capabilities, diagnostics, files, launcher, monitor, panel, settings, store, theme as t, updates, wallpaper, widgets
+from desktop import appearance, capabilities, desktop_widgets, diagnostics, files, launcher, monitor, panel, settings, store, theme as t, updates, wallpaper
 
 installed = Path("/etc/ace-os/installed-vm").is_file()
 persistent = installed or ("persistence-label=ACE_DESKTOP_RW" in Path("/proc/cmdline").read_text().split()
@@ -34,6 +34,7 @@ popup = None
 workspace = None
 panel_window = root if light else panel.dock(root)
 root.ace_appearance = preferences
+root.ace_persistent = persistent
 root.ace_status = status
 if preferences:
     try:
@@ -151,18 +152,10 @@ else:
     preferences.keep_taskbar_open = lambda: popup is not None and popup.winfo_exists()
     backdrop, redraw_wallpaper = wallpaper.build(root, preferences)
     backdrop.pack(fill="both", expand=True)
-    cards = tk.Frame(backdrop, bg=t.BG)
-    tiles = (widgets.card(cards, "SYSTEM", t.CYAN, widgets.system),
-             widgets.card(cards, "STORAGE", t.LIME, widgets.storage))
+    root.ace_widgets = desktop_widgets.DesktopWidgets(backdrop, preferences)
 
     def refresh():
-        edge = preferences.values["taskbar_edge"]
-        cards.place(x=142 if edge == "left" else 18, y=90 if edge == "top" else 18)
-        for index, (tile, key) in enumerate(zip(tiles, ("system_widget", "storage_widget"))):
-            if preferences.values[key]:
-                tile.grid(row=index, column=0, sticky="ew", pady=(0, 6))
-            else:
-                tile.grid_remove()
+        root.ace_widgets.update()
         redraw_wallpaper()
 
     desktop_menu = tk.Menu(root, tearoff=False)
@@ -171,15 +164,13 @@ else:
         desktop_menu.delete(0, "end")
         desktop_menu.configure(bg=t.PANEL, fg=t.INK, activebackground=t.ORANGE,
                                activeforeground=t.BG, font=(t.BODY, 13))
-        desktop_menu.add_command(label="Edit desktop…", command=lambda: preferences.open(root))
-        desktop_menu.add_command(label="Window appearance…", command=lambda: preferences.open_window_style(root))
+        desktop_menu.add_command(label="Edit desktop…", command=lambda: settings.open_settings(root, persistent, "Desktop"))
+        desktop_menu.add_command(label="Window appearance…", command=lambda: settings.open_settings(root, persistent, "Windows"))
         desktop_menu.add_separator()
-        for key, label in (("system_widget", "Memory widget"), ("storage_widget", "Storage widget")):
-            verb = "Hide" if preferences.values[key] else "Show"
-            desktop_menu.add_command(label=f"{verb} {label.lower()}",
-                                     command=lambda setting=key: preferences.update(setting, not preferences.values[setting]))
+        desktop_menu.add_command(label="Edit widgets…",
+                                 command=lambda: settings.open_settings(root, persistent, "Widgets"))
         desktop_menu.add_separator()
-        desktop_menu.add_command(label="Display settings…", command=lambda: settings.open_settings(root, persistent))
+        desktop_menu.add_command(label="Display settings…", command=lambda: settings.open_settings(root, persistent, "Display"))
         desktop_menu.tk_popup(event.x_root, event.y_root)
 
     backdrop.bind("<Button-3>", edit_desktop)

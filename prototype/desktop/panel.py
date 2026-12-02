@@ -6,7 +6,7 @@ import shutil
 import subprocess
 import tkinter as tk
 
-from . import feedback, notifications, theme as t
+from . import feedback, notifications, panel_colours, settings, theme as t
 from .theme_icon import ThemeIcon
 from .windows import activate, switcher, taskbar
 
@@ -93,11 +93,13 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
 
     def context(event, window_id=None):
         menu.delete(0, "end")
+        surface, ink, _, _, accent, accent_ink = panel_colours.palette(preferences.values["taskbar_colour"] or t.PANEL)
+        menu.configure(bg=surface, fg=ink, activebackground=accent, activeforeground=accent_ink)
         if window_id is not None:
             menu.add_command(label="Switch to window", command=lambda: activate(window_id))
             menu.add_command(label="Close window", command=lambda: subprocess.Popen(["wmctrl", "-ic", window_id]))
             menu.add_separator()
-        menu.add_command(label="Taskbar settings", command=lambda: preferences.open(desktop))
+        menu.add_command(label="Taskbar settings", command=lambda: settings.open_settings(desktop, getattr(desktop, "ace_persistent", False), "Taskbar"))
         menu.add_checkbutton(label="Auto-hide taskbar", variable=auto_hide,
                              command=lambda: preferences.update("autohide", auto_hide.get()))
         auto_hide.set(preferences.values["autohide"])
@@ -105,9 +107,9 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
 
     auto_hide = tk.BooleanVar(master=bar)
     if preferences is not None:
-        bar.bind("<Button-3>", context)
-        pixels.bind("<Button-3>", context)
-        start.bind("<Button-3>", context)
+        bar.bind("<ButtonRelease-3>", context)
+        pixels.bind("<ButtonRelease-3>", context)
+        start.bind("<ButtonRelease-3>", context)
     clock_group = tk.Frame(bar, bg=t.PANEL)
     clock = tk.Label(clock_group, font=(t.BODY, 16), bg=t.PANEL, fg=t.INK, pady=0)
     date = tk.Label(clock_group, font=(t.PIXEL, -8), bg=t.PANEL, fg=t.MUTED, pady=0)
@@ -119,10 +121,10 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
     if preferences is not None:
         grip = tk.Label(bar, text="⣿", font=(t.BODY, 12), bg=t.PANEL, fg=t.MUTED,
                         cursor="fleur", padx=9, pady=0)
-        grip.bind("<Button-3>", context)
-        clock_group.bind("<Button-3>", context)
+        grip.bind("<ButtonRelease-3>", context)
+        clock_group.bind("<ButtonRelease-3>", context)
         for label in (clock, date):
-            label.bind("<Button-3>", context)
+            label.bind("<ButtonRelease-3>", context)
         bar.ace_grip = grip
 
         def button(label, action=None):
@@ -137,7 +139,7 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
                     if pixel == "#":
                         image.put(t.INK, to=(3 * x + 2, 3 * y + 2, 3 * x + 5, 3 * y + 5))
             control.configure(image=image, width=36)
-            control.bind("<Button-3>", context)
+            control.bind("<ButtonRelease-3>", context)
             control.image = image
             return control
 
@@ -154,7 +156,7 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
         switcher(root, windows, desktop)
         tasks = tk.Frame(bar, bg=t.PANEL)
         taskbar(tasks, context)
-        tasks.bind("<Button-3>", context)
+        tasks.bind("<ButtonRelease-3>", context)
 
         notice = shortcut("Notices", (
             "...##...", "..#..#..", "..#..#..", "..#..#..",
@@ -167,14 +169,14 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
         theme_icon = ThemeIcon(theme_button, t.mode)
         theme_button.configure(image=theme_icon.image, width=36,
                                command=lambda: preferences.switch_theme(theme_button))
-        theme_button.bind("<Button-3>", context)
+        theme_button.bind("<ButtonRelease-3>", context)
         desktop.ace_status.trace_add("write", lambda *_: notes.appendleft(desktop.ace_status.get()))
 
     dividers = [tk.Frame(bar, bd=0, highlightthickness=0) for _ in actions]
     grip_divider = tk.Frame(bar, bd=0, highlightthickness=0)
     if preferences is not None:
         for divider in (*dividers, grip_divider):
-            divider.bind("<Button-3>", context)
+            divider.bind("<ButtonRelease-3>", context)
     previous = None
 
     def arrange(edge):
@@ -186,9 +188,9 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
         icon_only = preferences is not None and preferences.values["taskbar_icons_only"]
         colour = preferences.values["taskbar_colour"] if preferences is not None else ""
         surface = colour or t.PANEL
-        red, green, blue = bar.winfo_rgb(surface)
-        ink = "#211d25" if (299 * red + 587 * green + 114 * blue) > 39000000 else "#f2edf4"
-        hover = "#ddd3e1" if ink == "#211d25" else "#433948"
+        colours = panel_colours.palette(surface)
+        _, ink, hover, divider_colour, accent, _ = colours
+        hover_ink = panel_colours.readable(hover, ink, 4.5)
         state = (edge, show_notice, show_feedback, show_date, layout, icon_only, surface, t.mode)
         if state == previous:
             return
@@ -202,18 +204,11 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
             date.pack_forget()
         leading, trailing = ("top", "bottom") if vertical else ("left", "right")
         cross = "x" if vertical else "y"
-        def blend(weight):
-            foreground = bar.winfo_rgb(ink)
-            channels = (round((base * (1 - weight) + colour * weight) / 257)
-                        for base, colour in zip((red, green, blue), foreground))
-            return "#" + "".join(f"{channel:02x}" for channel in channels)
-
-        divider_colour = blend(0.12)
         for divider in (*dividers, grip_divider):
             divider.configure(bg=divider_colour, width=1, height=1)
         bar.configure(bg=surface)
         clock_group.configure(bg=surface)
-        clock.configure(bg=surface, fg="#8a4900" if ink == "#211d25" else t.ORANGE)
+        clock.configure(bg=surface, fg=accent)
         date.configure(bg=surface, fg=ink)
         pixels.configure(bg=surface, width=3 if vertical else 1, height=1 if vertical else 3)
         pixels.pack(side=("left" if edge == "right" else "right") if vertical else ("bottom" if edge == "top" else "top"),
@@ -224,14 +219,14 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
             for position in range(0, pixels.winfo_height() if vertical else pixels.winfo_width(), 8):
                 row = (position // 8) % 2
                 x, y = (row, position) if vertical else (position, row)
-                pixels.create_rectangle(x, y, x + 1, y + 1, fill=t.ORANGE, outline="")
+                pixels.create_rectangle(x, y, x + 1, y + 1, fill=accent, outline="")
 
         pixels.bind("<Configure>", dither)
         dither()
         for control in [*actions, notice, feedback_button]:
             if control is None:
                 continue
-            control.configure(bg=surface, fg=ink, activebackground=hover, activeforeground=ink)
+            control.configure(bg=surface, fg=ink, activebackground=hover, activeforeground=hover_ink)
             if control is not start:
                 source = control.image
                 for y in range(source.height()):
@@ -241,18 +236,18 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
         for action, divider in zip(actions, dividers):
             if action is start:
                 start_slot.configure(bg=divider_colour)
-                start.configure(bg=blend(0.08), activebackground=hover)
+                start.configure(bg=panel_colours.mix(surface, ink, 0.08), activebackground=hover)
                 start_slot.pack(side=leading)
             else:
                 action.pack(side=leading, fill=cross)
             divider.pack(side=leading, fill=cross)
         if grip is not None:
-            grip.configure(bg=surface, fg=blend(0.43))
+            grip.configure(bg=surface, fg=divider_colour)
             grip.pack(side=trailing, fill=cross)
             grip_divider.pack(side=trailing, fill=cross)
         clock_group.pack(side=trailing, padx=5)
         if theme_button is not None:
-            theme_button.configure(bg=surface, fg=ink, activebackground=hover, activeforeground=ink)
+            theme_button.configure(bg=surface, fg=ink, activebackground=hover, activeforeground=hover_ink)
             theme_icon.show(t.mode, ink)
             theme_button.pack(side=trailing, fill=cross)
         if show_feedback:
@@ -262,7 +257,7 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
         if tasks is not None:
             tasks.ace_vertical = vertical
             tasks.ace_layout = layout
-            tasks.ace_colours = (surface, ink, hover, divider_colour)
+            tasks.ace_colours = colours
             tasks.configure(bg=surface)
             tasks.ace_icon_only = icon_only or layout == "Dashboard"
             tasks.pack(side=leading, fill="both", expand=True)

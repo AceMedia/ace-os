@@ -6,7 +6,7 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import colorchooser, filedialog, messagebox, simpledialog, ttk
 
-from . import effects, panel, theme as t, wallpaper, window_style
+from . import desktop_widgets, effects, panel, theme as t, wallpaper, window_style
 
 
 class Appearance:
@@ -15,7 +15,8 @@ class Appearance:
         self.picture = self.folder / "wallpaper.png"
         self.preferences = self.folder / "appearance.json"
         self.values = {"picture": False, "autohide": False, "theme": "dark",
-                       "animated": True, "system_widget": True, "storage_widget": True,
+                       "animated": True, "wallpaper_status": False, "desktop_widgets": list(desktop_widgets.DEFAULTS),
+                       "system_widget": True, "storage_widget": True,
                        "show_date": True, "notifications": True, "taskbar_edge": "bottom", "taskbar_layout": "Left",
                        "taskbar_icons_only": False, "taskbar_colour": "", "dither_density": "Standard",
                        "window_style": window_style.PRESETS["Ace Kit"].copy(), "window_presets": {}, "tester_mode": False,
@@ -24,6 +25,8 @@ class Appearance:
         try:
             stored = json.loads(self.preferences.read_text())
             for key in self.values:
+                if key == "desktop_widgets":
+                    continue
                 value = stored.get(key)
                 if key == "window_style":
                     current = window_style.validate(value)
@@ -44,6 +47,12 @@ class Appearance:
                         if len(value) != 7 or not value.startswith("#") or any(c not in "0123456789abcdefABCDEF" for c in value[1:]):
                             continue
                     self.values[key] = value
+            if "desktop_widgets" in stored:
+                self.values["desktop_widgets"] = desktop_widgets.normalise(stored["desktop_widgets"])
+            else:
+                self.values["desktop_widgets"] = [item for item in desktop_widgets.DEFAULTS
+                                                  if self.values["system_widget" if item["id"] == "memory"
+                                                                 else "storage_widget"]]
         except (OSError, ValueError, AttributeError):
             pass
         self.refresh = lambda: None
@@ -87,28 +96,43 @@ class Appearance:
         effects.ripple(root, (x, y), change)
 
     def open(self, parent):
-        window = t.app_window(parent)
-        window.title("Desktop appearance")
-        window.resizable(False, False)
-        frame = tk.Frame(window, bg=t.BG)
-        frame.pack(fill="both", expand=True)
-        header = tk.Frame(frame, bg=t.PANEL, padx=14, pady=12)
-        header.pack(fill="x")
-        tk.Label(header, text="DESKTOP APPEARANCE", fg=t.ORANGE, bg=t.PANEL,
-                 font=(t.PIXEL, 11)).pack(anchor="w")
-        tk.Frame(frame, height=1, bg=t.CYAN).pack(fill="x", pady=(0, 10))
-        tk.Button(frame, text="Window borders, corners and shadows…",
-                  command=lambda: self.open_window_style(window)).pack(fill="x", pady=(0, 6))
-        status = tk.StringVar()
-        hide = tk.BooleanVar(value=self.values["autohide"])
+        from . import settings
+        root = parent._root()
+        settings.open_settings(root, getattr(root, "ace_persistent", False), "Desktop")
 
-        def apply(key, value):
+    def populate(self, window, desktop, taskbar):
+        desktop_status = tk.StringVar()
+        taskbar_status = tk.StringVar()
+
+        def apply(key, value, status):
             try:
                 self.update(key, value)
                 status.set("Saved.")
+                return True
             except OSError as error:
                 status.set(str(error))
-                hide.set(self.values["autohide"])
+                return False
+
+        def heading(parent, title):
+            tk.Label(parent, text=title, font=(t.BODY, 18)).pack(anchor="w", pady=(8, 6))
+
+        def check(parent, key, caption, status):
+            variable = tk.BooleanVar(master=parent, value=self.values[key])
+
+            def change():
+                if not apply(key, variable.get(), status):
+                    variable.set(self.values[key])
+
+            tk.Checkbutton(parent, text=caption, variable=variable, command=change).pack(anchor="w", pady=2)
+
+        def select(parent, key, caption, options, status):
+            row = tk.Frame(parent, bg=t.PANEL, padx=10, pady=4)
+            row.pack(fill="x")
+            tk.Label(row, text=caption, bg=t.PANEL).pack(side="left")
+            picker = ttk.Combobox(row, values=tuple(options), state="readonly", width=16)
+            picker.set(self.values[key])
+            picker.bind("<<ComboboxSelected>>", lambda _: apply(key, picker.get(), status))
+            picker.pack(side="right")
 
         def choose():
             path = filedialog.askopenfilename(parent=window, title="Choose a wallpaper",
@@ -121,77 +145,64 @@ class Appearance:
                 temporary = self.picture.with_suffix(".new")
                 shutil.copyfile(path, temporary)
                 temporary.replace(self.picture)
-                apply("picture", True)
+                apply("picture", True, desktop_status)
             except (OSError, tk.TclError) as error:
-                status.set(str(error))
+                desktop_status.set(str(error))
 
-        root = parent
-        while root.master is not None:
-            root = root.master
+        heading(desktop, "Wallpaper and widgets")
+        actions = tk.Frame(desktop)
+        actions.pack(fill="x")
+        tk.Button(actions, text="Choose wallpaper…", command=choose).pack(side="left")
+        tk.Button(actions, text="Restore Ace dither",
+                  command=lambda: apply("picture", False, desktop_status)).pack(side="left", padx=6)
+        tk.Button(actions, text="Screensaver",
+                  command=lambda: effects.screensaver(window._root())).pack(side="left")
+        select(desktop, "dither_density", "Wallpaper pixels", wallpaper.DENSITIES, desktop_status)
+        for key, caption in (("animated", "Animate Ace dither"),
+                             ("wallpaper_status", "Show animated ASCII logo and live system info")):
+            check(desktop, key, caption, desktop_status)
+        toggle = tk.Button(desktop, command=lambda: self.switch_theme(toggle))
 
         def sync_toggle(_=None):
-            next_mode = "light" if t.mode == "dark" else "dark"
-            toggle.configure(text=f"Switch to {next_mode} mode")
+            toggle.configure(text=f"Switch to {'light' if t.mode == 'dark' else 'dark'} mode")
 
-        toggle = tk.Button(frame, command=lambda: self.switch_theme(toggle))
         sync_toggle()
-        window.bind("<<AceThemeChanged>>", sync_toggle)
-        toggle.pack(anchor="w", pady=4)
-        tk.Button(frame, text="Preview pixel screensaver", command=lambda: effects.screensaver(root)).pack(anchor="w", pady=4)
-        tk.Button(frame, text="Choose wallpaper…", command=choose).pack(anchor="w", pady=4)
-        tk.Button(frame, text="Restore Ace dither", command=lambda: apply("picture", False)).pack(anchor="w", pady=4)
-        density_row = tk.Frame(frame, bg=t.PANEL, padx=8, pady=5)
-        density_row.pack(fill="x")
-        tk.Label(density_row, text="Wallpaper pixels", bg=t.PANEL, fg=t.INK).pack(side="left")
-        density = ttk.Combobox(density_row, values=tuple(wallpaper.DENSITIES), state="readonly", width=12)
-        density.set(self.values["dither_density"])
-        density.bind("<<ComboboxSelected>>", lambda _: apply("dither_density", density.get()))
-        density.pack(side="right")
-        tk.Checkbutton(frame, text="Automatically hide taskbar", variable=hide,
-                       command=lambda: apply("autohide", hide.get()), bg=t.BG, fg=t.INK,
-                       selectcolor=t.PANEL, activebackground=t.BG, activeforeground=t.INK).pack(anchor="w", pady=8)
-        for key, caption in (("animated", "Animate Ace wallpaper"),
-                             ("system_widget", "Show memory widget"),
-                             ("storage_widget", "Show storage widget"),
+        window.bind("<<AceThemeChanged>>", sync_toggle, add="+")
+        toggle.pack(anchor="w", pady=8)
+        tk.Label(desktop, textvariable=desktop_status, fg=t.CYAN).pack(anchor="w")
+
+        heading(taskbar, "Taskbar")
+        select(taskbar, "taskbar_edge", "Screen edge", panel.EDGES, taskbar_status)
+        select(taskbar, "taskbar_layout", "App layout", panel.LAYOUTS, taskbar_status)
+        for key, caption in (("autohide", "Automatically hide taskbar"),
                              ("show_date", "Show date beside clock"),
                              ("notifications", "Show notifications button"),
                              ("tester_mode", "Show tester feedback button"),
                              ("taskbar_icons_only", "Show only app icons on taskbar")):
-            variable = tk.BooleanVar(value=self.values[key])
-            control = tk.Checkbutton(frame, text=caption, variable=variable,
-                                     command=lambda k=key, v=variable: apply(k, v.get()))
-            control.ace_variable = variable
-            control.pack(anchor="w")
-        tk.Label(frame, text="Taskbar edge", bg=t.BG, fg=t.INK).pack(anchor="w", pady=(10, 0))
-        edge = ttk.Combobox(frame, values=panel.EDGES, state="readonly", width=14)
-        edge.set(self.values["taskbar_edge"])
-        edge.bind("<<ComboboxSelected>>", lambda _: apply("taskbar_edge", edge.get()))
-        edge.pack(anchor="w", pady=(0, 6))
-        tk.Label(frame, text="Taskbar app layout", bg=t.BG, fg=t.INK).pack(anchor="w")
-        layout = ttk.Combobox(frame, values=panel.LAYOUTS, state="readonly", width=14)
-        layout.set(self.values["taskbar_layout"])
-        layout.bind("<<ComboboxSelected>>", lambda _: apply("taskbar_layout", layout.get()))
-        layout.pack(anchor="w", pady=(0, 6))
-        colours = tk.Frame(frame, bg=t.BG)
-        colours.pack(anchor="w", pady=4)
+            check(taskbar, key, caption, taskbar_status)
+        colours = tk.Frame(taskbar)
+        colours.pack(fill="x", pady=8)
 
         def choose_panel_colour():
             _, colour = colorchooser.askcolor(self.values["taskbar_colour"] or t.PANEL, parent=window)
             if colour:
-                apply("taskbar_colour", colour)
+                apply("taskbar_colour", colour, taskbar_status)
 
-        tk.Button(colours, text="Taskbar colour", command=choose_panel_colour).pack(side="left")
-        tk.Button(colours, text="Use theme colour", command=lambda: apply("taskbar_colour", "")).pack(side="left", padx=5)
-        tk.Label(frame, textvariable=status, bg=t.BG, fg=t.CYAN, wraplength=320).pack(anchor="w")
+        tk.Button(colours, text="Taskbar colour…", command=choose_panel_colour).pack(side="left")
+        tk.Button(colours, text="Use theme colour",
+                  command=lambda: apply("taskbar_colour", "", taskbar_status)).pack(side="left", padx=6)
+        tk.Label(taskbar, textvariable=taskbar_status, fg=t.CYAN).pack(anchor="w")
 
-
-    def open_window_style(self, parent):
-        window = t.app_window(parent)
-        window.title("Window appearance")
-        window.bind("<Escape>", lambda _: window.destroy())
-        window.resizable(False, False)
-        frame = tk.Frame(window, bg=t.BG)
-        frame.pack(fill="both", expand=True)
+    def open_window_style(self, parent, frame=None):
+        if frame is None:
+            window = t.app_window(parent)
+            window.title("Window appearance")
+            window.bind("<Escape>", lambda _: window.destroy())
+            window.resizable(False, False)
+            frame = tk.Frame(window, bg=t.BG)
+            frame.pack(fill="both", expand=True)
+        else:
+            window = parent
         frame.columnconfigure(1, weight=1)
         tk.Label(frame, text="WINDOW APPEARANCE", fg=t.ORANGE, font=(t.PIXEL, 11)).grid(
             row=0, columnspan=2, sticky="w", pady=(8, 12))

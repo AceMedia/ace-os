@@ -43,23 +43,47 @@ def restore_resolution():
     return False
 
 
-def open_settings(parent, persistent=False):
+def open_settings(parent, persistent=False, page="System"):
     previous = getattr(parent, "_ace_settings", None)
     if previous is not None and previous.winfo_exists():
+        previous.ace_show_page(page)
         previous.lift()
         previous.focus_set()
         return
     window = t.app_window(parent)
     parent._ace_settings = window
     window.title("Ace Settings")
-    window.geometry("620x420")
+    window.geometry(f"{min(680, parent.winfo_screenwidth()-32)}x{min(490, parent.winfo_screenheight()-64)}")
     header = tk.Frame(window, bg=t.PANEL, padx=16, pady=12)
     header.pack(fill="x")
     tk.Label(header, text="ACE SETTINGS", fg=t.ORANGE, bg=t.PANEL,
              font=(t.PIXEL, 12)).pack(anchor="w")
     tk.Frame(window, height=1, bg=t.CYAN).pack(fill="x")
-    content = tk.Frame(window, bg=t.BG, padx=16, pady=8)
-    content.pack(fill="both", expand=True)
+    tabs = ttk.Notebook(window, style="Ace.TNotebook")
+    tabs.pack(fill="both", expand=True)
+    pages = {}
+
+    def add_tab(name):
+        body = tk.Frame(tabs, bg=t.BG, padx=16, pady=8)
+        tabs.add(body, text=name)
+        pages[name] = body
+        return body
+
+    system = add_tab("System")
+    content = add_tab("Display")
+    appearance = getattr(parent, "ace_appearance", None)
+    if appearance is not None:
+        appearance.populate(window, add_tab("Desktop"), add_tab("Taskbar"))
+        appearance.open_window_style(window, add_tab("Windows"))
+        desktop_widgets = getattr(parent, "ace_widgets", None)
+        if desktop_widgets is not None:
+            desktop_widgets.populate(add_tab("Widgets"))
+
+    def show_page(name):
+        tabs.select(pages.get(name, system))
+
+    window.ace_show_page = show_page
+    show_page(page)
     tk.Label(content, text="Display resolution", fg=t.INK, bg=t.BG,
              font=(t.BODY, 22)).pack(anchor="w", pady=(14, 6))
     selected = tk.StringVar()
@@ -160,19 +184,21 @@ def open_settings(parent, persistent=False):
         button.pack(side="left", padx=(0, 8))
     tk.Label(content, textvariable=status, fg=t.CYAN, bg=t.BG, anchor="w",
              font=(t.BODY, 13), wraplength=480).pack(fill="x")
-    tk.Label(content, text="Session", fg=t.INK, bg=t.BG, font=(t.BODY, 22)).pack(anchor="w", pady=(22, 6))
-    session = tk.Frame(content, bg=t.BG)
+    tk.Label(system, text="Session", fg=t.INK, bg=t.BG, font=(t.BODY, 22)).pack(anchor="w", pady=(22, 6))
+    session = tk.Frame(system, bg=t.BG)
     session.pack(anchor="w")
     tk.Button(session, text="Restart", command=lambda: power("reboot")).pack(side="left", padx=(0, 8))
     tk.Button(session, text="Shut down", command=lambda: power("poweroff")).pack(side="left")
     tk.Button(session, text="Sound", command=lambda: sound.open_sound(window)).pack(side="left", padx=8)
-    appearance = getattr(parent, "ace_appearance", None)
-    if appearance is not None:
-        tk.Button(session, text="Desktop appearance", command=lambda: appearance.open(window)).pack(side="left")
     if hasattr(parent, "ace_open_updates"):
         tk.Button(session, text="Updates", command=parent.ace_open_updates).pack(side="left", padx=8)
     window.protocol("WM_DELETE_WINDOW", close)
     window.bind("<Escape>", lambda _: close())
-    window.bind("<Return>", lambda _: finish(True) if pending is not None else change())
+    def enter(_):
+        if tabs.select() == str(content):
+            finish(True) if pending is not None else change()
+
+    window.bind("<Return>", enter)
     refresh()
-    picker.focus_set()
+    if page == "Display":
+        picker.focus_set()

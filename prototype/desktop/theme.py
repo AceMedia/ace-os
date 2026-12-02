@@ -36,6 +36,11 @@ def defaults(root):
     style.configure(".", background=PANEL, foreground=INK, fieldbackground=BG,
                     bordercolor=LINE, arrowcolor=INK, troughcolor=BG)
     style.map("TCombobox", fieldbackground=[("readonly", BG)], foreground=[("readonly", INK)])
+    style.configure("Ace.TNotebook", background=PANEL, borderwidth=0, tabmargins=0)
+    style.configure("Ace.TNotebook.Tab", background=PANEL, foreground=INK,
+                    borderwidth=0, padding=(14, 7), font=(BODY, 12))
+    style.map("Ace.TNotebook.Tab", background=[("selected", ORANGE), ("active", LINE)],
+              foreground=[("selected", "#211722")], expand=[("selected", (0, 0, 0, 0))])
     style.map("TButton", background=[("active", BG)], foreground=[("disabled", MUTED)])
     style.configure("AceFiles.Treeview", background=BG, fieldbackground=BG, foreground=INK,
                     borderwidth=0, bordercolor=BG, lightcolor=BG, darkcolor=BG, rowheight=29, font=(BODY, 11))
