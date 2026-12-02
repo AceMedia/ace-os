@@ -101,7 +101,7 @@ efi_partition="${prefix}1"
 root_partition="${prefix}2"
 [[ -b "$efi_partition" && -b "$root_partition" ]]
 mkfs.vfat -F 32 -n ACE_EFI "$efi_partition"
-mkfs.ext4 -q -L ACE_OS_ROOT "$root_partition"
+mkfs.ext4 -F -q -L ACE_OS_ROOT "$root_partition"
 
 stage 'Copying the Ace system'
 mount -t ext4 "$root_partition" "$target"

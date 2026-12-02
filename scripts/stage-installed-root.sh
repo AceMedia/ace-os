@@ -129,7 +129,11 @@ if [[ -n "$physical" ]]; then
     esp=$(dirname "$(dirname "$(dirname "$efi")")")
     install -Dm644 /opt/ace-os/install-efi/shimx64.efi "$efi"
     install -m644 /opt/ace-os/install-efi/grubx64.efi "$(dirname "$efi")/grubx64.efi"
-    for location in "$esp/EFI/BOOT" "$esp/EFI/debian"; do
+    # Debian's signed media GRUB probes /.disk/info and /boot/grub; the installed
+    # variant probes EFI/debian. Both hand off to the same UUID-pinned root.
+    install -d "$esp/.disk"
+    printf 'Ace OS installed boot partition\n' >"$esp/.disk/info"
+    for location in "$esp/EFI/BOOT" "$esp/EFI/debian" "$esp/boot/grub"; do
         install -d "$location"
         printf 'search --no-floppy --fs-uuid --set=root %s\nset prefix=($root)/boot/grub\nconfigfile $prefix/grub.cfg\n' "$root_uuid" >"$location/grub.cfg"
     done
