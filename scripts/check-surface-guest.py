@@ -98,7 +98,7 @@ class Guest:
             if phrase.casefold() in normal:
                 print(f"{self.phase}: visible {phrase}", flush=True)
                 return
-            if "installation stopped" in normal:
+            if any(error in normal for error in ("installation stopped", "your password is incorrect")):
                 break
             time.sleep(4)
         raise RuntimeError(f"{self.phase}: did not see {phrase}. Last screen: {text[-1500:]}")
@@ -115,8 +115,8 @@ class Guest:
             time.sleep(.08)
 
     def key(self, value):
-        self.send("send-key", keys=[{"type": "qcode", "data": key} for key in value.split("+")], **{"hold-time": 30})
-        time.sleep(.08)
+        self.send("send-key", keys=[{"type": "qcode", "data": key} for key in value.split("+")], **{"hold-time": 60})
+        time.sleep(.14)
 
     def type(self, value):
         for char in value:
@@ -179,10 +179,11 @@ with tempfile.TemporaryDirectory(prefix="ace-install-qa-") as tmp:
     guest = Guest(folder, "installed")
     try:
         guest.wait_screen("log in", layout="6")
+        guest.click(620, 359)
         guest.type(username)
-        guest.key("tab")
+        guest.click(620, 400)
         guest.type(password)
-        guest.key("ret")
+        guest.click(711, 446)
         time.sleep(12)
         # The desktop's taskbar only exists after the application session starts.
         guest.click(21, 780)
@@ -231,10 +232,11 @@ with tempfile.TemporaryDirectory(prefix="ace-install-qa-") as tmp:
         updated = Guest(folder, "updated")
         try:
             updated.wait_screen("log in", layout="6")
+            updated.click(620, 359)
             updated.type(username)
-            updated.key("tab")
+            updated.click(620, 400)
             updated.type(password)
-            updated.key("ret")
+            updated.click(711, 446)
             time.sleep(15)
             updated.click(21, 780)
             updated.wait_screen("search apps and tools", 120)
