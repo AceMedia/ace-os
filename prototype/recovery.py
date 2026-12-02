@@ -58,19 +58,23 @@ def execute(action):
         return
     source = choices.get(fields["source"].get(), "")
     destination = choices.get(fields["destination"].get(), "")
-    if (action in ("browse", "backup") and not source or
+    if (action in ("browse", "backup", "check") and not source or
             action in ("backup", "verify") and not destination):
         status.set("Select the required drives first.")
         return
     if action == "backup" and source == destination:
         status.set("Choose a different disk for the backup.")
         return
+    if action == "check" and " · ext4 · " not in fields["source"].get():
+        status.set("Choose an unmounted ext4 source for this check.")
+        return
     for button in buttons:
         button.configure(state="disabled")
     for field in fields.values():
         field.configure(state="disabled")
     status.set({"browse": "Reading source…", "backup": "Copying and checking files…",
-                "verify": "Checking backup…", "devices": "Detecting drives…"}[action])
+                "verify": "Checking backup…", "devices": "Detecting drives…",
+                "check": "Checking ext4 read-only…"}[action])
 
     def worker():
         try:
@@ -120,6 +124,11 @@ def receive():
                 field.set(current or (labels[0] if len(labels) == 1 else ""))
             listing.delete(0, "end")
             status.set("Choose drives, then browse, copy or verify.")
+        elif action == "check":
+            listing.delete(0, "end")
+            for line in output.splitlines():
+                listing.insert("end", line)
+            status.set("Read-only ext4 check passed." if ok else "The check reported an issue. See the output below.")
         elif ok and action == "browse":
             listing.delete(0, "end")
             for line in output.splitlines():
@@ -131,7 +140,8 @@ def receive():
 
 
 for title, action, key in (("Refresh", "devices", "r"), ("Browse files", "browse", "b"),
-                           ("Copy and verify", "backup", "c"), ("Verify backup", "verify", "v")):
+                           ("Copy and verify", "backup", "c"), ("Verify backup", "verify", "v"),
+                           ("Check ext4 read-only", "check", "e")):
     button = tk.Button(row, text=title, command=lambda name=action: execute(name),
                        bg=ORANGE if action == "backup" else PANEL,
                        fg=BG if action == "backup" else INK, font=(FONT, 14), padx=12, pady=5)

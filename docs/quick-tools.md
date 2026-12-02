@@ -14,3 +14,9 @@ The VM build uses two disposable virtual disks and runs these commands automatic
 Graphical VM result: selected Recovery - back up Windows files in GRUB, detected the synthetic NTFS and ext4 drives, listed both files using Browse, copied using Copy and verify, then verified again using Verify backup. The host confirmed both output files and the source image SHA-256 remained unchanged. The same ISO was separately booted without the recovery disks, through the normal entry and setup, into Desktop Layout.
 
 Use the Recovery VM launcher to reopen the completed fixture for browse and verify. The existing Ace-Backup is preserved. To rerun the copy with a clean destination, build a new disposable fixture directory with scripts/build-recovery-vm.sh. The graphical broker is available in Recovery mode and accepts operations only from the live session user. Real drive support, installation, repair and broader diagnostics are not validated by this test.
+
+The graphical Recovery screen also offers **Check ext4 read-only** for an
+unmounted source. The CLI equivalent is
+`/opt/ace-os/quick_tools.py check --source /dev/DEVICE`. This runs the ext4
+metadata check without mounting the drive or applying fixes. A successful
+check is separate from backup verification or a hardware health test.

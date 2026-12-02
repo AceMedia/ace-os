@@ -71,15 +71,27 @@ def interrupt(_signal, _frame):
     raise KeyboardInterrupt
 
 
+def check_ext4(path):
+    result = subprocess.run(["e2fsck", "-f", "-n", str(path)], stdin=subprocess.DEVNULL,
+                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    print(result.stdout, end="")
+    print("Read-only ext4 check passed." if result.returncode == 0
+          else f"Read-only ext4 check returned status {result.returncode}.")
+    return result.returncode
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("devices", "browse", "backup", "verify"))
+    parser.add_argument("action", choices=("devices", "browse", "backup", "verify", "check"))
     parser.add_argument("--source")
     parser.add_argument("--destination")
     args = parser.parse_args()
     if args.action == "devices":
         print(run("lsblk", "-o", "PATH,SIZE,MODEL,FSTYPE,LABEL,RO,MOUNTPOINTS"))
         return
+    if args.action == "check":
+        source = disk(args.source, ("ext4",))
+        raise SystemExit(check_ext4(source[0]))
     source = disk(args.source, ("ntfs", "ext4")) if args.action in ("browse", "backup") else None
     destination = disk(args.destination, ("ext4",)) if args.action in ("backup", "verify") else None
     if source and destination and source[1] == destination[1]:

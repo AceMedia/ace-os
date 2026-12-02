@@ -16,10 +16,10 @@ try:
     if action == "devices":
         command = ["lsblk", "-Jpo", "PATH,SIZE,TYPE,FSTYPE,LABEL,RO,MOUNTPOINTS"]
     else:
-        if action not in ("browse", "backup", "verify"):
+        if action not in ("browse", "backup", "verify", "check"):
             raise ValueError("Unknown action")
         command = ["/opt/ace-os/quick_tools.py", action]
-        if action in ("browse", "backup"):
+        if action in ("browse", "backup", "check"):
             command.extend(["--source", source])
         if action in ("backup", "verify"):
             command.extend(["--destination", destination])

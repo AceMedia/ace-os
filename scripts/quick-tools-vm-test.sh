@@ -11,6 +11,10 @@ done
 [[ $(blockdev --getro "$source") == 1 ]]
 before=$(sha256sum "$source")
 "$tool" devices
+if [[ $(lsblk -dnro FSTYPE "$source") == ext4 ]]; then
+    "$tool" check --source "$source"
+    [[ $(sha256sum "$source") == "$before" ]]
+fi
 "$tool" browse --source "$source" | tee /run/ace-browse.txt
 grep -Fx '"Family photos.txt"' /run/ace-browse.txt
 grep -Fx '"Notes.txt"' /run/ace-browse.txt
