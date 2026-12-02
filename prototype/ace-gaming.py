@@ -61,11 +61,34 @@ def install_nexus(data):
     return target
 
 
+def start_session(data):
+    if not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
+        raise ValueError("Open a graphical Ace desktop before starting Gaming Mode.")
+    gamescope, steam = (shutil.which(name) for name in ("gamescope", "steam"))
+    if not gamescope or not steam:
+        raise ValueError("Gaming Mode needs Gamescope and Steam.")
+    with (data / "session.lock").open("a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise ValueError("Gaming Mode is already running.") from None
+        running = subprocess.run(["pgrep", "-u", str(os.geteuid()), "-x", "steam"],
+                                 stdout=subprocess.DEVNULL, check=False)
+        if running.returncode == 0:
+            raise ValueError("Exit desktop Steam before starting Gaming Mode.")
+        if running.returncode != 1:
+            raise ValueError("Could not check whether desktop Steam is running.")
+        subprocess.run([gamescope, "-f", "-e", "--", steam, "-gamepadui"], check=True)
+
+
 def main(action):
     if os.geteuid() == 0:
         raise ValueError("Run gaming setup as your desktop user.")
     data = Path.home() / ".local/share/ace-os/gaming"
     data.mkdir(parents=True, exist_ok=True)
+    if action == "session":
+        start_session(data)
+        return
     with (data / "setup.lock").open("w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         if action == "ge-proton":
@@ -90,8 +113,8 @@ def main(action):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2 or sys.argv[1] not in {"steam", "valve", "ge-proton", "nexus"}:
-        raise SystemExit("Usage: ace-gaming.py {steam|valve|ge-proton|nexus}")
+    if len(sys.argv) != 2 or sys.argv[1] not in {"steam", "valve", "ge-proton", "nexus", "session"}:
+        raise SystemExit("Usage: ace-gaming.py {steam|valve|ge-proton|nexus|session}")
     try:
         main(sys.argv[1])
     except (OSError, ValueError, tarfile.TarError, subprocess.SubprocessError) as error:

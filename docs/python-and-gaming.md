@@ -105,3 +105,14 @@ browser graphics settings at their defaults for the first run and record the
 browser version, driver and adapter alongside the results. A VM or software
 adapter can pass these compatibility checks. Compare game performance and
 hardware acceleration separately on each target device.
+
+## Gamescope session preview
+
+On an Ace desktop with Steam and Gamescope available, exit desktop Steam and
+run `python3 /opt/ace-os/ace-gaming.py session`. This opens Steam Big Picture
+fullscreen in a nested Gamescope session. Quit Steam from Big Picture to
+return to Ace. The launcher leaves a running desktop Steam session alone.
+
+I still need to test this with a real GPU, controller, sound and a Steam game
+using Proton. [Valve's Gamescope documentation](https://github.com/ValveSoftware/gamescope)
+covers the nested compositor and graphics requirements.
