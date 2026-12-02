@@ -11,6 +11,7 @@ xorriso -osirrox on -indev "$base" -extract /live/filesystem.squashfs base.sqfs 
 unsquashfs -processors 8 -d root base.sqfs
 systemctl --root=root enable getty@tty3.service
 install -m644 "$repo"/prototype/{shell,setup,ace-gaming}.py root/opt/ace-os/
+install -Dm644 "$repo/scripts/70-ace-type-cover.conf" root/etc/X11/xorg.conf.d/70-ace-type-cover.conf
 install -d root/opt/ace-os/desktop
 install -m644 "$repo"/prototype/desktop/*.py root/opt/ace-os/desktop/
 install -m644 "$repo"/prototype/desktop/browser-graphics.html root/opt/ace-os/desktop/

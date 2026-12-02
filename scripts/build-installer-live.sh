@@ -13,6 +13,7 @@ unsquashfs -processors 8 -d root base.sqfs
 sh "$repo/prototype/ace-info" --login-banner >root/etc/issue
 # The installer can start the live desktop. Stage both entry points and their
 # shared Python modules together when using an earlier intermediate ISO.
+install -Dm644 "$repo/scripts/70-ace-type-cover.conf" root/etc/X11/xorg.conf.d/70-ace-type-cover.conf
 install -d root/opt/ace-os/desktop
 install -m644 "$repo"/prototype/{installer,installer_backend,install_profiles,setup,shell}.py root/opt/ace-os/
 install -m644 "$repo"/prototype/desktop/{*.py,browser-graphics.html} root/opt/ace-os/desktop/
