@@ -1,5 +1,6 @@
 """Read-only previews and archive browsing for Ace Files."""
 from base64 import b64encode
+import os
 from pathlib import Path, PurePosixPath
 import queue
 import shutil
@@ -35,8 +36,20 @@ def image_dimensions(data):
 
 
 
-def render_pdf(data):
-    return subprocess.run(["pdftoppm", "-f", "1", "-l", "1", "-scale-to", "640",
+def pdf_page_count(data):
+    details = subprocess.run(["pdfinfo", "-"], input=data, capture_output=True,
+                             timeout=15, check=True, env={**os.environ, "LC_ALL": "C"}).stdout
+    for line in details.splitlines():
+        if line.startswith(b"Pages:"):
+            count = int(line.partition(b":")[2])
+            if count > 0:
+                return count
+    raise ValueError("Could not read the PDF page count.")
+
+
+def render_pdf(data, page=1):
+    number = str(page)
+    return subprocess.run(["pdftoppm", "-f", number, "-l", number, "-scale-to", "640",
                            "-singlefile", "-png", "-"], input=data, capture_output=True,
                           timeout=15, check=True).stdout
 
@@ -57,27 +70,55 @@ def render_media(data, suffix):
     return subprocess.run(args, input=data, capture_output=True, timeout=15, check=True).stdout
 
 
-def rendered_preview(window, read, render_image, heading, package):
+def rendered_preview(window, read, render_image, heading, package, paginated=False):
     result = queue.SimpleQueue()
+    data = None
+    count = None
+    number = 1
+    poll = None
+    if paginated:
+        controls = tk.Frame(window, bg=t.PANEL)
+        controls.pack(fill="x")
+        previous = tk.Button(controls, text="Previous", command=lambda: start(number - 1))
+        previous.pack(side="left")
+        following = tk.Button(controls, text="Next", command=lambda: start(number + 1))
+        following.pack(side="right")
+        page_info = tk.Label(controls, bg=t.PANEL, fg=t.INK)
+        page_info.pack()
     label = tk.Label(window, text=heading, bg=t.BG, fg=t.INK)
-    label.pack(fill="both", expand=True)
+    label.pack(fill="x")
+    canvas = tk.Canvas(window, bg=t.BG, highlightthickness=0)
+    scrollbar = ttk.Scrollbar(window, command=canvas.yview)
+    scrollbar.pack(side="right", fill="y")
+    canvas.pack(fill="both", expand=True)
+    canvas.configure(yscrollcommand=scrollbar.set)
+    page_item = canvas.create_image(0, 0, anchor="n")
+    canvas.bind("<Configure>", lambda event: canvas.coords(page_item, event.width // 2, 0))
+    canvas.bind("<Button-4>", lambda _: canvas.yview_scroll(-3, "units"))
+    canvas.bind("<Button-5>", lambda _: canvas.yview_scroll(3, "units"))
 
-    def render():
+    def render(target):
+        nonlocal data, count
         try:
-            data = read(RENDER_LIMIT + 1)
-            if len(data) > RENDER_LIMIT:
-                raise ValueError("This preview is limited to 32 MiB.")
-            result.put(render_image(data))
+            if data is None:
+                document = read(RENDER_LIMIT + 1)
+                if len(document) > RENDER_LIMIT:
+                    raise ValueError("This preview is limited to 32 MiB.")
+                data = document
+            if paginated:
+                if count is None:
+                    count = pdf_page_count(data)
+                result.put(render_image(data, target))
+            else:
+                result.put(render_image(data))
         except (OSError, ValueError, RuntimeError, subprocess.SubprocessError, zipfile.BadZipFile, tarfile.TarError) as error:
             result.put(error)
 
-    poll = None
-
-    def show():
-        nonlocal poll
+    def show(target):
+        nonlocal poll, number
         poll = None
         if result.empty():
-            poll = window.after(80, show)
+            poll = window.after(80, show, target)
             return
         picture = result.get()
         if isinstance(picture, Exception):
@@ -85,31 +126,38 @@ def rendered_preview(window, read, render_image, heading, package):
             if isinstance(picture, FileNotFoundError):
                 message = f"Install {package} to render this preview."
             label.configure(text=message)
+        else:
+            try:
+                window.picture = tk.PhotoImage(master=window, data=b64encode(picture))
+                canvas.itemconfigure(page_item, image=window.picture)
+                canvas.configure(scrollregion=(0, 0, window.picture.width(), window.picture.height()))
+                canvas.yview_moveto(0)
+                label.configure(text="")
+                number = target
+            except tk.TclError:
+                label.configure(text="Could not render this preview.")
+        if paginated and count is not None:
+            page_info.configure(text=f"Page {number} of {count}")
+            previous.configure(state="normal" if number > 1 else "disabled")
+            following.configure(state="normal" if number < count else "disabled")
+
+    def start(target):
+        nonlocal poll
+        if poll is not None or target < 1 or (count is not None and target > count):
             return
-        try:
-            window.picture = tk.PhotoImage(master=window, data=b64encode(picture))
-        except tk.TclError:
-            label.configure(text="Could not render this preview.")
-            return
-        label.destroy()
-        canvas = tk.Canvas(window, bg=t.BG, highlightthickness=0)
-        scrollbar = ttk.Scrollbar(window, command=canvas.yview)
-        scrollbar.pack(side="right", fill="y")
-        canvas.pack(fill="both", expand=True)
-        canvas.configure(yscrollcommand=scrollbar.set,
-                         scrollregion=(0, 0, window.picture.width(), window.picture.height()))
-        page = canvas.create_image(0, 0, anchor="n", image=window.picture)
-        canvas.bind("<Configure>", lambda event: canvas.coords(page, event.width // 2, 0))
-        canvas.bind("<Button-4>", lambda _: canvas.yview_scroll(-3, "units"))
-        canvas.bind("<Button-5>", lambda _: canvas.yview_scroll(3, "units"))
+        if paginated:
+            previous.configure(state="disabled")
+            following.configure(state="disabled")
+            label.configure(text=f"Rendering PDF page {target}…")
+        threading.Thread(target=render, args=(target,), daemon=True).start()
+        poll = window.after(80, show, target)
 
     def stop_polling(event):
         if event.widget is window and poll is not None:
             window.after_cancel(poll)
 
     window.bind("<Destroy>", stop_polling, add="+")
-    threading.Thread(target=render, daemon=True).start()
-    poll = window.after(80, show)
+    start(1)
 
 
 def preview(parent, name, size, read=None, kind="File"):
@@ -128,7 +176,7 @@ def preview(parent, name, size, read=None, kind="File"):
     suffix = PurePosixPath(name).suffix.casefold()
     try:
         if read is not None and suffix == ".pdf":
-            rendered_preview(window, read, render_pdf, "Rendering PDF page 1…", "poppler-utils")
+            rendered_preview(window, read, render_pdf, "Rendering PDF page 1…", "poppler-utils", paginated=True)
         elif read is not None and suffix in MEDIA_SUFFIXES:
             heading = "Rendering waveform from the first 10 seconds…" if suffix in AUDIO_SUFFIXES else "Rendering first frame…"
             rendered_preview(window, read, lambda data: render_media(data, suffix), heading, "ffmpeg")
