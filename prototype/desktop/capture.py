@@ -1,5 +1,6 @@
 """Taskbar screenshot and silent screen recording controls for the X11 desktop."""
 import atexit
+from contextlib import suppress
 from datetime import datetime
 import errno
 from hashlib import sha256
@@ -71,6 +72,19 @@ def publish_capture(pending, destination):
                 destination.unlink(missing_ok=True)
                 raise
 
+def finish_capture(code, pending, destination, errors):
+    with errors:
+        errors.seek(0)
+        message = errors.read(4096).decode(errors="replace").strip()
+    try:
+        if code != 0 or not pending.is_file() or pending.stat().st_size == 0:
+            raise OSError(message.splitlines()[-1] if message else "No capture data was written.")
+        # Publish only complete files, without replacing an existing capture.
+        publish_capture(pending, destination)
+    finally:
+        pending.unlink(missing_ok=True)
+
+
 
 class Capture:
     def __init__(self, desktop, appearance, button):
@@ -79,7 +93,6 @@ class Capture:
         self.button = button
         self.capture_icon = button.image
         self.process = None
-        self.pending = None
         self.recording = False
         self.stopping = False
         self.menu = tk.Menu(button, tearoff=False)
@@ -194,50 +207,43 @@ class Capture:
                                                 stdout=subprocess.DEVNULL, stderr=errors)
                 self.errors = os.fdopen(os.dup(errors.fileno()), "rb")
             self.pending = pending
+            self.destination = destination
             self.recording = recording
             self.stopping = False
             if recording:
                 self.button.configure(image="", text="■ REC", width=0)
                 self.desktop.ace_status.set("Screen recording started. Press REC to stop.")
-            self.desktop.after(150, self.check, pending, destination)
+            self.desktop.after(150, self.check)
         except (OSError, subprocess.SubprocessError) as error:
             self.desktop.ace_status.set(f"Could not start screen capture. {error}")
 
-    def stop(self):
+    def request_stop(self):
         try:
             self.process.stdin.write(b"q\n")
             self.process.stdin.flush()
-        except (BrokenPipeError, OSError):
+        except OSError:
             pass
+
+    def stop(self):
+        self.request_stop()
         self.stopping = True
         self.button.configure(text="Saving")
 
-    def check(self, pending, destination):
+    def check(self):
         code = self.process.poll()
         if code is None:
-            self.desktop.after(150, self.check, pending, destination)
+            self.desktop.after(150, self.check)
             return
-        self.process.stdin.close()
+        with suppress(OSError):
+            self.process.stdin.close()
         self.process = None
         self.recording = self.stopping = False
         self.button.configure(image=self.capture_icon, text="Capture", width=36)
-        with self.errors as errors:
-            errors.seek(0)
-            message = errors.read(4096).decode(errors="replace").strip()
         try:
-            if code != 0 or not pending.is_file() or pending.stat().st_size == 0:
-                raise OSError(message.splitlines()[-1] if message else "No capture data was written.")
-            # Publish only complete files, without replacing an existing capture.
-            publish_capture(pending, destination)
-            self.desktop.ace_status.set(f"Saved {destination}")
+            finish_capture(code, self.pending, self.destination, self.errors)
+            self.desktop.ace_status.set(f"Saved {self.destination}")
         except OSError as error:
             self.desktop.ace_status.set(f"Could not save screen capture. {error}")
-        finally:
-            try:
-                pending.unlink(missing_ok=True)
-            except OSError:
-                pass
-            self.pending = None
 
     def stop_on_exit(self):
         if self.listener is not None:
@@ -245,17 +251,23 @@ class Capture:
             self.path.unlink(missing_ok=True)
         if self.process is None:
             return
+        # Let FFmpeg write the container trailer before the desktop goes away.
+        if self.recording and not self.stopping and self.process.poll() is None:
+            self.request_stop()
         try:
-            self.process.terminate()
-            self.process.wait(timeout=2)
-        except (OSError, subprocess.TimeoutExpired):
+            code = self.process.wait(timeout=2)
+        except subprocess.TimeoutExpired:
             self.process.kill()
-            self.process.wait()
-        if self.pending is not None:
-            try:
-                self.pending.unlink(missing_ok=True)
-            except OSError:
-                pass
+            code = self.process.wait()
+        finally:
+            with suppress(OSError):
+                self.process.stdin.close()
+        try:
+            finish_capture(code, self.pending, self.destination, self.errors)
+        except OSError as error:
+            print(f"Could not save screen capture during shutdown. {error}", file=sys.stderr)
+        finally:
+            self.process = None
 
 
 if __name__ == "__main__" and len(sys.argv) == 2 and sys.argv[1] in ("screenshot", "record"):
