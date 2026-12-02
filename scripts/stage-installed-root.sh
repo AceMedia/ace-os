@@ -11,14 +11,31 @@ efi=$6
 profile=${7:-full}
 [[ "$profile" == console || "$profile" == light || "$profile" == full ]]
 install -d "$target/boot/grub" "$target/boot/efi" "$target/etc/ace-os" "$(dirname "$efi")"
-if [[ "$profile" == console ]]; then
+account=${ACE_INSTALL_ACCOUNT:-ace}
+physical=${ACE_INSTALL_IDENTITY:-}
+if [[ -n "$physical" ]]; then
+    kernels=("$target"/boot/vmlinuz-*)
+    [[ ${#kernels[@]} == 1 && -s ${kernels[0]} ]]
+    kernel=${kernels[0]##*/vmlinuz-}
+    [[ -d "$target/lib/modules/$kernel" ]]
+    # Build against the installed system, independent of the installer USB and its network.
+    install -d "$target/etc/initramfs-tools/conf.d"
+    printf 'MODULES=most\n' >"$target/etc/initramfs-tools/conf.d/ace-storage"
+    printf 'RESUME=none\n' >"$target/etc/initramfs-tools/conf.d/resume"
+    unshare --mount --propagation private bash -eu -c '
+        t=$1
+        for fs in dev proc sys; do mount --rbind "/$fs" "$t/$fs"; done
+        chroot "$t" depmod "$2"
+        chroot "$t" mkinitramfs -o "/boot/initrd.img-$2" "$2"
+    ' _ "$target" "$kernel"
+elif [[ "$profile" == console ]]; then
     install -m644 "$target"/boot/vmlinuz-* "$target/boot/ace-vmlinuz"
     install -m644 "$target"/boot/initrd.img-* "$target/boot/ace-initrd.img"
 else
     install -m644 "$live"/vmlinuz-* "$target/boot/ace-vmlinuz"
     install -m644 "$live"/initrd.img-* "$target/boot/ace-initrd.img"
 fi
-install -m644 "$brand"/{ace-theme.txt,ace.pf2,ace.png} "$target/boot/grub/"
+if [[ -z "$physical" ]]; then install -m644 "$brand"/{ace-theme.txt,ace.pf2,ace.png} "$target/boot/grub/"; fi
 touch "$target/etc/ace-os/installed-vm"
 printf 'ace-os\n' >"$target/etc/hostname"
 printf '127.0.0.1 localhost\n127.0.1.1 ace-os\n::1 localhost ip6-localhost\n' >"$target/etc/hosts"
@@ -26,7 +43,18 @@ groups=
 if [[ "$profile" != console ]]; then
     groups=audio,video,input,render,netdev
 fi
-bash "$(dirname "$0")/provision-local-user.sh" "$target" ace "$groups"
+if [[ -n "$physical" ]]; then
+    groups=${groups:+$groups,}sudo
+    bash "$(dirname "$0")/provision-local-user.sh" "$target" "$account" "$groups" password
+    touch "$target/etc/ace-os/installed"
+    rm -f "$target"/etc/lightdm/lightdm.conf.d/50-ace.conf
+    if [[ "$profile" != console ]]; then
+        printf '[Seat:*]\nuser-session=openbox\n' >"$target/etc/lightdm/lightdm.conf.d/50-ace.conf"
+    fi
+    : >"$target/etc/machine-id"
+else
+    bash "$(dirname "$0")/provision-local-user.sh" "$target" ace "$groups"
+fi
 systemctl --root="$target" mask ssh.service ssh.socket
 printf '%s\n' "$profile" >"$target/etc/ace-os/install-profile"
 terminal_source="$(dirname "$0")"
@@ -47,15 +75,17 @@ if [[ "$profile" == console ]]; then
         chmod -x "$target/etc/update-motd.d/10-uname"
     fi
     : >"$target/etc/motd"
+    if [[ -z "$physical" ]]; then
     install -d "$target/etc/systemd/system/getty@tty1.service.d"
     cat >"$target/etc/systemd/system/getty@tty1.service.d/ace-vm.conf" <<'EOF'
 [Service]
 ExecStart=
 ExecStart=-/sbin/agetty --autologin ace --noclear %I $TERM
 EOF
+    fi
 elif [[ "$profile" == light ]]; then
-    chroot "$target" runuser -u ace -- mkdir -p /home/ace/.config/ace-os
-    printf 'Lightweight\n' | chroot "$target" runuser -u ace -- tee /home/ace/.config/ace-os/layout >/dev/null
+    chroot "$target" runuser -u "$account" -- mkdir -p "/home/$account/.config/ace-os"
+    printf 'Lightweight\n' | chroot "$target" runuser -u "$account" -- tee "/home/$account/.config/ace-os/layout" >/dev/null
 fi
 if [[ "$profile" != console ]]; then
     systemctl --root="$target" enable getty@tty3.service
@@ -94,6 +124,26 @@ fi
 splash=
 if [[ "$profile" != console && -f "$target/usr/bin/plymouth" ]]; then
     splash='splash plymouth.ignore-serial-consoles'
+fi
+if [[ -n "$physical" ]]; then
+    esp=$(dirname "$(dirname "$(dirname "$efi")")")
+    install -Dm644 /opt/ace-os/install-efi/shimx64.efi "$efi"
+    install -m644 /opt/ace-os/install-efi/grubx64.efi "$(dirname "$efi")/grubx64.efi"
+    for location in "$esp/EFI/BOOT" "$esp/EFI/debian"; do
+        install -d "$location"
+        printf 'search --no-floppy --fs-uuid --set=root %s\nset prefix=($root)/boot/grub\nconfigfile $prefix/grub.cfg\n' "$root_uuid" >"$location/grub.cfg"
+    done
+    cat >"$target/boot/grub/grub.cfg" <<EOF
+search --no-floppy --fs-uuid --set=root $root_uuid
+set timeout=3
+menuentry 'Ace AIO OS' {
+    linux /vmlinuz root=UUID=$root_uuid rw quiet $splash console=ttyS0,115200 console=tty0
+    initrd /initrd.img
+}
+EOF
+    ln -sfn "boot/vmlinuz-$kernel" "$target/vmlinuz"
+    ln -sfn "boot/initrd.img-$kernel" "$target/initrd.img"
+    exit 0
 fi
 cat >"$target/boot/grub/grub.cfg" <<EOF
 insmod part_gpt
