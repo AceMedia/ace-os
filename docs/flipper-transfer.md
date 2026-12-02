@@ -6,6 +6,14 @@ Use the Ace **UEFI USB image** and its matching SHA-256 from the build you inten
 
 I use **Mass Storage** from the official Flipper catalogue. Its existing-image picker opens a prepared disk image directly. The catalogue selects a build for the connected device. On official F7 firmware 1.5.1 I staged Mass Storage 1.5, API 88.2, as `apps/USB/mass_storage.fap`. I keep the upstream source and licence with my copy of the app. [Official app](https://lab.flipper.net/apps/mass_storage) · [Corresponding source](https://github.com/flipperdevices/flipperzero-good-faps/tree/55328b486971e49078a955a7c086e4463fa6843b/mass_storage)
 
+## Identify an app I already have
+
+I can inspect a local copy or a file on a mounted card before deciding whether to keep a firmware-specific build.
+
+    py -3 scripts/flipper-fap-info.py .\Flipper-staging\apps\USB\mass_storage.fap
+
+The JSON report gives the embedded display name, app version, hardware target, SDK API, ARM EABI version and whole-file SHA-256. The Flipper manifest contains a display name that different builds can share. It has no catalogue app ID or publisher signature. I compare the whole-file digest with a trusted release to identify an exact build. Firmware-specific imports and hardware behaviour still need a separate check. The stock install and audit commands continue to require a pinned catalogue digest. [Flipper manifest format](https://github.com/flipperdevices/flipperzero-firmware/blob/1.5.1/scripts/fbt/elfmanifest.py)
+
 ## With a microSD reader
 
 I can run the whole preparation against a normal directory on my PC. These commands also work with a mounted microSD directory. The `--api` value is the Flipper firmware API. I use the matching SDK build from the official F7 catalogue. The example below uses API 88.2.
