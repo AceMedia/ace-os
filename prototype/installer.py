@@ -523,7 +523,15 @@ def main():
             if kind == "disks":
                 choices.clear()
                 for disk in payload:
-                    name = f'{disk["path"]}  ·  {disk["size"] / 1024**3:,.1f} GiB  ·  {disk.get("model") or disk["serial"]}'
+                    name = f'{disk["path"]}  ·  {disk["size"] / 1024**3:,.1f} GiB'
+                    model = disk.get("model") or disk.get("serial")
+                    if model:
+                        name += f"  ·  {model}"
+                    if disk.get("windows_possible"):
+                        name += "  ·  Windows-compatible partitions"
+                    elif disk.get("partitions"):
+                        count = len(disk["partitions"])
+                        name += f"  ·  {count} {'partition' if count == 1 else 'partitions'}"
                     choices[name] = disk
                 picker.configure(values=list(choices), state="readonly" if choices else "disabled")
                 selection.set(next(iter(choices)) if len(choices) == 1 and "identity" not in payload[0] else "")

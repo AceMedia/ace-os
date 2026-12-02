@@ -69,6 +69,7 @@ def check(root):
     picker.event_generate('<<ComboboxSelected>>')
     root.update()
     assert disk['model'] in picker.get() and 'GiB' in picker.get()
+    assert 'Windows-compatible partitions' in picker.get()
     iga = next(x for x in items if isinstance(x, tk.Checkbutton) and x['text'].startswith('IGA'))
     assert root.getboolean(root.getvar(iga['variable']))
     iga.invoke()
