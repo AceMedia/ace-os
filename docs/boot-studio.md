@@ -1,0 +1,32 @@
+# Ace Boot Studio
+
+Run Boot Studio on Windows, Linux or macOS to assemble an image for another computer. Select the target hardware, choose the boot modes, then choose the release files and a new output filename. The tool verifies the source files and writes an image, a SHA-256 sidecar and a build manifest.
+
+The [Surface Wi-Fi preview](https://github.com/AceMedia/ace-os/releases/tag/surface-preview-0a4b915) includes `Ace-Surface-WiFi.img`. The mini needs network access at boot. The full desktop needs a separate full Ace ISO. Board profiles need their matching board release manifest and media.
+
+## Run from source
+
+Use Python 3.11 or newer with Tk. On Debian or Ubuntu, install the distribution's `python3-tk` and `python3-venv` packages. From the repository root, create a virtual environment, activate it and run:
+
+```sh
+python -m venv .venv
+# POSIX shells
+. .venv/bin/activate
+# Windows PowerShell
+# .\.venv\Scripts\Activate.ps1
+python -m pip install -r scripts/requirements-boot-studio-media.txt
+python scripts/boot_studio.py
+```
+
+Use `--mini PATH` or `--full PATH` to prefill release inputs. For a different release, enter its published SHA-256 on the Image sources screen. To write a verified output to USB, use the optional [native Imager handoff](boot-studio-writer.md).
+
+## Build a native application
+
+Build on the target operating system and architecture with the same Python environment. The spec includes the project logo and filesystem plugins.
+
+```sh
+python -m pip install PyInstaller==6.22.3
+python -m PyInstaller --noconfirm scripts/boot-studio.spec
+```
+
+On Windows, launch `dist/Ace Boot Studio.exe`. On Linux, run `dist/Ace Boot Studio` in a graphical session. On macOS, open `dist/Ace Boot Studio.app`. The macOS recipe produces a local unsigned build.
