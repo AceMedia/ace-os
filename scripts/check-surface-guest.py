@@ -281,7 +281,8 @@ with tempfile.TemporaryDirectory(prefix="ace-install-qa-") as tmp:
                             "-loop", "0", str(trace / "start-menu.gif")], check=True)
             updated.console_sign_in()
             updated.wait_screen(f"{username}@ace-os", 45, layout="6")
-            updated.type(f"sudo -S /usr/bin/python3 /tmp/ace-qa-update.py {options.baseline} {options.candidate} readback")
+            updated.type("curl --fail http://10.0.2.2:8088/guest-update.py -o /tmp/ace-qa-update.py && "
+                         f"sudo -S /usr/bin/python3 /tmp/ace-qa-update.py {options.baseline} {options.candidate} readback")
             updated.key("ret")
             time.sleep(2)
             updated.type(password)
