@@ -7,7 +7,7 @@ import subprocess
 import tkinter as tk
 from tkinter import font as tkfont
 
-from . import feedback, notifications, panel_colours, settings, theme as t
+from . import capture, feedback, notifications, panel_colours, settings, theme as t
 from .theme_icon import ThemeIcon
 from .windows import activate, switcher, taskbar
 
@@ -145,7 +145,7 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
     notes = deque(maxlen=30)
     actions = [start]
     tasks = None
-    notice = grip = theme_button = feedback_button = None
+    notice = grip = theme_button = feedback_button = capture_button = None
     if preferences is not None:
         grip = tk.Label(bar, text="⣿", font=(t.BODY, 12), bg=t.PANEL, fg=t.MUTED,
                         cursor="fleur", padx=9, pady=0)
@@ -192,6 +192,12 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
         feedback_button = shortcut("Report Ace feedback", (
             "########", "#......#", "#..##..#", "#..##..#",
             "#......#", "########", "..##....", "..#....."), lambda: feedback.open_feedback(desktop, preferences))
+        capture_button = shortcut("Capture", (
+            "........", "...##...", ".######.", "##....##",
+            "#..##..#", "#..##..#", "##....##", ".######."))
+        media = capture.Capture(desktop, preferences, capture_button)
+        capture_button.configure(command=media.open)
+        root.ace_capture = media
         theme_button = button("Switch theme")
         theme_icon = ThemeIcon(theme_button, t.mode)
         theme_button.configure(image=theme_icon.image, width=36,
@@ -245,7 +251,7 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
 
         pixels.bind("<Configure>", dither)
         dither()
-        for control in [*actions, notice, feedback_button]:
+        for control in [*actions, notice, feedback_button, capture_button]:
             if control is None:
                 continue
             control.configure(bg=surface, fg=ink, activebackground=hover, activeforeground=hover_ink)
@@ -272,6 +278,8 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
             theme_button.configure(bg=surface, fg=ink, activebackground=hover, activeforeground=hover_ink)
             theme_icon.show(t.mode, ink)
             theme_button.pack(side=trailing, fill=cross, **gap)
+        if capture_button is not None:
+            capture_button.pack(side=trailing, fill=cross, **gap)
         if show_feedback:
             feedback_button.pack(side=trailing, fill=cross, **gap)
         if show_notice:
@@ -355,7 +363,10 @@ def reserve(window, bar, appearance, desktop):
                     for child in (menu, notification, getattr(window, "ace_panel_context", None)))
                 near = distances(window.winfo_pointerx(), window.winfo_pointery())[edge]
                 open_before = previous is not None and previous[0] == edge and previous[3] > 3
-                visible = not auto or menu_open or drag is not None or near <= (full if open_before else 3)
+                capture_session = getattr(window, "ace_capture", None)
+                capturing = capture_session is not None and (
+                    capture_session.recording or capture_session.menu.winfo_ismapped())
+                visible = not auto or menu_open or capturing or drag is not None or near <= (full if open_before else 3)
                 depth = full if visible else 3
                 reserved = 0 if auto else full
                 state = (edge, width, height, depth, reserved)

@@ -101,6 +101,13 @@ if ! chroot root dpkg-query -s gir1.2-vte-2.91 >/dev/null 2>&1; then
     chroot root apt-get clean
     : >root/etc/resolv.conf
 fi
+if [[ ! -x root/usr/bin/ffmpeg ]]; then
+    cp -L /etc/resolv.conf root/etc/resolv.conf
+    chroot root apt-get -o APT::Update::Error-Mode=any update
+    chroot root env DEBIAN_FRONTEND=noninteractive apt-get -y --no-install-recommends install ffmpeg
+    chroot root apt-get clean
+    : >root/etc/resolv.conf
+fi
 if [[ ! -x root/usr/bin/pdftoppm ]]; then
     cp -L /etc/resolv.conf root/etc/resolv.conf
     chroot root apt-get -o APT::Update::Error-Mode=any update

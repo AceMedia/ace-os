@@ -1,0 +1,238 @@
+"""Taskbar screenshot and silent screen recording controls for the X11 desktop."""
+import atexit
+from datetime import datetime
+from hashlib import sha256
+import os
+from pathlib import Path
+import re
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import tkinter as tk
+from tkinter import filedialog
+
+from . import theme as t, window_style
+
+
+def socket_path():
+    runtime = Path(os.environ.get("XDG_RUNTIME_DIR") or Path.home() / ".cache" / "ace-os")
+    display = os.environ.get("DISPLAY", "").split(".", 1)[0]
+    name = sha256(display.encode()).hexdigest()[:12]
+    return runtime / f"ace-capture-{name}.sock"
+
+
+def install_shortcuts():
+    config_dir = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+    config = config_dir / "openbox/rc.xml"
+    original = (config if config.is_file() else Path("/etc/xdg/openbox/rc.xml")).read_text()
+    keys = {"Print": "screenshot", "S-Print": "record"}
+    additions = []
+    active = {}
+    for key, action in keys.items():
+        command = f"env PYTHONPATH=/opt/ace-os python3 -m desktop.capture {action}"
+        binding = re.search(rf'<keybind\s+key="{key}"[^>]*>.*?</keybind>', original, re.S)
+        if binding is None:
+            additions.append(f'<keybind key="{key}"><action name="Execute"><command>{command}</command></action></keybind>')
+        if binding is None or command in binding[0]:
+            active[action] = key
+    if additions:
+        contents = original.replace("</keyboard>", "  " + "\n    ".join(additions) + "\n  </keyboard>", 1)
+        if contents == original:
+            return {}
+        window_style.replace_file(config, contents)
+        subprocess.run(["openbox", "--reconfigure"], check=True, timeout=3)
+    return active
+
+
+
+class Capture:
+    def __init__(self, desktop, appearance, button):
+        self.desktop = desktop
+        self.appearance = appearance
+        self.button = button
+        self.capture_icon = button.image
+        self.process = None
+        self.pending = None
+        self.recording = False
+        self.stopping = False
+        self.menu = tk.Menu(button, tearoff=False)
+        self.shortcuts = {}
+        self.listener = None
+        self.path = socket_path()
+        if os.environ.get("ACE_WINDOW_CHROME") == "1":
+            self.enable_shortcuts()
+        atexit.register(self.stop_on_exit)
+
+    def enable_shortcuts(self):
+        listener = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+        try:
+            self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+            if self.path.exists():
+                with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as probe:
+                    try:
+                        probe.connect(str(self.path))
+                    except ConnectionRefusedError:
+                        self.path.unlink()
+                    else:
+                        return
+            listener.bind(str(self.path))
+            self.path.chmod(0o600)
+            listener.setblocking(False)
+            self.desktop.tk.createfilehandler(listener, tk.READABLE, self.on_shortcut)
+            self.listener = listener
+            self.shortcuts = install_shortcuts()
+        except (OSError, subprocess.SubprocessError) as error:
+            self.desktop.ace_status.set(f"Capture shortcuts unavailable. {error}")
+        finally:
+            if self.listener is None:
+                listener.close()
+
+    def on_shortcut(self, listener, _):
+        try:
+            action = listener.recv(32)
+        except BlockingIOError:
+            return
+        if action == b"screenshot":
+            self.start(False)
+        elif action == b"record":
+            if self.recording and not self.stopping:
+                self.stop()
+            elif self.process is None:
+                self.start(True)
+
+    def folder(self, key):
+        saved = self.appearance.values[key]
+        if saved:
+            return Path(saved)
+        category = "PICTURES" if key == "screenshot_folder" else "VIDEOS"
+        tool = shutil.which("xdg-user-dir")
+        if tool:
+            result = subprocess.run([tool, category], capture_output=True,
+                                    text=True, check=False, timeout=2).stdout.strip()
+            if result and Path(result).is_absolute() and Path(result) != Path.home():
+                return Path(result)
+        return Path.home() / category.title()
+
+    def change_folder(self, key):
+        try:
+            destination = filedialog.askdirectory(parent=self.desktop, mustexist=True,
+                                                    initialdir=self.folder(key))
+            if destination:
+                self.appearance.update(key, destination)
+        except (OSError, subprocess.SubprocessError) as error:
+            self.desktop.ace_status.set(f"Could not change capture destination. {error}")
+
+    def open(self):
+        if self.recording and not self.stopping:
+            self.stop()
+            return
+        if self.process is not None:
+            return
+        self.menu.delete(0, "end")
+        self.menu.configure(bg=t.PANEL, fg=t.INK, activebackground=t.ORANGE, activeforeground="#211722")
+        self.menu.add_command(label="Take screenshot", command=lambda: self.start(False),
+                              accelerator="Print" if "screenshot" in self.shortcuts else "")
+        self.menu.add_command(label="Start screen recording", command=lambda: self.start(True),
+                              accelerator="Shift+Print" if "record" in self.shortcuts else "")
+        self.menu.add_separator()
+        self.menu.add_command(label="Screenshot folder…", command=lambda: self.change_folder("screenshot_folder"))
+        self.menu.add_command(label="Recording folder…", command=lambda: self.change_folder("recording_folder"))
+        x, y = self.button.winfo_pointerxy()
+        self.menu.tk_popup(x, y)
+
+    def start(self, recording):
+        if self.process is not None:
+            return
+        ffmpeg = shutil.which("ffmpeg")
+        display = os.environ.get("DISPLAY")
+        if not ffmpeg or not display:
+            self.desktop.ace_status.set("Screen capture needs FFmpeg and an X11 display.")
+            return
+        try:
+            folder = self.folder("recording_folder" if recording else "screenshot_folder")
+            folder.mkdir(parents=True, exist_ok=True)
+            stamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S_%f")
+            suffix = ".mkv" if recording else ".png"
+            destination = folder / (("Recording" if recording else "Screenshot") + f"_{stamp}{suffix}")
+            pending = folder / f".capture-{stamp}{suffix}"
+            width, height = self.desktop.winfo_width(), self.desktop.winfo_height()
+            command = [ffmpeg, "-hide_banner", "-loglevel", "error", "-n", "-f", "x11grab",
+                       "-framerate", "20" if recording else "1", "-video_size", f"{width}x{height}",
+                       "-draw_mouse", "1" if recording else "0", "-i", display]
+            command += (["-vf", "pad=ceil(iw/2)*2:ceil(ih/2)*2", "-an", "-c:v", "libx264", "-preset",
+                         "ultrafast", "-threads", "2", "-pix_fmt", "yuv420p"] if recording
+                        else ["-frames:v", "1", "-update", "1"])
+            with tempfile.TemporaryFile() as errors:
+                self.process = subprocess.Popen([*command, str(pending)], stdin=subprocess.PIPE,
+                                                stdout=subprocess.DEVNULL, stderr=errors)
+                self.errors = os.fdopen(os.dup(errors.fileno()), "rb")
+            self.pending = pending
+            self.recording = recording
+            self.stopping = False
+            if recording:
+                self.button.configure(image="", text="■ REC", width=0)
+                self.desktop.ace_status.set("Screen recording started. Press REC to stop.")
+            self.desktop.after(150, self.check, pending, destination)
+        except (OSError, subprocess.SubprocessError) as error:
+            self.desktop.ace_status.set(f"Could not start screen capture. {error}")
+
+    def stop(self):
+        try:
+            self.process.stdin.write(b"q\n")
+            self.process.stdin.flush()
+        except (BrokenPipeError, OSError):
+            pass
+        self.stopping = True
+        self.button.configure(text="Saving")
+
+    def check(self, pending, destination):
+        code = self.process.poll()
+        if code is None:
+            self.desktop.after(150, self.check, pending, destination)
+            return
+        self.process.stdin.close()
+        self.process = None
+        self.recording = self.stopping = False
+        self.button.configure(image=self.capture_icon, text="Capture", width=36)
+        with self.errors as errors:
+            errors.seek(0)
+            message = errors.read(4096).decode(errors="replace").strip()
+        try:
+            if code != 0 or not pending.is_file() or pending.stat().st_size == 0:
+                raise OSError(message.splitlines()[-1] if message else "No capture data was written.")
+            # Publish only complete files, without replacing an existing capture.
+            os.link(pending, destination)
+            self.desktop.ace_status.set(f"Saved {destination}")
+        except OSError as error:
+            self.desktop.ace_status.set(f"Could not save screen capture. {error}")
+        finally:
+            try:
+                pending.unlink(missing_ok=True)
+            except OSError:
+                pass
+            self.pending = None
+
+    def stop_on_exit(self):
+        if self.listener is not None:
+            self.listener.close()
+            self.path.unlink(missing_ok=True)
+        if self.process is None:
+            return
+        try:
+            self.process.terminate()
+            self.process.wait(timeout=2)
+        except (OSError, subprocess.TimeoutExpired):
+            self.process.kill()
+            self.process.wait()
+        if self.pending is not None:
+            try:
+                self.pending.unlink(missing_ok=True)
+            except OSError:
+                pass
+
+
+if __name__ == "__main__" and len(sys.argv) == 2 and sys.argv[1] in ("screenshot", "record"):
+    with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as client:
+        client.sendto(sys.argv[1].encode(), str(socket_path()))

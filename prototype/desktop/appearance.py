@@ -21,7 +21,8 @@ class Appearance:
                        "taskbar_icons_only": False, "taskbar_colour": "", "dither_density": "Standard",
                        "window_style": window_style.PRESETS["Ace Kit"].copy(), "window_presets": {}, "tester_mode": False,
                        "daily_updates": False, "auto_install_updates": False,
-                       "last_update_check": "", "last_repository_head": ""}
+                       "last_update_check": "", "last_repository_head": "",
+                       "screenshot_folder": "", "recording_folder": ""}
         try:
             stored = json.loads(self.preferences.read_text())
             for key in self.values:
@@ -46,6 +47,8 @@ class Appearance:
                     if key == "taskbar_colour" and value:
                         if len(value) != 7 or not value.startswith("#") or any(c not in "0123456789abcdefABCDEF" for c in value[1:]):
                             continue
+                    if key in ("screenshot_folder", "recording_folder") and value and not Path(value).is_absolute():
+                        continue
                     self.values[key] = value
             if "desktop_widgets" in stored:
                 self.values["desktop_widgets"] = desktop_widgets.normalise(stored["desktop_widgets"])
