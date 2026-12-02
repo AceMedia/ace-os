@@ -26,7 +26,7 @@ gpg --batch --passphrase '' --quick-generate-key "Ace guest QA" ed25519 sign 1d
 key=$(gpg --batch --with-colons --list-secret-keys | awk -F: '$1=="fpr" {print $10; exit}')
 bash "$repo/scripts/package-ace-desktop.sh" 0.1.12 "$work/desktop.deb"
 bash "$repo/scripts/publish-ace-channel.sh" "$work/channel" "$key" "$work/desktop.deb"
-printf '%s\n' 'deb [signed-by=/tmp/ace-qa.gpg] http://10.0.2.2:8088/ preview main' >"$work/channel/qa.list"
+install -m644 "$repo/scripts/surface-guest-update.py" "$work/channel/guest-update.py"
 python3 -m http.server 8088 --bind 127.0.0.1 --directory "$work/channel" >server.log 2>&1 &
 server=$!
 digest=$(sha256sum candidate.iso | cut -d' ' -f1)

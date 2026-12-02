@@ -158,10 +158,16 @@ class Guest:
     def wait_serial(self, marker, seconds):
         until = time.monotonic() + seconds
         while time.monotonic() < until:
-            if marker in self.serial.read_text(errors="replace"):
+            output = self.serial.read_text(errors="replace")
+            failure = next((line for line in output.splitlines() if line.startswith("ACE QA UPDATE FAILED:")), None)
+            if failure:
+                self.snap()
+                raise RuntimeError(failure)
+            if marker in output:
                 print(f"{self.phase}: {marker}", flush=True)
                 return
             time.sleep(2)
+        self.snap()
         raise RuntimeError(f"{self.phase}: no signed-update success marker")
 
     def done(self):
@@ -223,24 +229,17 @@ with tempfile.TemporaryDirectory(prefix="ace-install-qa-") as tmp:
         print("Graphical sign-in passed on the installed disk without the ISO.", flush=True)
         guest.console_sign_in()
         time.sleep(4)
-        expected = "0.1.12" if options.candidate else "0.1.11"
-        before = ""
-        configure = ""
         if options.candidate:
-            origin = "http://10.0.2.2:8088"
-            before = (f"curl -fsS {origin}/ace-preview-keyring.gpg -o /tmp/ace-qa.gpg "
-                      f"&& curl -fsS {origin}/qa.list -o /tmp/ace-qa.list && ")
-            configure = ' from pathlib import Path; r.SOURCE=Path("/tmp/ace-qa.list");'
-        verifier = (
-            f"cd /opt/ace-os; {before}"
-            "sudo -S /usr/bin/python3 -c 'from desktop import release_channel as r;"
-            f"{configure} result=r.check();"
-            " assert result[0],result;"
-            f" assert result[1].get(\"available\")==\"{expected}\",result;"
-            f" applied=r.check(\"{expected}\");"
-            f" assert applied[0] and r.installed()==\"{expected}\",applied;"
-            " print(\"ACE SIGNED UPDATE VERIFIED\",file=open(\"/dev/ttyS0\",\"w\"))'"
-        )
+            verifier = ("curl --fail http://10.0.2.2:8088/guest-update.py -o /tmp/ace-qa-update.py && "
+                        "sudo -S /usr/bin/python3 /tmp/ace-qa-update.py")
+        else:
+            verifier = (
+                "cd /opt/ace-os; sudo -S /usr/bin/python3 -c 'from desktop import release_channel as r;"
+                " result=r.check(); assert result[0],result;"
+                ' assert result[1].get("available")=="0.1.11",result;'
+                ' applied=r.check("0.1.11"); assert applied[0] and r.installed()=="0.1.11",applied;'
+                ' print("ACE SIGNED UPDATE VERIFIED",file=open("/dev/ttyS0","w"))\''
+            )
         guest.type(verifier)
         guest.key("ret")
         time.sleep(2)
