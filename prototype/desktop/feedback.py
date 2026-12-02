@@ -21,17 +21,27 @@ ISSUE_URL = re.compile(re.escape(ISSUES) + r"/[0-9]+")
 MAX_BODY = 4000
 LOG_BYTES = 1600
 GAME_RUNTIMES = ("Steam / Proton", "Steam / Native Linux", "Native Linux", "Other")
-PRIVATE_PATH = re.compile(r"(?i)(?:[a-z]:[\\/]users[\\/][^\\/\r\n]+(?=[\\/])|/(?:home|Users)/[^/\s]+(?=/))")
+PRIVATE_PATH = re.compile(
+    r"(?i)[a-z]:[\\/]users[\\/][^\\/\r\n\x22\x27]+(?=[\\/\r\n\x22\x27]|$)"
+    r"|/(?:home|Users)/[^/\s\x22\x27]+(?=/|[\s\x22\x27]|$)"
+)
 SECRET_VALUE = re.compile(
     r"(?i)((?:[a-z0-9_-]*(?:token|password|secret|api[_-]?key)[a-z0-9_-]*)[\"']?\s*[:=]\s*)"
     r"(?:\"[^\"\r\n]*\"|'[^'\r\n]*'|[^\s,;]+)"
 )
 AUTH_HEADER = re.compile(r"(?i)(\bauthorization\s*:\s*(?:bearer|basic)\s+)\S+")
+COOKIE_HEADER = re.compile(r"(?i)(\b(?:set-)?cookie[ \t]*:[ \t]*)[^\r\n]+")
+URL_CREDENTIALS = re.compile(r"(?i)(\b(?:https?|ftp)://)[^/\s@]+@")
 GITHUB_TOKEN = re.compile(r"\b(?:gh[pousr]_[a-zA-Z0-9]+|github_pat_[a-zA-Z0-9_]+)\b")
 
 
 def redact_game_log(text):
+    home = str(Path.home())
+    if home != "/":
+        text = re.sub(re.escape(home) + r"(?=/|[\s\"']|$)", "<home>", text)
     text = PRIVATE_PATH.sub("<home>", text)
+    text = COOKIE_HEADER.sub(r"\1<redacted>", text)
+    text = URL_CREDENTIALS.sub(r"\1<redacted>@", text)
     text = SECRET_VALUE.sub(r"\1<redacted>", text)
     text = AUTH_HEADER.sub(r"\1<redacted>", text)
     return GITHUB_TOKEN.sub("<redacted>", text)
