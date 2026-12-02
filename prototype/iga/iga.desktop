@@ -3,6 +3,6 @@ Type=Application
 Name=IGA
 Comment=Ace web browser
 Exec=/usr/bin/python3 /opt/ace-os/iga/browser.py %u
-Icon=web-browser
+Icon=/opt/ace-os/iga/logo.png
 Terminal=false
 Categories=Network;WebBrowser;

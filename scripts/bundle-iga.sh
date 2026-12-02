@@ -12,3 +12,4 @@ test "$(git -C "$scratch" rev-parse FETCH_HEAD)" = "$pin"
 git -C "$scratch" archive "$pin" LICENSE iga_browser | tar -xf - -C "$out" --exclude=iga_browser/smoke.py
 printf '%s\n' "$pin" >"$out/REVISION"
 install -m644 "$repo/prototype/iga/"{browser.py,iga.desktop} "$out/"
+install -m644 "$repo/prototype/brand/logo.png" "$out/logo.png"
