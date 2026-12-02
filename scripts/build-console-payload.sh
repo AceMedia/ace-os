@@ -1,6 +1,7 @@
 #!/bin/bash
 # Build the independent Debian console filesystem used by the offline installer.
 set -euo pipefail
+repo=$(cd "$(dirname "$0")/.." && pwd)
 out=$(realpath -m "$1")
 keyring=$(realpath -e "$2")
 suite=trixie
@@ -22,6 +23,8 @@ rm -f "$root/etc/resolv.conf"
 systemctl --root="$root" enable NetworkManager.service
 systemctl --root="$root" enable systemd-resolved.service
 ln -s /run/systemd/resolve/stub-resolv.conf "$root/etc/resolv.conf"
+install -d "$root/etc/ace-os"
+git -C "$repo" rev-parse --verify HEAD >"$root/etc/ace-os/build-revision"
 mksquashfs "$root" "$out" -noappend -comp zstd -processors 4 -no-progress
 if [[ $# == 3 ]]; then
     printf 'console %s\n' "$(du -sb "$root" | cut -f1)" >"$3"

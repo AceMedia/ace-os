@@ -10,6 +10,8 @@ cd "$scratch"
 xorriso -osirrox on -indev "$base" -extract /live/filesystem.squashfs base.sqfs \
     -extract /sha256sum.txt manifest -extract /boot/grub/grub.cfg grub.cfg
 unsquashfs -processors 8 -d root base.sqfs
+install -d root/etc/ace-os
+git -C "$repo" rev-parse --verify HEAD >root/etc/ace-os/build-revision
 sh "$repo/prototype/ace-info" --login-banner >root/etc/issue
 # The installer can start the live desktop. Stage both entry points and their
 # shared Python modules together when using an earlier intermediate ISO.
