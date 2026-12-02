@@ -26,6 +26,21 @@ def until(test):
     raise AssertionError(test)
 
 
+def window_id(name):
+    # Window-manager helper windows may disappear during xdotool's tree walk.
+    found = []
+
+    def available():
+        result = subprocess.run(["xdotool", "search", "--name", f"^{name}$"],
+                                capture_output=True, text=True, timeout=4)
+        if result.returncode == 0:
+            found.extend(result.stdout.splitlines())
+        return bool(found)
+
+    until(available)
+    return found[-1]
+
+
 def frame(win, wid):
     left, right, top, bottom = snap.numbers(run("xprop", "-id", wid, "_NET_FRAME_EXTENTS"))
     return (win.winfo_rootx() - left, win.winfo_rooty() - top,
@@ -77,7 +92,7 @@ with tempfile.TemporaryDirectory() as folder:
         panel.attributes("-type", "dock")
         panel.geometry("1000x40+0+660")
         root.update()
-        dock = run("xdotool", "search", "--name", "^Ace snap test panel$").splitlines()[-1]
+        dock = window_id("Ace snap test panel")
         run("xprop", "-id", dock, "-f", "_NET_WM_STRUT_PARTIAL", "32c", "-set", "_NET_WM_STRUT_PARTIAL",
             "0, 0, 0, 40, 0, 0, 0, 0, 0, 0, 0, 999")
         until(lambda: snap.numbers(run("xprop", "-root", "_NET_WORKAREA"))[:4] == [0,0,1000,660])
@@ -87,7 +102,7 @@ with tempfile.TemporaryDirectory() as folder:
             win.title(f"Ace snap test {i}")
             win.geometry(f"300x200+{190 + i * 220}+115")
             root.update()
-            wid = run("xdotool", "search", "--name", f"^Ace snap test {i}$").splitlines()[-1]
+            wid = window_id(f"Ace snap test {i}")
             windows.append((win, wid))
         run("xdotool", "windowactivate", "--sync", windows[0][1])
         actions = []
