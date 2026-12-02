@@ -4,9 +4,10 @@ from pathlib import Path
 import shutil
 import subprocess
 import tkinter as tk
-from tkinter import ttk
+from tkinter import messagebox, ttk
 
 from . import theme as t
+from .windows import query
 
 
 def client_root():
@@ -20,7 +21,50 @@ def client_ready():
                ("steam.sh", "ubuntu12_32/steam", "ubuntu12_32/steam-runtime/run.sh"))
 
 
-def first_launch(steam, args):
+def steam_window():
+    try:
+        for xid, title in query():
+            if title.casefold() not in {"steam", "sign in to steam", "steam sign in", "steam login"}:
+                continue
+            prop = subprocess.run(["xprop", "-id", xid, "-notype", "WM_CLASS"],
+                                  capture_output=True, text=True, timeout=2)
+            if '"steamwebhelper"' in prop.stdout.lower():
+                return True
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return False
+
+
+def gpu_failure(since=0):
+    try:
+        with (client_root() / "logs/cef_log.txt").open("rb") as stream:
+            size = stream.seek(0, os.SEEK_END)
+            stream.seek(max(0, size - 16384, since if since <= size else 0))
+            current_session = stream.read().rsplit(b"This is Chrome version", 1)[-1]
+            return b"GPU process isn't usable" in current_session
+    except OSError:
+        return False
+
+
+def software_vm():
+    try:
+        vm = subprocess.run(["systemd-detect-virt", "--vm", "--quiet"], timeout=2)
+        if vm.returncode:
+            return False
+        probe = subprocess.run(["vulkaninfo", "--summary"], capture_output=True, text=True,
+                               env={**os.environ, "LC_ALL": "C"}, timeout=5)
+        types = [line.split("=", 1)[1].strip() for line in probe.stdout.splitlines()
+                 if line.lstrip().startswith("deviceType") and "=" in line]
+        return bool(types) and all(kind == "PHYSICAL_DEVICE_TYPE_CPU" for kind in types)
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def needs_graphics_choice():
+    return gpu_failure() and software_vm()
+
+
+def first_launch(steam, args, offer_software=False):
     root = tk.Tk()
     root.title("Ace Steam setup")
     root.configure(bg=t.BG)
@@ -38,8 +82,16 @@ def first_launch(steam, args):
     log = Path.home() / ".local/state/ace-os/steam-first-launch.log"
     live = Path("/run/live/medium/live/filesystem.squashfs").is_file()
     child = None
-    def retry():
-        nonlocal child
+    tried_software = False
+    log_offset = 0
+    def retry(software=False):
+        nonlocal child, tried_software, log_offset
+        tried_software = software
+        fallback.pack_forget()
+        try:
+            log_offset = (client_root() / "logs/cef_log.txt").stat().st_size
+        except OSError:
+            log_offset = 0
         start.configure(state="disabled")
         folder = client_root()
         while not folder.exists():
@@ -53,17 +105,28 @@ def first_launch(steam, args):
         try:
             log.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
             with os.fdopen(os.open(log, os.O_CREAT | os.O_TRUNC | os.O_WRONLY, 0o600), "wb") as output:
-                child = subprocess.Popen([steam, *args], stdout=output, stderr=subprocess.STDOUT,
+                flags = ["-cef-disable-gpu", "-cef-disable-gpu-compositing"] if software else []
+                child = subprocess.Popen([steam, *flags, *args], stdout=output, stderr=subprocess.STDOUT,
                                          start_new_session=True)
         except OSError as exc:
             status.set(str(exc))
             start.configure(state="normal")
             return
-        status.set("Confirm Install in the Debian prompt. Steam will download into your home folder.")
+        status.set("Starting Steam’s interface…" if client_ready() else
+                   "Confirm Install in the Debian prompt. Steam will download into your home folder.")
         bar.start(80)
         root.after(800, poll)
 
     def poll():
+        if client_ready() and gpu_failure(log_offset) and software_vm():
+            bar.stop()
+            if tried_software:
+                status.set("Steam’s web renderer also failed in software mode. Check the graphics driver or try a 3D-capable guest display.")
+            else:
+                status.set("Steam’s web renderer stopped. Vulkan reports software graphics in this virtual machine.")
+                fallback.pack(side="left")
+            start.configure(state="normal")
+            return
         code = child.poll()
         if code is not None:
             bar.stop()
@@ -81,14 +144,9 @@ def first_launch(steam, args):
             return
         if client_ready():
             status.set("Steam is checking for updates. Its own window will open when it is ready.")
-            if shutil.which("wmctrl"):
-                try:
-                    windows = subprocess.run(["wmctrl", "-lx"], capture_output=True, text=True, timeout=2)
-                    if any("steam.steam" in line.lower() for line in windows.stdout.splitlines()):
-                        root.destroy()
-                        return
-                except (OSError, subprocess.SubprocessError):
-                    pass
+            if steam_window():
+                root.destroy()
+                return
         else:
             files = list((client_root() / "deb-installer").glob("steam_*.tar.gz.*"))
             if files:
@@ -98,7 +156,39 @@ def first_launch(steam, args):
                     pass
         root.after(950, poll)
 
-    start = t.primary_button(actions, text="Retry", command=retry)
+    def software_retry():
+        if not messagebox.askokcancel("Restart Steam", "Restart Steam with software rendering for its interface this time?", parent=root):
+            return
+        start.configure(state="disabled")
+        fallback.pack_forget()
+        try:
+            running = subprocess.run(["pgrep", "-u", str(os.getuid()), "-x", "steam"], capture_output=True, timeout=2)
+            if running.returncode == 1:
+                retry(True)
+                return
+            shutdown = subprocess.Popen([steam, "-shutdown"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except (OSError, subprocess.SubprocessError) as exc:
+            status.set(str(exc))
+            start.configure(state="normal")
+            return
+        def stopped(attempt=0):
+            try:
+                running = subprocess.run(["pgrep", "-u", str(os.getuid()), "-x", "steam"],
+                                         capture_output=True, timeout=2).returncode == 0
+            except (OSError, subprocess.SubprocessError):
+                running = True
+            if shutdown.poll() is not None and not running:
+                retry(True)
+            elif attempt < 20:
+                root.after(500, lambda: stopped(attempt + 1))
+            else:
+                status.set("Exit Steam, then try software rendering again.")
+                start.configure(state="normal")
+                fallback.pack(side="left")
+        root.after(500, stopped)
+
+    fallback = t.secondary_button(actions, text="Try software graphics", command=software_retry)
+    start = t.primary_button(actions, text="Start normally" if offer_software else "Retry", command=retry)
     start.pack(side="right")
     t.secondary_button(actions, text="Network", command=lambda: subprocess.Popen(
         ["xterm", "-T", "Connect to a network", "-e", "nmtui-connect"])).pack(side="left")
@@ -119,5 +209,9 @@ def first_launch(steam, args):
     if live:
         t.secondary_button(actions, text="Install Ace OS", command=lambda: subprocess.Popen(
             ["/usr/bin/python3", "/opt/ace-os/installer.py"])).pack(side="left")
-    root.after(150, retry)
+    if offer_software:
+        status.set("Steam’s last web renderer stopped on this software-rendered virtual machine.")
+        fallback.pack(side="left")
+    else:
+        root.after(150, retry)
     root.mainloop()
