@@ -477,6 +477,7 @@ def main():
                 responses.put(("error", str(error)))
 
         threading.Thread(target=worker, daemon=True).start()
+        root.after(120, receive)
 
     def receive():
         nonlocal busy
@@ -518,7 +519,8 @@ def main():
                     stage_text.set("Installation complete")
                     progress.configure(value=progress["maximum"])
                     shutdown.configure(state="normal")
-        root.after(120, receive)
+        if busy:
+            root.after(120, receive)
 
     def confirm():
         chosen = choices.get(selection.get())
@@ -576,7 +578,6 @@ def main():
     picker.bind("<<ComboboxSelected>>", lambda _: install.configure(
         state="normal" if selection.get() in choices and not busy else "disabled"))
     refresh_disks()
-    receive()
     root.mainloop()
 
 

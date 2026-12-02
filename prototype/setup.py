@@ -168,7 +168,7 @@ def setup(event=None):
         if live and width > 1 and height > 1:
             # Use viewport pixels throughout. X11 can report desktop DPI on a
             # high-density tablet, leaving point-sized controls far too small.
-            scale = min(3, max(0.65, min(width / 980, height / 740)))
+            scale = min(1.8, max(0.65, min(width / 980, height / 740)))
             short = height < 540
             columns = 1 if width < 480 else 2
             margin = max(8, round(24 * scale))

@@ -179,7 +179,10 @@ if (( physical )); then
             extra=$((extra + bytes))
         fi
     done
-    (( $(blockdev --getsize64 "$device") >= required + extra + 1073741824 ))
+    if (( $(blockdev --getsize64 "$device") < required + extra + 1073741824 )); then
+        echo "The selected drive is too small for this profile and apps. No partitions were changed. Choose a larger drive or a smaller selection." >&2
+        exit 1
+    fi
     # Lock through partitioning and check that this is still the selected disk.
     exec {diskfd}<"$device"
     flock --exclusive --nonblock "$diskfd"

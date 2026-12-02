@@ -53,11 +53,28 @@ horizontal.pack(side="bottom", fill="x")
 listing.configure(yscrollcommand=vertical.set, xscrollcommand=horizontal.set)
 listing.pack(fill="both", expand=True)
 responses = queue.Queue()
-buttons = []
+buttons = {}
+busy = False
+
+
+def update_actions():
+    source, filesystem, _ = choices.get(fields["source"].get(), ("", "", False))
+    destination, _, readonly = choices.get(fields["destination"].get(), ("", "", False))
+    unlocked = bool(source) and filesystem.lower() != "bitlocker"
+    allowed = {
+        "devices": True, "browse": unlocked, "check": bool(source),
+        "backup": unlocked and bool(destination) and not readonly and source != destination,
+        "verify": bool(destination),
+    }
+    for action, button in buttons.items():
+        button.configure(state="normal" if allowed[action] and not busy else "disabled")
+    for field in fields.values():
+        field.configure(state="disabled" if busy or not field["values"] else "readonly")
 
 
 def execute(action):
-    if any(str(button["state"]) == "disabled" for button in buttons):
+    global busy
+    if busy or str(buttons[action]["state"]) == "disabled":
         return
     source, source_type, _ = choices.get(fields["source"].get(), ("", "", False))
     destination, _, destination_readonly = choices.get(fields["destination"].get(), ("", "", False))
@@ -76,10 +93,8 @@ def execute(action):
         return
     if action == "check":
         listing.delete(0, "end")
-    for button in buttons:
-        button.configure(state="disabled")
-    for field in fields.values():
-        field.configure(state="disabled")
+    busy = True
+    update_actions()
     status.set({"browse": "Reading source…", "backup": "Copying and checking files…",
                 "verify": "Checking backup…", "devices": "Detecting drives…",
                 "check": "Checking the selected filesystem read-only…"}[action])
@@ -96,6 +111,7 @@ def execute(action):
         responses.put((action, source, ok, output))
 
     threading.Thread(target=worker, daemon=True).start()
+    root.after(80, receive)
 
 
 def flatten(devices):
@@ -105,12 +121,10 @@ def flatten(devices):
 
 
 def receive():
+    global busy
     if not responses.empty():
         action, requested_source, ok, output = responses.get()
-        for button in buttons:
-            button.configure(state="normal")
-        for field in fields.values():
-            field.configure(state="readonly")
+        busy = False
         if ok and action == "devices":
             selected = {key: choices.get(field.get()) for key, field in fields.items()}
             choices.clear()
@@ -133,7 +147,7 @@ def receive():
                            (key == "destination" or choices[labels[0]][1] == "ext4") else "")
                 field.set(current or default)
             listing.delete(0, "end")
-            status.set("Choose a source to browse or check, or choose a backup drive to copy or verify.")
+            show_drive_help()
         elif action == "check" and choices.get(fields["source"].get(), ("",))[0] != requested_source:
             listing.delete(0, "end")
             status.set("Source changed. Run the check on the selected source.")
@@ -154,7 +168,9 @@ def receive():
             status.set(f"{listing.size()} files · source mounted read-only for browsing")
         else:
             status.set(output.strip() or "Operation failed.")
-    root.after(80, receive)
+        update_actions()
+    if busy:
+        root.after(80, receive)
 
 
 for title, action, key in (("Refresh", "devices", "r"), ("Browse files", "browse", "b"),
@@ -162,14 +178,14 @@ for title, action, key in (("Refresh", "devices", "r"), ("Browse files", "browse
                            ("Check filesystem read-only", "check", "e")):
     make_button = t.primary_button if action == "backup" else t.secondary_button
     button = make_button(row, text=title, command=lambda name=action: execute(name))
-    buttons.append(button)
+    buttons[action] = button
     root.bind(f"<Control-{key}>", lambda event, name=action: execute(name))
 desktop = t.secondary_button(row, text="Open desktop setup", command=lambda: (subprocess.Popen(
     ["/usr/bin/python3", "/opt/ace-os/setup.py"]), root.destroy()))
 
 
 def layout_actions(available_width):
-    actions = (*buttons, desktop)
+    actions = (*buttons.values(), desktop)
     line_height = max(button.winfo_reqheight() for button in actions) + 4
     x = y = 0
     for button in actions:
@@ -200,7 +216,7 @@ def adapt(event):
     for label in labels:
         label.configure(font=(FONT, 12 if compact else 15))
         label.pack_configure(pady=(5 if compact else 10, 2))
-    for button in (*buttons, desktop):
+    for button in (*buttons.values(), desktop):
         t.pixel_keys.set_padding(button, 8 if compact else 12, 2 if compact else 5)
     row.pack_configure(pady=5 if compact else 12)
     status_label.configure(font=(FONT, 11 if compact else 14))
@@ -209,12 +225,30 @@ def adapt(event):
 
 frame.bind("<Configure>", adapt)
 row.bind("<Configure>", lambda event: layout_actions(event.width))
-def select_source(_event):
-    listing.delete(0, "end")
-    status.set("Source selected. Choose Browse files, Check filesystem read-only or a backup destination.")
+def show_drive_help():
+    if not fields["source"]["values"] and not fields["destination"]["values"]:
+        status.set("No compatible drives found. Connect the source or an ext4 backup drive, then choose Refresh.")
+    elif not fields["source"]["values"]:
+        status.set("No compatible source found. You can still verify an existing backup.")
+    elif not fields["destination"]["values"]:
+        status.set("You can browse or check the source read-only. Connect a separate ext4 drive to back up.")
+    elif choices.get(fields["source"].get(), ("", "", False))[1].lower() == "bitlocker":
+        status.set("The selected source is locked by BitLocker. You can check its status read-only.")
+    elif choices.get(fields["destination"].get(), ("", "", False))[2]:
+        status.set("The selected backup drive is read-only. Choose a writable ext4 drive to copy files.")
+    else:
+        status.set("Choose a source to browse or check, or choose a backup drive to copy or verify.")
 
 
-fields["source"].bind("<<ComboboxSelected>>", select_source)
+def select_drive(event):
+    if event.widget is fields["source"]:
+        listing.delete(0, "end")
+    show_drive_help()
+    update_actions()
+
+
+for field in fields.values():
+    field.bind("<<ComboboxSelected>>", select_drive)
+update_actions()
 root.after(100, lambda: execute("devices"))
-root.after(80, receive)
 root.mainloop()

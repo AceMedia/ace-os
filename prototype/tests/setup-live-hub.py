@@ -36,10 +36,10 @@ for which,script in [('INSTALL ACE OS','installer.py'),('TRY FULL DESKTOP','shel
                     x = button.winfo_rootx() - r.winfo_rootx()
                     y = button.winfo_rooty() - r.winfo_rooty()
                     assert 0 <= x < x + button.winfo_width() <= width
-                    assert 0 <= y < y + button.winfo_height() <= height
+                    assert 0 <= y < y + button.winfo_height() <= height, (width, height, button["text"], y, button.winfo_height())
                     face = font.Font(root=r, font=ttk.Style(r).lookup(button['style'], 'font'))
                     assert face.measure(button['text']) + 8 <= button.winfo_width()
-                    assert button.winfo_height() >= (80 if width >= 1800 else 38)
+                    assert button.winfo_height() >= (80 if width >= 1800 else 38) , (width, height, button["text"], button.winfo_height())
         buttons[which].invoke()
     with tempfile.TemporaryDirectory() as home,patch.object(Path,'is_file',f),patch.object(Path,'is_dir',d),patch.object(Path,'home',return_value=Path(home)),patch.object(tk.Tk,'mainloop',check),patch.object(os,'execv') as launch:
         runpy.run_path(str(base/'setup.py'));assert launch.call_count==1 and launch.call_args.args[1][-1].endswith('/'+script)
