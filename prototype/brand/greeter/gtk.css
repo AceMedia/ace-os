@@ -5,6 +5,13 @@
   box-shadow: none;
   color: #f6f1f7;
 }
+#login_window {
+  background-image: url("ace-wordmark.svg");
+  background-position: center 14px;
+  background-repeat: no-repeat;
+  background-size: 128px 74px;
+}
+#login_box { margin-top: 104px; }
 #panel_window {
   background-color: #20202a;
   border-bottom: 1px solid #524258;

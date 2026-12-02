@@ -1,5 +1,6 @@
 """Validate Ace Greeter GTK CSS and the administrator's sign-in preference."""
 import configparser
+import hashlib
 from pathlib import Path
 import subprocess
 import sys
@@ -19,6 +20,10 @@ with tempfile.TemporaryDirectory() as temporary:
     root = Path(temporary)
     subprocess.run(["bash", str(repo / "scripts/install-greeter-style.sh"), str(root)], check=True)
     css = root / "usr/share/themes/Ace-Greeter/gtk-3.0/gtk.css"
+    wordmark = css.with_name("ace-wordmark.svg")
+    assert hashlib.sha256(wordmark.read_bytes()).hexdigest() == (
+        "d8ff3a52766d881a0a2c21eae5504cd522e4c557b905ae0531618c3af1f99237"
+    )
     errors = []
     provider = Gtk.CssProvider()
     provider.connect("parsing-error", lambda _, section, error: errors.append(error.message))
