@@ -28,6 +28,7 @@ else
     install -m644 "$repo"/prototype/{shell,setup}.py root/opt/ace-os/
     install -d root/opt/ace-os/desktop
     install -m644 "$repo"/prototype/desktop/*.py root/opt/ace-os/desktop/
+    install -m644 "$repo"/prototype/desktop/browser-graphics.html root/opt/ace-os/desktop/
     install -Dm755 "$repo/prototype/ace-system-monitor" root/usr/bin/ace-system-monitor
 fi
 root_uuid=$(cat /proc/sys/kernel/random/uuid)

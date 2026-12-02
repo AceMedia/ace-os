@@ -84,3 +84,19 @@ I brought the Windows preview back up with the same persistent desktop and Steam
 Steam offered to stream Shredder's Revenge from my Windows PC. Clicking This device closed the dropdown without changing the action. I opened the local install with `steam steam://install/1361510` inside Ace and Steam installed the game to my VM's Steam disk.
 
 I enabled **Steam → Settings → Interface → Advanced → Enable context menu focus compatibility mode** in the VM. I then switched another title from Stream to Install using the dropdown and opened its Properties through the library's right-click menu. [Valve's Linux issue tracker](https://github.com/ValveSoftware/steam-for-linux/issues/9273)
+
+
+## Browser graphics
+
+Open **Capabilities → Test WebGPU and WebGL** to check the current default
+browser. The local page verifies a WebGPU compute result and a pixel readback
+in WebGL 2 and WebGL 1. It reports each result independently, shows the
+renderer when the browser exposes it, and identifies known software renderers
+and WebGPU fallback adapters. It sends no results over the network.
+
+For a browser or driver comparison, open the same local page in each browser.
+The installed page is at `/opt/ace-os/desktop/browser-graphics.html`. Keep
+browser graphics settings at their defaults for the first run and record the
+browser version, driver and adapter alongside the results. A VM or software
+adapter can pass these compatibility checks. Compare game performance and
+hardware acceleration separately on each target device.

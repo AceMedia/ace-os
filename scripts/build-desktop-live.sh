@@ -12,6 +12,7 @@ unsquashfs -processors 8 -d root base.sqfs
 install -m644 "$repo"/prototype/{shell,setup}.py root/opt/ace-os/
 install -d root/opt/ace-os/desktop
 install -m644 "$repo"/prototype/desktop/*.py root/opt/ace-os/desktop/
+install -m644 "$repo"/prototype/desktop/browser-graphics.html root/opt/ace-os/desktop/
 install -Dm755 "$repo/prototype/ace-system-monitor" root/usr/bin/ace-system-monitor
 install -Dm755 "$repo/prototype/ace-info" root/usr/bin/ace-info
 install -Dm755 "$repo/prototype/ace-terminal-gui" root/usr/bin/ace-terminal
