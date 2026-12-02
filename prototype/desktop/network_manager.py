@@ -53,10 +53,17 @@ class Network:
         result = dict(wifi="", wired="", connected="", wireless_connected=False, signal=0,
                       name="", carrier=False, wired_connected=False,
                       enabled=bool(manager["WirelessEnabled"]), hardware=bool(manager["WirelessHardwareEnabled"]))
+        result["addresses"] = []
         for path, d in self.devices():
             if not d["Managed"]:
                 continue
             connected = int(d["State"]) == 100
+            if connected and int(d["DeviceType"]) in (1, 2):
+                ip = str(d.get("Ip4Config", "/"))
+                if ip != "/":
+                    for entry in self.props(ip, SERVICE + ".IP4Config").get("AddressData", ()):
+                        if entry.get("address"):
+                            result["addresses"].append((str(d["Interface"]), str(entry["address"])))
             if int(d["DeviceType"]) == 1:
                 carrier = bool(self.props(path, DEVICE + ".Wired")["Carrier"])
                 if not result["wired"] or (carrier and not result["carrier"]) or connected:

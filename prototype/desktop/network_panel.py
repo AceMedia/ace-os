@@ -59,11 +59,13 @@ def describe(s):
         parts.append(f'Wi-Fi: {s["name"]} ({s["signal"]}%)')
     elif s["wifi"]:
         parts.append("Wi-Fi hardware switch is off" if not s["hardware"] else "Wi-Fi disconnected" if s["enabled"] else "Wi-Fi switched off")
+    parts.extend(f"{interface}: {address}" for interface, address in s.get("addresses", ()))
     return " · ".join(parts) or "No network adapter detected"
 
 
 class Indicator:
-    def __init__(self, parent, desktop):
+    def __init__(self, parent, desktop, preferences):
+        self.preferences = preferences
         self.desktop = desktop
         self.image = tk.PhotoImage(master=parent, width=28, height=28)
         self.button = tk.Button(parent, text="Network connections", image=self.image, width=32,
@@ -100,6 +102,43 @@ class Indicator:
         request(self.button, lambda nm: nm.status(), update)
 
     def open(self):
+        b = self.button
+        surface, ink, hover, muted, accent = self.colours
+        menu = tk.Menu(b, tearoff=False, bg=surface, fg=ink, activebackground=hover,
+                       activeforeground=ink, disabledforeground=ink, bd=1, relief="solid")
+        state = self.state
+        if state.get("wired_connected"):
+            menu.add_command(label="Ethernet connected", state="disabled")
+        if state.get("wireless_connected"):
+            menu.add_command(label=f'{state["name"]}  ·  {state["signal"]}%', state="disabled")
+        if not state.get("connected"):
+            menu.add_command(label="No active connection" if state else "Network status unavailable", state="disabled")
+        for interface, address in state.get("addresses", ()):
+            menu.add_command(label=f"{interface}   {address}", command=lambda ip=address: self.copy_ip(ip))
+        menu.add_separator()
+        menu.add_command(label="Network settings…", command=self.settings)
+        menu.update_idletasks()
+        x, y = b.winfo_rootx(), b.winfo_rooty()
+        width, height = menu.winfo_reqwidth(), menu.winfo_reqheight()
+        edge = self.preferences.values["taskbar_edge"]
+        if edge == "bottom":
+            y -= height
+        elif edge == "top":
+            y += b.winfo_height()
+        elif edge == "left":
+            x += b.winfo_width()
+        else:
+            x -= width
+        x = max(0, min(x, b.winfo_screenwidth() - width))
+        y = max(0, min(y, b.winfo_screenheight() - height))
+        menu.bind("<Unmap>", lambda _: menu.after_idle(menu.destroy))
+        menu.tk_popup(x, y)
+
+    def copy_ip(self, address):
+        self.button.clipboard_clear()
+        self.button.clipboard_append(address)
+
+    def settings(self):
         if self.window and self.window.winfo_exists():
             self.window.lift()
             return

@@ -148,7 +148,7 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
                 clock.create_text(x, time_height - 1, anchor="nw", text=char, fill=date_ink, font=date_font)
                 x += glyph_width + gap
 
-    network = Indicator(bar, desktop)
+    network = Indicator(bar, desktop, preferences)
     notes = deque(maxlen=30)
     actions = [start]
     tasks = None
