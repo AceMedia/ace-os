@@ -172,6 +172,9 @@ def main():
               fieldbackground=[("readonly", t.PANEL)])
     picker = ttk.Combobox(heading, state="readonly", textvariable=selection, width=44, style="Ace.TCombobox")
     picker.pack(fill="x", pady=(4, 0))
+    target_space = tk.StringVar()
+    tk.Label(heading, textvariable=target_space, bg=t.PANEL, fg=t.ORANGE, anchor="w",
+             justify="left", wraplength=max(220, min(660, root.winfo_screenwidth() - 100))).pack(fill="x")
     state = tk.StringVar(value="Checking available drives…")
     stage_text = tk.StringVar()
     stage_label = tk.Label(status_card, textvariable=stage_text, bg=t.PANEL, fg=t.ORANGE,
@@ -510,8 +513,7 @@ def main():
                 selection.set(next(iter(choices)) if len(choices) == 1 and "identity" not in payload[0] else "")
                 state.set("Choose the target disk. Installation creates EFI and Linux partitions."
                           if choices else "No eligible installation drive found. Close mounted drives, then refresh.")
-                if selection.get():
-                    install.configure(state="normal")
+                refresh_target()
             else:
                 selection.set("")
                 state.set(payload)
@@ -524,7 +526,7 @@ def main():
 
     def confirm():
         chosen = choices.get(selection.get())
-        if busy or not chosen:
+        if busy or not chosen or not refresh_target():
             return
         path = chosen["path"]
         capacity = chosen["size"] / 1024**3
@@ -575,8 +577,31 @@ def main():
                          command=poweroff, state="disabled", padx=8, pady=8, font=(t.BODY, 12))
     shutdown.pack(side="left", padx=(8, 0))
     root.protocol("WM_DELETE_WINDOW", leave)
-    picker.bind("<<ComboboxSelected>>", lambda _: install.configure(
-        state="normal" if selection.get() in choices and not busy else "disabled"))
+    def refresh_target(*_):
+        disk = choices.get(selection.get())
+        mode = profile.get()
+        available = bool(disk and not busy)
+        message = ""
+        if available and "identity" in disk and mode in base_sizes:
+            selected = [key for key in compatible(mode) if selections[key].get()]
+            _, bundled, unknown = selected_bundle_sizes(selected, bundles)
+            minimum = base_sizes[mode] + bundled + 1024**3
+            capacity = disk["size"]
+            if capacity < minimum:
+                available = False
+                message = (f"This selection needs at least {minimum / 1024**3:.1f} GiB. "
+                           f"The drive has {capacity / 1024**3:.1f} GiB. "
+                           "Choose a larger drive or a smaller profile.")
+            elif unknown:
+                message = "Space for extra downloads will be checked before partitioning."
+        target_space.set(message)
+        install.configure(state="normal" if available else "disabled")
+        return available
+
+    selection.trace_add("write", refresh_target)
+    profile.trace_add("write", refresh_target)
+    for choice in selections.values():
+        choice.trace_add("write", refresh_target)
     refresh_disks()
     root.mainloop()
 

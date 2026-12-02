@@ -18,6 +18,7 @@ import installer_backend as backend
 disk = dict(path="/dev/test-disk", size=128_000_000_000, model="Fixture SSD",
             serial="QA", identity="fixture-identity", has_partitions=True, windows_possible=True,
             partitions=[dict(device="/dev/test-disk1",size_bytes=16_000_000_000,fstype="ntfs",label="Windows")])
+tiny = {**disk, "path": "/dev/fixture-small", "model": "Small fixture", "size": 64 * 1024**2}
 password = secrets.token_urlsafe(18)
 requests = queue.SimpleQueue()
 
@@ -35,7 +36,7 @@ class Service:
 
     @contextlib.contextmanager
     def makefile(self):
-        response = ["disks", [disk]] if self.packet[0] == "disks" else ["done", "Fixture complete"]
+        response = ["disks", [disk, tiny]] if self.packet[0] == "disks" else ["done", "Fixture complete"]
         yield iter([json.dumps(response) + "\n"])
 
 
@@ -56,9 +57,14 @@ def check(root):
     items = list(descendants(root))
     picker = next(x for x in items if isinstance(x, ttk.Combobox))
     action = next(x for x in items if isinstance(x, ttk.Button) and x['text'] == 'INSTALL')
-    wait(lambda: len(picker['values']) == 1)
+    wait(lambda: len(picker['values']) == 2)
     assert requests.get()[0] == 'disks'
     assert picker.get() == '' and action.instate(['disabled'])
+    picker.current(1)
+    root.update()
+    assert action.instate(['disabled'])
+    assert any(isinstance(w, tk.Label) and w.cget('textvariable') and
+               'This selection needs' in root.getvar(w.cget('textvariable')) for w in items)
     picker.current(0)
     picker.event_generate('<<ComboboxSelected>>')
     root.update()
@@ -109,7 +115,8 @@ def fixture_file(path):
 
 
 with patch.object(installer.socket,'socket',Service), patch.object(tk.Tk,'mainloop',check), \
-        patch.object(Path,'is_file',fixture_file):
+        patch.object(Path,'is_file',fixture_file), \
+        patch.object(installer, 'profile_sizes', return_value={'full': 3 * 1024**3}):
     installer.main()
 
 with patch.object(backend,'physical_disks',return_value=[disk]), patch.object(backend,'run_install') as run, \
