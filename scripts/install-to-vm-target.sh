@@ -6,6 +6,12 @@ profile=$2
 shift 2
 [[ "$profile" == console || "$profile" == light || "$profile" == full ]]
 [[ $EUID == 0 && "$device" =~ ^/dev/vd[a-z]$ && -b "$device" ]]
+stage_number=0
+stage() {
+    stage_number=$((stage_number + 1))
+    printf 'ACE_STAGE %d/6 %s\n' "$stage_number" "$1"
+}
+stage 'Checking installation media'
 medium=/run/live/medium
 [[ $(findmnt -nro FSTYPE --mountpoint "$medium") == iso9660 ]]
 payload="$medium/live/filesystem.squashfs"
@@ -48,7 +54,7 @@ esp="$scratch/efi"
 mkdir "$target" "$esp"
 trap 'if mountpoint -q "$target/proc"; then umount "$target/proc"; fi; if mountpoint -q "$esp"; then umount "$esp"; fi; if mountpoint -q "$target"; then umount "$target"; fi; rmdir "$esp" "$target" "$scratch"' EXIT
 
-printf 'ACE_PHASE Partitioning the VM disk…\n'
+stage 'Partitioning the VM disk'
 sgdisk --clear --align-end --new=1:0:+128M --typecode=1:ef00 --change-name=1:'Ace EFI' \
     --new=2:0:0 --typecode=2:8300 --change-name=2:'Ace Root' "$device"
 udevadm settle
@@ -58,11 +64,12 @@ root_partition="${device}2"
 mkfs.vfat -F 32 -n ACE_EFI "$efi_partition"
 mkfs.ext4 -q -L ACE_OS_ROOT "$root_partition"
 
-printf 'ACE_PHASE Copying the Ace system…\n'
+stage 'Copying the Ace system'
 mount -t ext4 "$root_partition" "$target"
 mount -t vfat -o umask=0077 "$efi_partition" "$esp"
 unsquashfs -f -no-progress -processors 2 -d "$target" "$payload"
 
+stage 'Configuring the installation profile'
 if [[ "$profile" != console && $steam == 0 ]] && [[ -f "$medium/install/steam-component" ]]; then
     printf 'ACE_PHASE Preparing the desktop without Steam…\n'
     chroot "$target" env DEBIAN_FRONTEND=noninteractive dpkg --purge steam-installer
@@ -129,11 +136,12 @@ if (( $# )); then
     printf '%s\n' "$@" >"$target/etc/ace-os/install-apps"
 fi
 
-printf 'ACE_PHASE Setting up UEFI boot…\n'
+stage 'Setting up UEFI boot'
 root_uuid=$(blkid -s UUID -o value "$root_partition")
 esp_uuid=$(blkid -s UUID -o value "$efi_partition")
 bash /opt/ace-os/stage-installed-root.sh "$target" "$medium/live" "$medium/boot/grub" \
     "$root_uuid" "$esp_uuid" "$esp/EFI/BOOT/BOOTX64.EFI" "$profile"
+stage 'Syncing files and verifying the partition table'
 sync -f "$target"
 sync -f "$esp"
 umount "$esp"

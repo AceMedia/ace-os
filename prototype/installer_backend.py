@@ -45,19 +45,29 @@ def eligible_disks():
 
 
 def install(target, profile, apps):
+    report("progress", "Checking the selected VM disk…")
     if target not in {entry["path"] for entry in eligible_disks()}:
         report("error", "The selected disk is no longer an empty Ace VM target.")
         return
+    stage = ""
     tail = collections.deque(maxlen=6)
     command = ["/bin/bash", "/opt/ace-os/install-to-vm-target.sh", target, profile, *apps]
     with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) as proc:
         for line in proc.stdout:
-            if line.startswith("ACE_PHASE "):
+            entry = re.fullmatch(r"ACE_STAGE (\d+)/(\d+) (.+)", line.rstrip())
+            if entry:
+                number, total = map(int, entry.groups()[:2])
+                stage = entry[3]
+                tail.clear()
+                report("stage", [number, total, stage])
+            elif line.startswith("ACE_PHASE "):
                 report("progress", line.removeprefix("ACE_PHASE ").strip())
             else:
                 tail.append(line.strip())
         if proc.wait() != 0:
-            report("error", "Installation stopped. " + " ".join(tail)[-400:])
+            location = f" during {stage[0].lower()}{stage[1:]}" if stage else ""
+            detail = " ".join(tail)[-400:].strip()
+            report("error", f"Installation stopped{location} (exit {proc.returncode}). {detail}".rstrip())
             return
     report("done", "Ace AIO OS is installed. Shut down the VM, then start it from the new disk.")
 

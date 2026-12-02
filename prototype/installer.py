@@ -77,11 +77,15 @@ def main():
             canvas.yview_moveto(target / max(1, frame.winfo_height()))
 
     root.bind("<FocusIn>", reveal)
-    heading = tk.Frame(frame, bg=t.BG)
+    def section(parent, title):
+        card = tk.Frame(parent, bg=t.PANEL, highlightbackground=t.FIELD_COLOURS[t.mode][0], highlightthickness=2,
+                        padx=12, pady=7)
+        tk.Label(card, text=title, bg=t.PANEL, fg=t.INK, font=(t.PIXEL, 9)).pack(anchor="w", pady=(0, 5))
+        return card
+
+    heading = section(frame, "TARGET DRIVE")
     heading.pack(fill="x", pady=(0, 8))
-    tk.Label(heading, text="Target drive", bg=t.BG, fg=t.INK,
-             font=(t.BODY, 16)).pack(anchor="w")
-    tk.Label(heading, text="Choose a designated empty VM disk.", bg=t.BG, fg=t.MUTED).pack(anchor="w")
+    tk.Label(heading, text="Choose a designated empty VM disk.", bg=t.PANEL, fg=t.MUTED).pack(anchor="w")
     status_card = tk.Frame(header if wide else root, bg=t.PANEL, padx=0 if wide else margin, pady=4)
     if wide:
         status_card.pack(side="right", anchor="e")
@@ -95,16 +99,19 @@ def main():
     picker = ttk.Combobox(heading, state="readonly", textvariable=selection, width=44, style="Ace.TCombobox")
     picker.pack(fill="x", pady=(4, 0))
     state = tk.StringVar(value="Looking for the Ace VM target…")
+    stage_text = tk.StringVar()
+    stage_label = tk.Label(status_card, textvariable=stage_text, bg=t.PANEL, fg=t.ORANGE,
+                           anchor="w", font=(t.PIXEL, 8))
     message = tk.Label(status_card, textvariable=state, bg=t.PANEL, fg=t.INK, anchor="w",
                        justify="left", wraplength=min(380, root.winfo_screenwidth() // 3), font=(t.BODY, 13))
     message.pack(fill="x", pady=(3, 5))
     style.configure("Ace.Horizontal.TProgressbar", background=t.ORANGE, troughcolor=t.PANEL,
                     bordercolor=t.BG, lightcolor=t.ORANGE, darkcolor=t.ORANGE)
-    progress = ttk.Progressbar(status_card, mode="indeterminate", style="Ace.Horizontal.TProgressbar")
+    progress = ttk.Progressbar(status_card, mode="determinate", style="Ace.Horizontal.TProgressbar")
     if not wide:
         status_card.bind("<Configure>", lambda event: message.configure(wraplength=max(150, event.width - 2 * margin)))
     environment = tk.StringVar()
-    tk.Label(heading, textvariable=environment, bg=t.BG, fg=t.MUTED).pack(anchor="w", pady=(0, 5))
+    tk.Label(heading, textvariable=environment, bg=t.PANEL, fg=t.MUTED).pack(anchor="w", pady=(0, 5))
     memory = 0
     try:
         with Path("/proc/meminfo").open() as info:
@@ -140,12 +147,6 @@ def main():
     update_environment()
     profile = tk.StringVar(value="full")
     recommendation = tk.StringVar()
-    def section(parent, title):
-        card = tk.Frame(parent, bg=t.PANEL, highlightbackground=t.LINE, highlightthickness=1,
-                        padx=12, pady=7)
-        tk.Label(card, text=title, bg=t.PANEL, fg=t.INK, font=(t.PIXEL, 9)).pack(anchor="w", pady=(0, 5))
-        return card
-
     def mark(selected):
         image = tk.PhotoImage(width=13, height=13)
         image.put(t.ORANGE if selected else t.MUTED, to=(1, 1, 12, 12))
@@ -217,7 +218,7 @@ def main():
     tk.Label(group, textvariable=recommendation, bg=t.PANEL, fg=t.MUTED, anchor="w").pack(fill="x")
     base_cost = tk.StringVar()
     tk.Label(group, textvariable=base_cost, bg=t.PANEL, fg=t.CYAN, anchor="w").pack(fill="x")
-    app_group = section(group, "OPTIONAL DESKTOP APPS")
+    app_group = section(frame, "OPTIONAL DESKTOP APPS")
     query = tk.StringVar()
     app_filter = tk.StringVar(value="Compatible")
     filter_row = tk.Frame(app_group, bg=t.PANEL)
@@ -309,8 +310,6 @@ def main():
                     or not all(term in haystack for term in terms)):
                 continue
             visible += 1
-            control.configure(text=f"{name}  ·  {detail}" if wide else name,
-                              wraplength=root.winfo_screenwidth() // 3 if wide else 0, justify="left")
             if key in RECOMMENDED[mode]:
                 recommended_icons[key].grid(row=row, column=1, sticky="w", padx=(0, 6))
             control.configure(state="disabled" if unavailable or busy else "normal")
@@ -320,6 +319,9 @@ def main():
                 fit, reason = "Not on this image", "Use Ace Store on the installed desktop."
             elif key == "ge-proton" and steam_available and not selections["steam"].get():
                 fit, reason = "Requires Steam", "Select Steam first to enable this optional compatibility tool."
+            label = f"{name}  ·  {detail}" if wide and detail != reason else name
+            control.configure(text=label, wraplength=root.winfo_screenwidth() // 3 if wide else 0,
+                              justify="left")
             fits[key].configure(text=fit)
             fits[key].grid(row=row, column=2, sticky="w", padx=(0, 12))
             reasons[key].configure(text=reason)
@@ -347,9 +349,14 @@ def main():
     def request(action, target="", apps=None):
         nonlocal busy
         busy = True
-        if action == "install":
-            progress.pack(fill="x", pady=(4, 8))
-            progress.start(20)
+        choices.clear()
+        picker.configure(values=())
+        if action == "disks":
+            selection.set("")
+        stage_text.set("")
+        stage_label.pack_forget()
+        progress.pack_forget()
+        progress.configure(value=0)
         selected_profile = profile.get()
         install.configure(state="disabled")
         refresh.configure(state="disabled")
@@ -362,14 +369,18 @@ def main():
         def worker():
             try:
                 with socket.socket(socket.AF_UNIX) as client:
-                    client.settimeout(420)
+                    client.settimeout(15)
                     client.connect("/run/ace-installer.sock")
+                    if action == "install":
+                        # Copying the system can take longer than a fixed read timeout.
+                        client.settimeout(None)
                     client.sendall((json.dumps([action, target, selected_profile, apps or []]) + "\n").encode())
                     with client.makefile() as stream:
                         for line in stream:
-                            response = json.loads(line)
-                            responses.put(response)
-                            kind = response[0]
+                            kind, payload = json.loads(line)
+                            if kind not in {"stage", "progress", "disks", "done", "error"}:
+                                raise ValueError("Unexpected installer response")
+                            responses.put((kind, payload))
                             if kind in {"disks", "done", "error"}:
                                 return
                     responses.put(("error", "Installer disconnected before finishing."))
@@ -382,12 +393,19 @@ def main():
         nonlocal busy
         while not responses.empty():
             kind, payload = responses.get_nowait()
+            if kind == "stage":
+                number, total, description = payload
+                stage_text.set(f"Stage {number} of {total}")
+                stage_label.pack(fill="x", before=message)
+                # Only preceding stages have finished.
+                progress.configure(maximum=total, value=number - 1)
+                progress.pack(fill="x", pady=(0, 4))
+                state.set(description)
+                continue
             if kind == "progress":
                 state.set(payload)
                 continue
             busy = False
-            progress.stop()
-            progress.pack_forget()
             for control in (*profile_controls, *app_controls.values()):
                 control.configure(state="normal")
             update_profile()
@@ -398,15 +416,18 @@ def main():
                 for disk in payload:
                     name = f'{disk["path"]}  ·  {disk["size"] / 1024**3:g} GiB  ·  {disk["serial"]}'
                     choices[name] = disk
-                picker.configure(values=list(choices), state="readonly")
+                picker.configure(values=list(choices), state="readonly" if choices else "disabled")
                 selection.set(next(iter(choices)) if len(choices) == 1 else "")
                 state.set("Choose the target disk. Installation creates EFI and Linux partitions."
                           if choices else "No eligible empty Ace VM disk was found.")
                 if selection.get():
                     install.configure(state="normal")
             else:
+                selection.set("")
                 state.set(payload)
                 if kind == "done":
+                    stage_text.set("Installation complete")
+                    progress.configure(value=progress["maximum"])
                     shutdown.configure(state="normal")
         root.after(120, receive)
 
