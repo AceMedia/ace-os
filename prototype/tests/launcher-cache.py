@@ -1,0 +1,50 @@
+import os
+from pathlib import Path
+import sys
+import tempfile
+import tkinter as tk
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from desktop import launcher, xdg_apps
+
+with tempfile.TemporaryDirectory() as folder:
+    data = Path(folder)
+    entries = data / "applications"
+    entries.mkdir()
+    file = entries / "fixture.desktop"
+    def write(name, extra=""):
+        file.write_text(f"[Desktop Entry]\nType=Application\nName={name}\nExec=fixture\n{extra}")
+    write("Fixture original")
+    env = {"XDG_DATA_HOME": str(data), "XDG_DATA_DIRS": str(data / "empty")}
+    with patch.dict(os.environ, env), patch.object(xdg_apps.shutil, "which", return_value="/usr/bin/gio"):
+        first = list(xdg_apps.applications())
+        assert first[0][0] == "Fixture original"
+        assert list(xdg_apps.applications()) == first
+        assert xdg_apps.read_entry.cache_info().hits == 1
+        write("Fixture edited")
+        assert list(xdg_apps.applications())[0][0] == "Fixture edited"
+        write("Hidden", "Hidden=true\n")
+        assert not list(xdg_apps.applications())
+        file.unlink()
+        assert not list(xdg_apps.applications())
+
+root = tk.Tk()
+root.geometry("420x380")
+status = tk.StringVar(root)
+apps = [("Alpha", "First application", ("true",)), ("Beta", "Second application", ("true",))]
+with patch.object(launcher, "available_apps", return_value=apps), \
+     patch.object(launcher, "tile_icon", wraps=launcher.tile_icon) as images:
+    view = launcher.TileLauncher(root, status, None, [], [])
+    view.pack(fill="both", expand=True)
+    root.update()
+    first_count = images.call_count
+    for query in ("alpha", "", "alpha", "", "alpha"):
+        view.search.set(query)
+        root.update()
+    assert len(view.matches) == 1 and view.matches[0][0] == "Alpha"
+    assert images.call_count == first_count
+    view.destroy()
+root.destroy()
+print("Launcher reused desktop metadata and tile icons while reflecting edits and hidden entries.")
+

@@ -1,8 +1,18 @@
 """Discover graphical apps through their freedesktop desktop entries."""
+from functools import lru_cache
 import configparser
 import os
 import shutil
 from pathlib import Path
+
+
+@lru_cache(maxsize=512)
+def read_entry(path, fingerprint):
+    """Parse one version of a desktop file. The caller supplies its identity."""
+    config = configparser.ConfigParser(interpolation=None, strict=False)
+    with path.open(encoding="utf-8") as stream:
+        config.read_file(stream)
+    return config["Desktop Entry"]
 
 
 def applications():
@@ -19,11 +29,10 @@ def applications():
             if desktop_id in seen:
                 continue
             seen.add(desktop_id)
-            config = configparser.ConfigParser(interpolation=None, strict=False)
             try:
-                with path.open(encoding="utf-8") as stream:
-                    config.read_file(stream)
-                entry = config["Desktop Entry"]
+                stats = path.stat()
+                fingerprint = (stats.st_dev, stats.st_ino, stats.st_size, stats.st_mtime_ns, stats.st_ctime_ns)
+                entry = read_entry(path, fingerprint)
                 if entry.get("Type") != "Application" or not entry.get("Exec"):
                     continue
                 if any(entry.getboolean(field, False) for field in ("Hidden", "NoDisplay", "Terminal")):

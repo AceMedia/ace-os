@@ -199,6 +199,7 @@ class TileLauncher(tk.Frame):
         self.status = status
         self.on_launch = on_launch
         self.preferences = preferences
+        self.tile_images = {}
         pinned = {app[0] for app in shortcuts}
         self.groups = (("QUICK TOOLS", shortcuts), ("FOLDERS", folders),
                        ("APPS", sorted((app for app in available_apps() if app[0] not in pinned),
@@ -257,7 +258,10 @@ class TileLauncher(tk.Frame):
                 name, description, _ = app
                 colour = (t.CYAN, t.LIME, t.VIOLET, t.ORANGE)[index % 4]
                 action = lambda item=app: launch_app(item, self.status, self.on_launch)
-                image = tile_icon(self.tiles, name, colour, heading == "FOLDERS")
+                icon_key = name, colour, heading == "FOLDERS"
+                if icon_key not in self.tile_images:
+                    self.tile_images[icon_key] = tile_icon(self.tiles, *icon_key)
+                image = self.tile_images[icon_key]
                 tile = tk.Button(self.tiles, text=name, image=image, compound="top", justify="center",
                                  bg=t.BG, fg=t.INK, activebackground=t.LINE, wraplength=130,
                                  padx=6, pady=10, highlightthickness=1, highlightbackground=colour,
