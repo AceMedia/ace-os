@@ -21,6 +21,9 @@ POINTER_LABELS = {
     "tap_drag": "Tap and drag",
     "typing_guard": "Disable the touchpad while typing",
 }
+PROFILES = ("Adaptive", "Flat", "Custom")
+PROFILE_PROP = "libinput Accel Profile Enabled"
+PROFILE_AVAILABLE = "libinput Accel Profiles Available"
 LAYOUTS = Path("/usr/share/X11/xkb/rules/base.lst")
 
 
@@ -91,6 +94,11 @@ def keyboard():
     return current
 
 
+def profile_bits(raw, key):
+    match = re.search(r"^\s*" + re.escape(key) + r" \(\d+\):[ \t]*([01](?:,[ \t]*[01]){1,2})[ \t]*$", raw, re.M)
+    return tuple(map(int, match[1].split(","))) if match else ()
+
+
 def pointers():
     result = {}
     for line in command("xinput", "--list", "--short").splitlines():
@@ -107,6 +115,14 @@ def pointers():
             value = re.search(r"^\s*" + re.escape(prop) + r" \(\d+\):\s*(-?[\d.]+)\s*$", raw, re.M)
             if value:
                 props[key] = float(value[1]) if key == "speed" else int(value[1])
+        enabled, offered = (profile_bits(raw, key) for key in (PROFILE_PROP, PROFILE_AVAILABLE))
+        if enabled and len(enabled) == len(offered) and sum(enabled) == 1:
+            options = tuple(name for name, supported in zip(PROFILES, offered) if supported and name != "Custom")
+            current = PROFILES[enabled.index(1)]
+            if len(options) > 1 and current in options:
+                props["profile"] = current
+                props["profile_options"] = options
+                props["profile_width"] = len(enabled)
         if props:
             result[xid] = (name, props)
     return result
@@ -128,6 +144,14 @@ def set_keyboard(values):
 def set_pointer(xid, available, values):
     for key, value in values.items():
         if key not in available:
+            continue
+        if key == "profile":
+            if value not in available.get("profile_options", ()):
+                raise ValueError("Choose an acceleration profile offered by this device.")
+            bits = tuple(str(int(name == value)) for name in PROFILES[:available["profile_width"]])
+            command("xinput", "set-prop", xid, PROFILE_PROP, *bits)
+            continue
+        if key not in PROPERTIES or key not in available:
             continue
         if key == "speed":
             if not isinstance(value, (float, int)) or not -1 <= value <= 1:
@@ -209,9 +233,18 @@ def populate(parent, tab):
                 tk.Label(options, text="Pointer speed").pack(anchor="w")
                 tk.Scale(options, from_=-1, to=1, resolution=.05, orient="horizontal",
                          variable=variable).pack(fill="x")
-            else:
+            elif key == "profile":
+                variable = tk.StringVar(value=value)
+                tk.Label(options, text="Pointer acceleration").pack(anchor="w")
+                ttk.Combobox(options, textvariable=variable, values=available["profile_options"],
+                             state="readonly").pack(fill="x")
+                tk.Label(options, text="Flat keeps the same sensitivity as you move faster.",
+                         wraplength=400, justify="left").pack(anchor="w")
+            elif key in POINTER_LABELS:
                 variable = tk.IntVar(value=value)
                 tk.Checkbutton(options, text=POINTER_LABELS[key], variable=variable).pack(anchor="w")
+            else:
+                continue
             variables[key] = variable
 
     def refresh():
