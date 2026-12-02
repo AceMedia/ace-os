@@ -102,6 +102,17 @@ try:
         settle(.62)
         assert depth() == 3, (edge, "hide")
         print(edge, "slide, maximised app, menu hold and click-through shadow passed")
+    prefs.values["autohide"] = False
+    settle(.5)
+    original_pointer = dock.winfo_pointerxy
+    reads = []
+    def read_pointer():
+        reads.append(True)
+        return original_pointer()
+    dock.winfo_pointerxy = read_pointer
+    settle(.55)
+    assert depth() > 3 and not reads
+    print("Fixed taskbar stayed visible without polling the pointer.")
 finally:
     core.XCloseDisplay(display)
     root.destroy()

@@ -389,22 +389,25 @@ def reserve(window, bar, appearance, desktop):
             side = edge in {"left", "right"}
             full = 140 if side else max(36, bar.winfo_reqheight())
             auto = appearance.values["autohide"]
-            capture_session = getattr(window, "ace_capture", None)
-            menu_open = appearance.keep_taskbar_open() or any(
-                popup is not None and popup.winfo_exists() and popup.winfo_ismapped()
-                for popup in (getattr(window, "ace_window_menu", None),
-                              getattr(window, "ace_notifications", None),
-                              getattr(window, "ace_volume_popup", None),
-                              getattr(window, "ace_battery_menu", None),
-                              getattr(window, "ace_network_menu", None),
-                              getattr(window, "ace_panel_context", None),
-                              getattr(capture_session, "menu", None)))
             now = monotonic()
-            near = distances(*window.winfo_pointerxy())[edge]
             same_edge = geometry is not None and geometry[0] == edge
-            reveal = (not auto or drag is not None or menu_open or
-                      getattr(capture_session, "recording", False) or
-                      near <= (full if same_edge and target == full else 3))
+            reveal = True
+            if auto:
+                capture_session = getattr(window, "ace_capture", None)
+                menu_open = appearance.keep_taskbar_open() or any(
+                    popup is not None and popup.winfo_exists() and popup.winfo_ismapped()
+                    for popup in (getattr(window, "ace_window_menu", None),
+                                  getattr(window, "ace_notifications", None),
+                                  getattr(window, "ace_volume_popup", None),
+                                  getattr(window, "ace_battery_menu", None),
+                                  getattr(window, "ace_network_menu", None),
+                                  getattr(window, "ace_panel_context", None),
+                                  getattr(capture_session, "menu", None)))
+                near = distances(*window.winfo_pointerxy())[edge]
+                reveal = (drag is not None or menu_open or getattr(capture_session, "recording", False)
+                          or near <= (full if same_edge and target == full else 3))
+            else:
+                delay = 250
             if reveal:
                 keep_until = now + 0.25
             wanted = full if reveal or (same_edge and now < keep_until) else 3
