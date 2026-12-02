@@ -51,6 +51,7 @@ def open_files(parent, directory=None):
     current = directory if directory is not None else Path.home()
     entries = []
     snapshot = []
+    entry_sizes = []
     displayed = None
     if not hasattr(parent, "_ace_file_clipboard"):
         parent._ace_file_clipboard = []
@@ -103,7 +104,7 @@ def open_files(parent, directory=None):
         return True
 
     def render(select=None, focused=None):
-        nonlocal entries
+        nonlocal entries, entry_sizes
         needle = search.get().strip().casefold()
         rows = [row for row in snapshot if needle in row[0].name.casefold()]
         selection_info.set("")
@@ -113,6 +114,7 @@ def open_files(parent, directory=None):
         rows.sort(key=sort_keys[order], reverse=descending)
         rows.sort(key=lambda row: not row[1])
         entries = [row[0] for row in rows]
+        entry_sizes = [None if row[1] else row[3] for row in rows]
         selection = {select} if isinstance(select, Path) else set(select or ())
         first_selected = None
         for index, (item, folder, kind, size, _, date, _) in enumerate(rows):
@@ -610,7 +612,11 @@ def open_files(parent, directory=None):
     listing.pack(fill="both", expand=True)
     def selection_changed(event=None):
         choice = selected()
-        selection_info.set(f"{len(choice)} selected" if len(choice) > 1 else "1 selected" if choice else "")
+        sizes = [entry_sizes[int(index)] for index in listing.selection()]
+        summary = f"{len(choice)} selected" if choice else ""
+        if sizes and all(size is not None for size in sizes):
+            summary += f" · {size_label(sum(sizes))}"
+        selection_info.set(summary)
         rename_button.configure(state="normal" if len(choice) == 1 else "disabled")
         trash_button.configure(state="normal" if choice else "disabled")
 

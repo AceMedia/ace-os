@@ -127,6 +127,17 @@ with tempfile.TemporaryDirectory() as temp:
         key(listing, "<Control-Shift-T>")
         terminal.assert_called_once_with(["ace-terminal"], cwd=folder)
     select(listing, "photo2.jpg", "photo10.jpg")
+    with patch.object(tk.Menu, "tk_popup"):
+        listing.update()
+        x, y, w, h = listing.bbox(listing.selection()[0])
+        listing.event_generate("<Button-3>", x=x+24, y=y+h//2)
+        menu = next(widget for widget in listing.winfo_children() if isinstance(widget, tk.Menu))
+        names_action = next(index for index in range(menu.index("end")+1)
+                            if menu.type(index) == "command" and menu.entrycget(index, "label") == "Copy names")
+        menu.invoke(names_action)
+    assert set(listing.clipboard_get().splitlines()) == {"photo2.jpg", "photo10.jpg"}
+    assert any(isinstance(widget, tk.Label) and widget.cget("text") == "2 selected · 21 B"
+               for widget in descendants(window))
     listing.focus(next(row for row in listing.selection() if listing.item(row, "text") == "photo10.jpg"))
     with patch.object(files.subprocess, "Popen") as opener:
         key(listing, "<Return>")
