@@ -16,6 +16,8 @@ install -m644 "$repo"/prototype/desktop/*.py root/opt/ace-os/desktop/
 install -m644 "$repo"/prototype/desktop/browser-graphics.html root/opt/ace-os/desktop/
 install -Dm755 "$repo/prototype/ace-system-monitor" root/usr/bin/ace-system-monitor
 install -Dm755 "$repo/prototype/ace-info" root/usr/bin/ace-info
+install -Dm755 "$repo/prototype/python_packages.py" root/opt/ace-os/python_packages.py
+ln -sfn ../../opt/ace-os/python_packages.py root/usr/bin/ace-pip
 install -Dm755 "$repo/prototype/ace-terminal-gui" root/usr/bin/ace-terminal
 install -Dm644 "$repo/prototype/ace-terminal.sh" root/etc/profile.d/ace-terminal.sh
 if ! grep -Fq '/etc/profile.d/ace-terminal.sh' root/etc/bash.bashrc; then

@@ -5,9 +5,14 @@ The AMD64 Console, Lightweight and Full image builds include Debian's
 `python3 -m venv .venv`, then use `.venv/bin/python -m pip install PACKAGE`.
 This makes pip available per project while keeping system Python under APT.
 
-The AMD64 live image does not enable piwheels. The optional installer lives at
-`python -m desktop.capabilities` when run from the prototype directory (or
-`/opt/ace-os` in the live image). It requires an active virtual environment.
+I can use `ace-pip PACKAGE` from an activated project virtual environment
+on Console, Lightweight and Full. The command uses the active Python and keeps
+system Python under APT. In a checkout, I can run
+`python prototype/python_packages.py PACKAGE` with the same environment active.
+The desktop's existing `python -m desktop.capabilities` command still works
+from `/opt/ace-os` or the checkout's `prototype` directory.
+
+The AMD64 live image does not enable piwheels.
 Use `--piwheels PACKAGE` only on supported 32-bit Raspberry Pi OS with the
 matching system Python. The check covers Bookworm/Python 3.11 and Trixie/Python
 3.13. The piwheels path accepts binary packages only. The normal path uses pip

@@ -34,6 +34,8 @@ if [[ ! -f "$terminal_source/ace-info" ]]; then
     terminal_source="$terminal_source/../prototype"
 fi
 install -Dm755 "$terminal_source/ace-info" "$target/usr/bin/ace-info"
+install -Dm755 "$terminal_source/python_packages.py" "$target/opt/ace-os/python_packages.py"
+ln -sfn ../../opt/ace-os/python_packages.py "$target/usr/bin/ace-pip"
 install -Dm644 "$terminal_source/ace-terminal.sh" "$target/etc/profile.d/ace-terminal.sh"
 if ! grep -Fq '/etc/profile.d/ace-terminal.sh' "$target/etc/bash.bashrc"; then
     printf '\n%s\n' '. /etc/profile.d/ace-terminal.sh' >>"$target/etc/bash.bashrc"

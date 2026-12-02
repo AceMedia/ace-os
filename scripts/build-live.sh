@@ -50,6 +50,8 @@ install -m644 "$repo"/prototype/desktop/browser-graphics.html "$root/opt/ace-os/
 install -m644 "$repo/prototype/brand/logo.png" "$root/opt/ace-os/brand/"
 install -m644 "$repo"/prototype/brand/*.ttf "$root/usr/local/share/fonts/ace-os/"
 install -Dm755 "$repo/prototype/ace-system-monitor" "$root/usr/bin/ace-system-monitor"
+install -Dm755 "$repo/prototype/python_packages.py" "$root/opt/ace-os/python_packages.py"
+ln -sfn ../../opt/ace-os/python_packages.py "$root/usr/bin/ace-pip"
 install -Dm644 "$repo/prototype/brand/openbox-themerc" "$root/usr/share/themes/Ace/openbox-3/themerc"
 install -m644 "$repo"/prototype/brand/openbox-buttons/*.xbm "$root/usr/share/themes/Ace/openbox-3/"
 install -d "$root/etc/ace-os"
