@@ -148,11 +148,11 @@ def open_store(parent):
 
         def worker():
             try:
-                size, count = download_plan(key)
+                plan = download_plan(key)
             except (OSError, ValueError, subprocess.SubprocessError) as error:
                 responses.put(("done", str(error)))
                 return
-            responses.put(("plan", (key, name, size, count)))
+            responses.put(("plan", (key, name, plan)))
 
         threading.Thread(target=worker, daemon=True).start()
 
@@ -311,9 +311,13 @@ def open_store(parent):
         if not responses.empty():
             kind, payload = responses.get()
             if kind == "plan":
-                key, name, size, count = payload
-                total = size_label(size).removesuffix(" package")
-                message = (f"{total} total download across {count} packages, including dependencies. "
+                key, name, plan = payload
+                total = size_label(plan.size).removesuffix(" package")
+                files = "file" if plan.downloads == 1 else "files"
+                installs = "install" if plan.installs == 1 else "installs"
+                upgrades = "upgrade" if plan.upgrades == 1 else "upgrades"
+                message = (f"{total} total download across {plan.downloads} {files}, including dependencies. "
+                           f"APT plans {plan.installs} new {installs} and {plan.upgrades} {upgrades}. "
                            "APT checks the download again when installation starts.")
                 if key == "steam-installer":
                     message += (" This installs the Steam launcher. Sign into Steam to download games and choose "
@@ -322,6 +326,7 @@ def open_store(parent):
                 if dialog.confirm(window, f"Install {name}?", message, "Install"):
                     transact(key, name, "install")
                 else:
+                    status.set("Installation cancelled.")
                     active = None
                     refresh()
             else:

@@ -4,6 +4,7 @@ from functools import lru_cache
 import gzip
 import os
 from pathlib import Path
+import re
 import shlex
 import subprocess
 from .catalogue import PACKAGE_NAME
@@ -165,6 +166,31 @@ def browse_apps(category, text="", lists=Path("/var/lib/apt/lists")):
     return sorted(matches.items())[:80]
 
 
+@dataclass(frozen=True)
+class DownloadPlan:
+    size: int
+    downloads: int
+    installs: int
+    upgrades: int
+
+
+def parse_download_plan(output):
+    summary = re.search(r"(?m)^(\d+) upgraded, (\d+) newly installed, 0 to remove,? and \d+ not upgraded\.$",
+                        output)
+    if summary is None:
+        raise ValueError("APT did not report a usable installation plan.")
+    upgrades, installs = map(int, summary.groups())
+    sizes = []
+    for line in output.splitlines():
+        if not line.startswith("'"):
+            continue
+        fields = shlex.split(line)
+        if len(fields) < 3 or not fields[2].isascii() or not fields[2].isdecimal():
+            raise ValueError("APT did not report a usable download size.")
+        sizes.append(int(fields[2]))
+    return DownloadPlan(sum(sizes), len(sizes), installs, upgrades)
+
+
 def download_plan(key):
     if not PACKAGE_NAME.fullmatch(key):
         raise ValueError("Invalid package name.")
@@ -172,9 +198,9 @@ def download_plan(key):
     result = subprocess.run(
         ["apt-get", "-o", "Debug::NoLocking=true", "--print-uris", "--download-only",
          "-y", "--no-remove", "--no-install-recommends", "install", "--", f"{key}:{arch}"],
-        capture_output=True, text=True, timeout=25,
+        capture_output=True, text=True, timeout=25, env={**os.environ, "LC_ALL": "C"},
     )
     if result.returncode:
-        raise ValueError((result.stderr or result.stdout).strip().splitlines()[-1])
-    downloads = [shlex.split(line) for line in result.stdout.splitlines() if line.startswith("'")]
-    return sum(int(fields[2]) for fields in downloads), len(downloads)
+        messages = (result.stderr.strip() or result.stdout.strip()).splitlines()
+        raise ValueError(messages[-1] if messages else "APT could not plan this installation.")
+    return parse_download_plan(result.stdout)
