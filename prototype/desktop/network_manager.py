@@ -1,5 +1,7 @@
 """NetworkManager's system bus API. Credentials only travel in the activation request."""
+import ipaddress
 import os
+import subprocess
 import pwd
 from time import monotonic, sleep
 from uuid import uuid4
@@ -110,6 +112,36 @@ class Network:
                 continue
             result.append((str(path), str(c["id"]), str(c["type"]), bytes(s.get(WIFI, {}).get("ssid", []))))
         return result
+
+    def ipv4(self, profile):
+        settings = self.interface(profile, PROFILE).GetSettings(timeout=5)
+        v4 = settings.get("ipv4", {})
+        addresses = [f'{v["address"]}/{v["prefix"]}' for v in v4.get("address-data", ())]
+        # Read all configured addresses. Editing must preserve a multi-address profile.
+        dns = [str(a["address"]) for a in v4.get("dns-data", ()) if "address" in a]
+        if not dns and v4.get("dns"):
+            import socket
+            import struct
+            dns = [socket.inet_ntoa(struct.pack("=I", int(a))) for a in v4["dns"]]
+        return str(v4.get("method", "auto")), ", ".join(addresses), str(v4.get("gateway", "")), ", ".join(dns)
+
+    def configure_ipv4(self, profile, manual, addresses, gateway, dns):
+        data = self.interface(profile, PROFILE).GetSettings(timeout=5)
+        try:
+            addresses = ",".join(str(ipaddress.IPv4Interface(a.strip())) for a in addresses.split(",") if a.strip()) if manual else ""
+            gateway = str(ipaddress.IPv4Address(gateway.strip())) if manual and gateway.strip() else ""
+            dns = ",".join(str(ipaddress.IPv4Address(a.strip())) for a in dns.split(",") if a.strip())
+        except ValueError:
+            raise ValueError("Enter valid IPv4 addresses. Include a prefix length for each interface address.") from None
+        if manual and not addresses:
+            raise ValueError("Enter an IPv4 address and prefix, for example 192.168.1.20/24.")
+        # Modify only these settings in one transaction. NetworkManager retains other
+        # profile settings, including credentials which are never requested here.
+        cmd = ["nmcli", "--wait", "10", "connection", "modify", "uuid", str(data["connection"]["uuid"]),
+               "ipv4.method", "manual" if manual else "auto", "ipv4.addresses", addresses,
+               "ipv4.gateway", gateway, "ipv4.dns", dns, "ipv4.ignore-auto-dns", "yes" if dns else "no"]
+        if subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=15).returncode:
+            raise ValueError("NetworkManager could not save these settings. Check your permission to edit this profile.")
 
     def set_radio(self, enabled):
         self.interface(ROOT, "org.freedesktop.DBus.Properties").Set(SERVICE, "WirelessEnabled",

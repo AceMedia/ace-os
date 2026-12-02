@@ -139,7 +139,7 @@ class Connections:
         self.toolbar.pack(fill="x")
         buttons = (("Connect", self.connect), ("Rescan", self.refresh), ("Hidden Wi-Fi", lambda: self.prompt()),
                    ("Ethernet", self.wired), ("Wi-Fi on/off", self.toggle), ("Disconnect", self.disconnect),
-                   ("Forget saved", self.forget))
+                   ("Forget saved", self.forget), ("IPv4 settings", self.ip_settings))
         for i, (label, fn) in enumerate(buttons):
             maker = t.primary_button if i == 0 else t.secondary_button
             b = maker(self.toolbar, text=label, command=lambda action=fn: self.action(action))
@@ -288,6 +288,47 @@ class Connections:
         device = self.state.get("wired" if wired else "wifi")
         if device:
             self.work("Disconnecting…", lambda nm: nm.disconnect(device), lambda _: self.refresh("Disconnected."))
+
+    def ip_settings(self):
+        index, row = self.selected()
+        if not index or not row:
+            self.status.set("Select a saved connection to edit its IPv4 settings.")
+            return
+
+        def edit(values):
+            method, addr, gw, nameservers = values
+            if method not in ("auto", "manual"):
+                self.status.set("This profile uses specialised IPv4 settings.")
+                return
+            w = t.app_window(self.window)
+            w.title("IPv4 settings")
+            w.transient(self.window)
+            w.grab_set()
+            body = tk.Frame(w, padx=12, pady=12)
+            body.pack(fill="both", expand=True)
+            tk.Label(body, text=row[1]).pack(anchor="w")
+            mode = tk.StringVar(w, "Manual" if method == "manual" else "Automatic (DHCP)")
+            ttk.Combobox(body, state="readonly", textvariable=mode, values=["Automatic (DHCP)", "Manual"]).pack(fill="x")
+            entries = []
+            for label, initial in (("Addresses with prefix", addr), ("Gateway", gw), ("DNS servers", nameservers)):
+                tk.Label(body, text=label).pack(anchor="w", pady=(5, 0))
+                entry = tk.Entry(body, width=32)
+                entry.insert(0, initial)
+                entry.pack(fill="x")
+                entries.append(entry)
+            def format_mode(*_):
+                for entry in entries[:2]:
+                    entry.configure(state="normal" if mode.get() == "Manual" else "disabled")
+            mode.trace_add("write", format_mode)
+            format_mode()
+
+            def save():
+                args = (row[0], mode.get() == "Manual", *(e.get() for e in entries))
+                w.destroy()
+                self.work("Saving IPv4 settings…", lambda nm: nm.configure_ipv4(*args),
+                          lambda _: self.refresh("IPv4 settings saved. Reconnect to apply them."))
+            t.primary_button(body, text="Save settings", command=save).pack(fill="x", pady=(8,0))
+        self.work("Reading IPv4 settings…", lambda nm: nm.ipv4(row[0]), edit)
 
     def forget(self):
         index, row = self.selected()
