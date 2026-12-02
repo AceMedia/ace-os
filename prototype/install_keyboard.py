@@ -37,6 +37,7 @@ class ReviewKeyboard:
             self.window.destroy()
             self.window = None
             return
+        self.shift = self.symbols = False
         window = self.window = tk.Toplevel(self.parent, bg=t.PANEL, padx=6, pady=6)
         window.title("Installer keyboard")
         window.transient(self.parent)

@@ -12,13 +12,12 @@ permissions:
 jobs:
   host-checks:
     runs-on: ubuntu-24.04
-    container: debian:trixie
     timeout-minutes: 12
     steps:
       - name: Install test dependencies
         run: |
-          apt-get update
-          apt-get install -y --no-install-recommends ca-certificates git python3 python3-tk             python3-dbus fonts-dejavu-core xvfb xauth x11-utils x11-xserver-utils xinput             libxi6 libxtst6
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ca-certificates git python3 python3-tk             python3-dbus fonts-dejavu-core xvfb xauth x11-utils x11-xserver-utils xinput             libxi6 libxtst6
       - name: Fetch the exact public source revision
         run: |
           git init
