@@ -4,6 +4,7 @@ import random
 import subprocess
 import tkinter as tk
 from pathlib import Path
+from desktop import theme as t
 
 ASSETS = Path(__file__).resolve().parent / "brand"
 BG, INK, MUTED, ORANGE = "#1a1b1e", "#eeeef0", "#a9aab2", "#f39510"
@@ -44,6 +45,7 @@ def hardware():
     return profile, model or "Model unavailable", details, memory
 
 root = tk.Tk()
+t.defaults(root)
 root.title("Ace AIO OS Setup")
 root.configure(bg=BG)
 if os.environ.get("ACE_WINDOWED"):
@@ -65,9 +67,12 @@ timer = None
 
 
 def setup(event=None):
+    global timer
     if timer is None:
         return
     root.after_cancel(timer)
+    timer = None
+    root.unbind("<Escape>")
     canvas.destroy()
     panel = tk.Frame(root, bg=BG, padx=48, pady=30)
     panel.place(x=0, y=0, relwidth=1, relheight=1)
@@ -103,11 +108,15 @@ def setup(event=None):
         radios.append(radio)
     scope = "Preferences are saved." if installed or persistent else "Preferences apply to this live session."
     label(scope, FONT, 13, MUTED, 12)
-    button = tk.Button(panel, text="Continue to Ace AIO OS", command=finish, bg=ORANGE, fg=BG,
-              font=(FONT, 16, "bold"), padx=18, pady=8)
+    button = t.primary_button(panel, text="Continue to Ace AIO OS", command=finish,
+                              font=(PIXEL, 9), padx=18, pady=8)
     button.pack(anchor="w")
     button.focus_set()
-    button.bind("<Return>", lambda event: finish())
+    def continue_with_return(event):
+        button.invoke()
+        return "break"
+
+    button.bind("<Return>", continue_with_return)
 
     def adapt(event=None):
         if event is not None and event.widget is not root:
@@ -127,7 +136,7 @@ def setup(event=None):
             widget.pack_configure(pady=gap // 2 if compact else gap)
         for radio in radios:
             radio.configure(font=(FONT, 12 if compact else 15))
-        button.configure(font=(FONT, 13 if compact else 16, "bold"), pady=5 if compact else 8)
+        button.configure(padding=(12, 5, 12, 8) if compact else (18, 8, 18, 11))
 
     root.bind("<Configure>", adapt)
     adapt()
@@ -138,15 +147,20 @@ def animate():
     frame += 1
     canvas.delete("all")
     width, height = canvas.winfo_width(), canvas.winfo_height()
-    palette = ("#25262b", "#383328", "#41502b", "#25434b", "#3f354d")
+    palette = ("#645740", "#70532d", "#55663d", "#39616b", "#62506f")
     rng = random.Random(41)
-    for x in range(8, width, 16):
+    glyphs = ("+", ":", "/", "=", "[", "]", "1", "0")
+    for x in range(8, width, 24):
         speed, offset = rng.randint(2, 8), rng.randrange(1200)
         cursor = (offset + frame * speed) % (height + 200)
         for y in range(8, height, 16):
+            if abs(x - width / 2) < max(190, logo.width() / 2 + 18) and (
+                    height / 2 - 28 - logo.height() / 2 - 14 < y < height / 2 + 124):
+                continue
             distance = cursor - y
             if 0 < distance < 160 and rng.randrange(5) != 0:
-                canvas.create_rectangle(x, y, x + 4, y + 4, fill=palette[(x // 16) % len(palette)], width=0)
+                canvas.create_text(x, y, text=glyphs[(x // 24 + y // 16) % len(glyphs)],
+                                   fill=palette[(x // 24) % len(palette)], font=(PIXEL, 8))
     canvas.create_image(width/2, height/2-28, image=logo)
     canvas.create_text(width/2, height/2+50, text="ACE AIO OS", fill=INK, font=(PIXEL, 24))
     canvas.create_text(width/2, height/2+102, text="The all-in-one OS  /  Esc to skip",
@@ -155,5 +169,5 @@ def animate():
 
 
 root.bind("<Escape>", setup)
-root.after(50, animate)
+timer = root.after(50, animate)
 root.mainloop()

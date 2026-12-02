@@ -10,6 +10,8 @@ cd "$scratch"
 xorriso -osirrox on -indev "$source_iso" -extract /live/filesystem.squashfs base.sqfs -extract /boot/grub grub -extract /sha256sum.txt original.sha
 unsquashfs -processors 8 -d root base.sqfs
 install -m644 "$repo"/prototype/{setup,shell}.py root/opt/ace-os/
+install -d root/opt/ace-os/desktop
+install -m644 "$repo"/prototype/desktop/{theme,chrome,pixel_keys}.py root/opt/ace-os/desktop/
 install -d root/opt/ace-os/brand root/usr/local/share/fonts/ace-os
 install -m644 "$repo/prototype/brand/logo.png" root/opt/ace-os/brand/
 install -m644 "$repo"/prototype/brand/*.ttf root/usr/local/share/fonts/ace-os/
