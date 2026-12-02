@@ -1,4 +1,5 @@
 """Restricted package installer for the desktop preview."""
+import grp
 import json
 import os
 import pwd
@@ -39,14 +40,27 @@ def update_packages(action):
     reply(True, f"{state} package updates ({len(names)}) · {', '.join(names[:12])}{suffix}")
 
 
+def package_admin(uid):
+    # SO_PEERCRED supplies the UID; look up current membership on each request.
+    try:
+        user = pwd.getpwuid(uid)
+        if Path("/etc/ace-os/installed").is_file():
+            return grp.getgrnam("sudo").gr_gid in os.getgrouplist(user.pw_name, user.pw_gid)
+        # The live and legacy VM fixtures use their provisioned preview account.
+        return user.pw_name == "ace"
+    except (KeyError, OSError):
+        return False
+
+
 def main():
     with socket.socket(fileno=os.dup(0)) as peer:
         peer.settimeout(8)
         _, uid, _ = struct.unpack("3i", peer.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))
-        if uid != pwd.getpwnam("ace").pw_uid:
-            return
         with peer.makefile("rb") as stream:
-            action, key = json.loads(stream.readline(512))
+            request = stream.readline(512)
+    if not package_admin(uid):
+        return reply(False, "Package changes and update checks require an Ace administrator account.")
+    action, key = json.loads(request)
     update_action = action in ("refresh", "upgrade") and key == ""
     app_action = action in ("install", "remove") and isinstance(key, str) and PACKAGE_NAME.fullmatch(key) and not key.startswith("ace-")
     module_action = action == "remove-module" and isinstance(key, str) and key in MODULES
