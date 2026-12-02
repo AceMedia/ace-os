@@ -427,8 +427,21 @@ def main():
             selected.set(key == "iga" and profile.get() == "full")
         update_profile()
 
+    search_timer = None
+
+    def render_after_typing():
+        nonlocal search_timer
+        search_timer = None
+        update_profile()
+
+    def queue_search(*_):
+        nonlocal search_timer
+        if search_timer is not None:
+            root.after_cancel(search_timer)
+        search_timer = root.after(140, render_after_typing)
+
     profile.trace_add("write", profile_defaults)
-    query.trace_add("write", update_profile)
+    query.trace_add("write", queue_search)
     app_filter.trace_add("write", update_profile)
     profile_defaults()
     actions = tk.Frame(root, bg=t.PANEL, padx=margin, pady=8)

@@ -73,6 +73,13 @@ def check(root):
     assert root.getboolean(root.getvar(iga['variable']))
     iga.invoke()
     assert not root.getboolean(root.getvar(iga['variable']))
+    search = next(x for x in items if isinstance(x, tk.Entry) and x["width"] == 24)
+    for char in "no-matching-app":
+        search.insert("end", char)
+    assert iga.winfo_manager() == "grid"
+    wait(lambda: not iga.winfo_manager())
+    search.delete(0, "end")
+    wait(lambda: iga.winfo_manager() == "grid")
 
     def review(cancel=False):
         dialog = next(x for x in root.winfo_children() if isinstance(x, tk.Toplevel))
