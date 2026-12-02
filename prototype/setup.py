@@ -229,12 +229,14 @@ def animate():
     for x in range(8, width, 24):
         speed, offset = rng.randint(2, 8), rng.randrange(1200)
         cursor = (offset + frame * speed) % (height + 200)
-        for y in range(8, height, 16):
+        # Visit only rows inside the moving trail. Keep its grid and random
+        # draws identical to the full-column scan.
+        first = max(8, 8 + ((cursor - 160 - 8) // 16 + 1) * 16)
+        for y in range(first, min(height, cursor), 16):
             if abs(x - width / 2) < max(190, logo.width() / 2 + 18) and (
                     height / 2 - 28 - logo.height() / 2 - 14 < y < height / 2 + 124):
                 continue
-            distance = cursor - y
-            if 0 < distance < 160 and rng.randrange(5) != 0:
+            if rng.randrange(5) != 0:
                 canvas.create_text(x, y, text=glyphs[(x // 24 + y // 16) % len(glyphs)],
                                    fill=palette[(x // 24) % len(palette)], font=(PIXEL, 8))
     canvas.create_image(width/2, height/2-28, image=logo)
