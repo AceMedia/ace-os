@@ -12,10 +12,10 @@ sudo unsquashfs -processors 2 -no-progress -d root old.sqfs
 sudo install -m644 "$repo"/prototype/{setup,installer,install_profiles}.py root/opt/ace-os/
 sudo mksquashfs root live/filesystem.squashfs -comp zstd -Xcompression-level 5 -processors 2 -no-progress
 awk '$2 != "./live/filesystem.squashfs"' old.sha256 >sha256sum.txt
-sha256sum live/filesystem.squashfs >>sha256sum.txt
+sha256sum ./live/filesystem.squashfs >>sha256sum.txt
 xorriso -indev base.iso -outdev live.iso -boot_image any replay \
     -map live/filesystem.squashfs /live/filesystem.squashfs -map sha256sum.txt /sha256sum.txt -commit
-ln live/filesystem.squashfs http/filesystem.squashfs
+ln -s ../live/filesystem.squashfs http/filesystem.squashfs
 digest=$(sha256sum live/filesystem.squashfs | cut -d' ' -f1)
 sudo "$repo/scripts/build-netboot-image.sh" live.iso http://10.0.2.2:8098/filesystem.squashfs "$digest" mini.img
 python3 -m http.server 8098 --bind 127.0.0.1 --directory http >"$repo/mini-boot-evidence/http.log" 2>&1 &
