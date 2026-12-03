@@ -212,3 +212,19 @@ both Proton setup launchers from the resulting disk. GE-Proton’s runtime is
 a separate first-use download. The VM had originally stopped at the firmware
 shell on disk-only boot. Giving the installed disk an explicit QEMU boot
 priority brought it straight into Ace setup without the ISO.
+
+### GE-Proton first use on the fresh install
+
+I opened **GE-Proton setup** from Ace Start on the fresh 20 GiB install.
+It downloaded the pinned x86-64 GE-Proton 11-16 archive, verified the
+checksum and installed it. I then completed the Steam client bootstrap.
+Steam logged that it registered `GE-Proton11-16-x86_64` and loaded its
+manifest before sign-in.
+
+I checked the available hosts for the Shredder’s Revenge follow-up. The
+Windows machine exposes its Radeon RX 7800 XT to WSLg through D3D12
+OpenGL, but its Vulkan probe reported llvmpipe and its QEMU virtio GL
+module failed to load. The reachable x86-64 Linux server exposes a
+framebuffer and has no render node. The Pi and uConsole are ARM64.
+The Valve Proton game retest still needs access to a GPU-accelerated
+x86-64 Linux session.
