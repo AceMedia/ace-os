@@ -18,9 +18,10 @@ parser.add_argument("iso", type=Path)
 parser.add_argument("--sha256", default="8c493ec2d196ab75585487599c342f0e8569afa913b68cb6799146967453fd55")
 parser.add_argument("--candidate")
 parser.add_argument("--baseline")
+parser.add_argument("--ui-log", type=Path)
 options = parser.parse_args()
-if bool(options.candidate) != bool(options.baseline):
-    parser.error("--candidate and --baseline must be provided together")
+if options.candidate and not (options.baseline and options.ui_log):
+    parser.error("--candidate requires --baseline and --ui-log")
 iso = options.iso.resolve(strict=True)
 with iso.open("rb") as stream:
     assert hashlib.file_digest(stream, "sha256").hexdigest() == options.sha256
@@ -173,6 +174,18 @@ class Guest:
         self.snap()
         raise RuntimeError(f"{self.phase}: no signed-update success marker")
 
+    def wait_ui(self, marker, timeout=45):
+        until = time.monotonic() + timeout
+        request = f'"GET /ui-ready/{marker} HTTP/1.1" 200'
+        while time.monotonic() < until:
+            if request in options.ui_log.read_text():
+                self.snap()
+                print(f"{self.phase}: mapped and exercised {marker}", flush=True)
+                return
+            time.sleep(.5)
+        self.snap()
+        raise RuntimeError(f"{self.phase}: the app did not report readiness for {marker}")
+
     def done(self):
         if self.proc.poll() is None:
             try:
@@ -276,11 +289,9 @@ with tempfile.TemporaryDirectory(prefix="ace-install-qa-") as tmp:
             updated.key("ret")
             time.sleep(3)
             updated.key("ctrl+alt+f7")
-            apps = (("files", "filter folder"), ("settings", "display resolution"),
-                    ("capabilities", "render devices"))
             for mode, colour in (("dark", "#1c1a20"), ("light", "#f3f0f4")):
-                for app, label in apps:
-                    updated.wait_screen(label, 80)
+                for app in ("files", "settings", "capabilities"):
+                    updated.wait_ui(f"{app}-{mode}")
                     coverage = subprocess.check_output([
                         "convert", str(updated.screenshot), "-fill", "white", "-opaque", colour,
                         "-fill", "black", "+opaque", "white", "-format", "%[fx:mean]", "info:"

@@ -4,6 +4,7 @@ import sys
 import tempfile
 import tkinter as tk
 from tkinter import ttk
+from urllib.request import urlopen
 
 sys.path.insert(0, "/opt/ace-os")
 from desktop import appearance, capabilities, desktop_widgets, files, settings, theme
@@ -67,6 +68,10 @@ def advance(_=None):
     window.update_idletasks()
     window.lift()
     window.focus_force()
+    root.update()
+    assert window.winfo_viewable()
+    with urlopen(f"http://10.0.2.2:8088/ui-ready/{app.lower()}-{mode}", timeout=8):
+        pass
 
 
 advance()

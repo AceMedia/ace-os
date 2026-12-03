@@ -37,6 +37,12 @@ bash "$repo/scripts/publish-ace-channel.sh" "$work/channel/baseline" "$key" "$wo
 bash "$repo/scripts/publish-ace-channel.sh" "$work/channel/candidate" "$key" "$work/desktop.deb"
 install -m644 "$repo/scripts/surface-guest-update.py" "$work/channel/guest-update.py"
 install -m644 "$repo/scripts/surface-guest-ui.py" "$work/channel/guest-ui.py"
+mkdir "$work/channel/ui-ready"
+for app in files settings capabilities; do
+    for mode in dark light; do
+        touch "$work/channel/ui-ready/$app-$mode"
+    done
+done
 python3 -m http.server 8088 --bind 127.0.0.1 --directory "$work/channel" >server.log 2>&1 &
 server=$!
 digest=$(sha256sum candidate.iso | cut -d' ' -f1)
@@ -44,6 +50,6 @@ cd "$repo"
 mkdir -p surface-vm-evidence
 sha256sum "$work/desktop.deb" >surface-vm-evidence/desktop.sha256
 printf '%s  %s\n' "$digest" candidate.iso >surface-vm-evidence/installer.sha256
-python3 scripts/check-surface-guest.py "$work/candidate.iso" --sha256 "$digest" --candidate "$candidate" --baseline "$baseline"
+python3 scripts/check-surface-guest.py "$work/candidate.iso" --sha256 "$digest" --candidate "$candidate" --baseline "$baseline" --ui-log "$work/server.log"
 cp "$work/desktop.deb" "surface-vm-evidence/ace-os-desktop_${candidate}_all.deb"
 
