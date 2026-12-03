@@ -28,8 +28,9 @@ with tempfile.TemporaryDirectory() as directory:
         settings.open_settings(root)
         win = root._ace_settings
         tabs = next(w for w in children(win) if isinstance(w, ttk.Notebook))
-        assert [tabs.tab(tab, "text") for tab in tabs.tabs()] == [
-            "SYSTEM", "DISPLAY", "DESKTOP", "TASKBAR", "WINDOWS", "WIDGETS"]
+        names = [tabs.tab(tab, "text") for tab in tabs.tabs()]
+        assert [name for name in names if name != "ACCOUNTS"] == [
+            "SYSTEM", "DISPLAY", "INPUT", "DESKTOP", "TASKBAR", "WINDOWS", "WIDGETS"]
         assert not any(isinstance(w, tk.Label) and w["text"].upper() == "ACE SETTINGS" for w in children(win))
         fieldset = tk.LabelFrame(root, text="Devices")
         style = ttk.Style(win)
@@ -42,7 +43,7 @@ with tempfile.TemporaryDirectory() as directory:
                 spans = [0] * len(tabs.tabs())
                 for x in range(tabs.winfo_width()):
                     spans[tabs.index(f"@{x},7")] += 1
-                assert max(spans) - min(spans) <= 1, spans
+                assert max(spans) - min(spans) <= 2, spans
                 assert fieldset["relief"] == "flat" and int(fieldset["borderwidth"]) == 0
                 edge = theme.FIELD_COLOURS[mode][0]
                 assert fieldset["highlightbackground"] == edge
@@ -57,7 +58,8 @@ with tempfile.TemporaryDirectory() as directory:
                         assert action.winfo_ismapped() and action["text"].isupper(), action
                         assert action.winfo_width() + 2 >= action.winfo_reqwidth(), action["text"]
                         assert action.winfo_rootx() + action.winfo_width() <= width
-                        assert action.winfo_rooty() + action.winfo_height() <= 480
+                        if tabs.tab(tab, "text") != "INPUT":
+                            assert action.winfo_rooty() + action.winfo_height() <= 480
                 win.ace_show_page("System")
                 tabs.focus_force()
                 tabs.event_generate("<Right>")

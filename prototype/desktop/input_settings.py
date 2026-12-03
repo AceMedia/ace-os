@@ -267,8 +267,7 @@ def populate(parent, tab):
     def section(title):
         holder = tk.Frame(body, bg=theme.BG)
         holder.pack(fill="x", pady=(5, 9))
-        tk.Label(holder, text=title.upper(), anchor="w", bg=theme.BG, fg=theme.CYAN,
-                 font=(theme.PIXEL, -9)).pack(fill="x", pady=(0, 5))
+        theme.section_label(holder, title).pack(fill="x", pady=(0, 5))
         tk.Frame(holder, bg=theme.LINE, height=1).pack(fill="x", pady=(0, 5))
         content = tk.Frame(holder, bg=theme.BG, padx=3)
         content.ace_title = title
@@ -317,12 +316,13 @@ def populate(parent, tab):
         variant.set(next(label for label, code in variant_choices.items() if code == variant_id))
 
     if "pc105" in model_choices.values():
-        for label, region, variant_id in (("UK PC / Surface", "gb", ""), ("US PC", "us", ""),
-                                          ("UK Mac", "gb", "mac"), ("US Mac", "us", "mac")):
+        presets_available = (("UK PC / Surface", "gb", ""), ("US PC", "us", ""),
+                             ("UK Mac", "gb", "mac"), ("US Mac", "us", "mac"))
+        for index, (label, region, variant_id) in enumerate(presets_available):
             if region in layout_names and variant_id in variants(region):
                 theme.secondary_button(presets, text=label,
-                                       command=lambda r=region, v=variant_id: choose_keyboard(r, v)).pack(
-                                           side="left", padx=(0, 4), pady=2)
+                                       command=lambda r=region, v=variant_id: choose_keyboard(r, v)).grid(
+                                           row=index // 2, column=index % 2, sticky="ew", padx=(0, 4), pady=2)
     tk.Label(keys, text="Apply the layout, then try the keys above.",
              wraplength=460, justify="left").grid(row=7, columnspan=2, sticky="w", pady=4)
 
@@ -448,10 +448,21 @@ def populate(parent, tab):
         except (OSError, ValueError, subprocess.SubprocessError) as exc:
             message.set(str(exc))
 
-    actions = tk.Frame(body); actions.pack(fill="x")
-    theme.primary_button(actions,text="Apply input settings",command=apply_changes).pack(side="left")
-    theme.secondary_button(actions,text="Refresh devices",command=refresh).pack(side="left", padx=5)
-    tk.Label(body,textvariable=message,anchor="w",justify="left",wraplength=480).pack(fill="x")
+    actions = tk.Frame(body)
+    actions.pack(fill="x")
+    apply = theme.primary_button(actions, text="Apply input settings", command=apply_changes)
+    refresh_button = theme.secondary_button(actions, text="Refresh devices", command=refresh)
+    apply.grid(row=0, column=0, sticky="w", padx=(0, 5))
+    refresh_button.grid(row=0, column=1, sticky="w", pady=3)
+
+    def arrange_actions(event):
+        fits = event.width >= apply.winfo_reqwidth() + refresh_button.winfo_reqwidth() + 5
+        refresh_button.grid_configure(row=0 if fits else 1, column=1 if fits else 0)
+
+    actions.bind("<Configure>", arrange_actions)
+    feedback = tk.Label(body, textvariable=message, anchor="w", justify="left")
+    feedback.pack(fill="x")
+    feedback.bind("<Configure>", lambda event: feedback.configure(wraplength=event.width))
     test = section("Pointer click test")
     test_result = tk.StringVar(value="Place the pointer on the centre mark, then tap or press.")
     target = tk.Canvas(test, height=76, highlightthickness=1, highlightbackground=theme.MUTED,

@@ -1,6 +1,6 @@
 """Ace Kit colour tokens and Tk control defaults."""
 import tkinter as tk
-from tkinter import ttk
+from tkinter import font, ttk
 
 from .chrome import rounded_frame
 from . import pixel_keys, touch_layout
@@ -118,20 +118,26 @@ def app_tabs(parent):
     tabs.pack(fill="both", expand=True)
     tabs.enable_traversal()
     spacers = []
+    captions = []
+    typeface = font.Font(tabs, family=PIXEL, size=-11)
+    style.configure(f"{style_name}.Tab", font=typeface)
+
     def add_page(name, **options):
         body = tk.Frame(tabs, bg=BG, borderwidth=0, highlightthickness=0, **options)
         spacer = tk.PhotoImage(master=tabs, width=1, height=1)
         spacers.append(spacer)
-        tabs.add(body, text=name.upper(), image=spacer, compound="center", underline=0)
+        caption = name.upper()
+        captions.append(caption)
+        tabs.add(body, text=caption, image=spacer, compound="center", underline=0)
         return body
 
     def fit(event):
         if not spacers:
             return
         width, remainder = divmod(event.width, len(spacers))
-        longest = max(len(tabs.tab(page, "text")) for page in tabs.tabs())
-        size = max(6, min(11, (width - 6) // longest))
-        style.configure(f"{style_name}.Tab", font=(PIXEL, -size))
+        size = max(4, min(11, (width - 4) // max(map(len, captions))))
+        if typeface["size"] != -size:
+            typeface.configure(size=-size)
         for index, image in enumerate(spacers):
             target = max(1, width + (index < remainder))
             if image.width() != target:

@@ -83,6 +83,6 @@ def controls(window, page):
             run("Change the Ace sign-in screen", ["sudo", "--", "/usr/bin/python3", "-I",
                 "/opt/ace-os/desktop/login_configuration.py", choices[mode.get()]])
 
-        t.secondary_button(body, text="Apply to next sign-in", command=apply_mode).grid(row=7, column=1, sticky="w")
+        t.secondary_button(body, text="Apply to next sign-in", command=apply_mode).grid(row=7, column=0, columnspan=2, sticky="w")
     tk.Label(body, textvariable=status, fg=t.MUTED, bg=t.BG, wraplength=410, justify="left").grid(
         row=8, columnspan=2, sticky="w", pady=9)
