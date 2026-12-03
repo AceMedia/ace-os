@@ -292,12 +292,19 @@ with tempfile.TemporaryDirectory(prefix="ace-install-qa-") as tmp:
             for mode, colour in (("dark", "#1c1a20"), ("light", "#f3f0f4")):
                 for app in ("files", "settings", "capabilities"):
                     updated.wait_ui(f"{app}-{mode}")
-                    coverage = subprocess.check_output([
-                        "convert", str(updated.screenshot), "-fill", "white", "-opaque", colour,
-                        "-fill", "black", "+opaque", "white", "-format", "%[fx:mean]", "info:"
-                    ], text=True)
-                    if float(coverage) < .10:
-                        raise RuntimeError(f"{app} {mode}: expected theme background covers too little of the screen")
+                    # The guest can map the window before X finishes switching
+                    # back from its console VT. Wait for the rendered palette.
+                    for attempt in range(12):
+                        updated.snap()
+                        coverage = subprocess.check_output([
+                            "convert", str(updated.screenshot), "-fill", "white", "-opaque", colour,
+                            "-fill", "black", "+opaque", "white", "-format", "%[fx:mean]", "info:"
+                        ], text=True)
+                        if float(coverage) >= .10:
+                            break
+                        time.sleep(.5)
+                    else:
+                        raise RuntimeError(f"{app} {mode}: expected background {colour}, saw {coverage.strip()} coverage")
                     shutil.copyfile(updated.screenshot, trace / f"{app}-{mode}.png")
                     updated.key("f8")
 
