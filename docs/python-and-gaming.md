@@ -194,3 +194,21 @@ X display. The smoke command reported that Gamescope exited before vkcube
 completed, matching the compositor’s Vulkan device creation error.
 The Steam and Proton run still needs a reachable x86-64 Linux desktop with a compatible
 Vulkan driver.
+
+### Shredder’s Revenge and the 0.1.15 installer
+
+I checked the exact signed 0.1.15 desktop package in the signed-in Steam VM.
+Steam fetched the Windows files for app 1361510 after I selected Valve Proton
+Experimental. The Proton log identified Experimental 11.0 and the Windows
+`TMNT.exe`. The VGA preview reached a black fullscreen window, then DXVK
+reported a submission timeout. I retried with Valve’s WineD3D OpenGL option.
+That reached a white window and still did not reach playable gameplay. This
+result applies to the software-rendered VM. I still need to test it on a GPU.
+
+Separately, I rebuilt the installer and selected Steam and the optional
+GE-Proton on a disposable 20 GiB disk. GE-Proton started unchecked and became
+available after I ticked Steam. I verified the installed Steam package and
+both Proton setup launchers from the resulting disk. GE-Proton’s runtime is
+a separate first-use download. The VM had originally stopped at the firmware
+shell on disk-only boot. Giving the installed disk an explicit QEMU boot
+priority brought it straight into Ace setup without the ISO.
