@@ -14,8 +14,15 @@ from .windows import query
 
 
 def client_root():
-    link = Path.home() / ".steam/root"
-    return link.resolve() if link.is_dir() else Path.home() / ".steam/debian-installation"
+    home = Path.home()
+    link = home / ".steam/root"
+    if link.is_dir():
+        return link.resolve()
+    debian = home / ".steam/debian-installation"
+    for candidate in (debian, home / ".local/share/Steam", home / ".steam/steam"):
+        if (candidate / "config/config.vdf").is_file() or (candidate / "steam.sh").is_file():
+            return candidate.resolve()
+    return debian
 
 
 def client_ready():

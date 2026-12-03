@@ -13,8 +13,8 @@ APPS = {
     "mousepad": ("Mousepad", ("light", "full"), "A lightweight editor for notes and code."),
     "ristretto": ("Ristretto", ("full",), "An image viewer for the full desktop."),
     "iga": ("IGA", ("full",), "Ace browser adapted from the uConsole Ops App."),
-    "steam": ("Steam", ("full",), "Steam with first-launch Valve Proton setup."),
-    "ge-proton": ("GE-Proton", ("full",), "Optional Steam compatibility tool. Downloads on first use."),
+    "steam": ("Steam", ("full",), "Steam client with Valve Proton setup for Windows games."),
+    "ge-proton": ("GE-Proton", ("full",), "Community compatibility tool for selected Steam games. Downloads on first use."),
     "nexus": ("Nexus Launcher", ("full",), "Optional Xbox PC launcher. Downloads on first use."),
     "firefox-esr": ("Firefox ESR", ("full",), "A browser for the full desktop."),
     **{key: (STORE_APPS[key][0], ("full",), STORE_APPS[key][1])
@@ -24,6 +24,27 @@ APPS = {
 }
 
 RECOMMENDED = {"console": (), "light": ("mousepad", "mpv"), "full": ("iga", "mousepad", "firefox-esr", "vlc")}
+
+
+COMPANIONS = {
+    "steam": {"ge-proton": "Optional fallback for games that need GE-Proton. Try Valve Proton first."},
+    "kdenlive": {"audacity": "Edit and clean up audio for your video projects."},
+    "audacity": {"kdenlive": "Pair with a video editor if your project includes video."},
+    "blender": {"kdenlive": "Edit and assemble rendered clips in a video timeline."},
+    "freecad": {"blender": "Prepare visualisations and renders of exported models."},
+}
+
+
+def recommendations(profile, selected, available):
+    """Return opt-in suggestions with a reason for each app."""
+    available = set(available)
+    result = {app: "Recommended for this installation profile."
+              for app in RECOMMENDED[profile] if app in available}
+    for app in selected:
+        for companion, reason in COMPANIONS.get(app, {}).items():
+            if companion in available:
+                result[companion] = reason
+    return result
 
 
 class AccountValidationError(ValueError):

@@ -32,10 +32,11 @@ def download(url, target, algorithm, expected):
 
 
 def install_ge():
-    home = Path.home()
-    steam = home / ".steam/root"
-    if not steam.is_dir():
-        steam = home / ".local/share/Steam"
+    from desktop.steam_setup import client_root
+
+    if platform.machine() not in {"x86_64", "amd64"}:
+        raise ValueError("This GE-Proton download targets x86-64.")
+    steam = client_root()
     tools = steam / "compatibilitytools.d"
     tools.mkdir(parents=True, exist_ok=True)
     target = tools / GE
@@ -47,10 +48,10 @@ def install_ge():
         download(GE_URL, archive, "sha512", GE_SHA)
         with tarfile.open(archive) as payload:
             payload.extractall(scratch, filter="data")
-        source = scratch / GE
-        if not (source / "compatibilitytool.vdf").is_file():
+        sources = [item for item in scratch.iterdir() if (item / "compatibilitytool.vdf").is_file()]
+        if len(sources) != 1:
             raise ValueError("The archive has no Steam compatibility manifest.")
-        source.rename(target)
+        sources[0].rename(target)
 
 
 def install_nexus(data):
@@ -132,6 +133,15 @@ def gamescope_smoke(timeout=20):
         print("vkcube completed its 60-frame run inside Gamescope.")
 
 
+def prepare_valve():
+    from desktop.steam_setup import ensure_valve_default
+
+    try:
+        ensure_valve_default()
+    except (OSError, UnicodeError, subprocess.SubprocessError) as error:
+        print(f"Ace skipped Steam compatibility setup: {error}", file=sys.stderr)
+
+
 def start_session(data):
     if not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
         raise ValueError("Open a graphical Ace desktop before starting Gaming Mode.")
@@ -149,6 +159,7 @@ def start_session(data):
             raise ValueError("Exit desktop Steam before starting Gaming Mode.")
         if running.returncode != 1:
             raise ValueError("Could not check whether desktop Steam is running.")
+        prepare_valve()
         subprocess.run([gamescope, "-f", "-e", "--", steam, "-gamepadui"], check=True)
 
 
@@ -158,6 +169,7 @@ def start_big_picture():
     steam = shutil.which("steam")
     if not steam:
         raise ValueError("Gaming Mode needs Steam.")
+    prepare_valve()
     subprocess.run([steam, "steam://open/bigpicture"], check=True)
 
 
@@ -174,14 +186,11 @@ def main(action):
         start_big_picture()
         return
     if action in {"steam", "valve"}:
-        from desktop.steam_setup import client_ready, ensure_valve_default, first_launch, needs_graphics_choice
+        from desktop.steam_setup import client_ready, first_launch, needs_graphics_choice
         steam = shutil.which("steam") or "/usr/games/steam"
         if not os.access(steam, os.X_OK):
             raise ValueError("Install the Steam launcher in Ace Store first.")
-        try:
-            ensure_valve_default()
-        except (OSError, UnicodeError, subprocess.SubprocessError) as error:
-            print(f"Ace skipped Steam compatibility setup: {error}", file=sys.stderr)
+        prepare_valve()
         args = ["steam://install/1493710"] if action == "valve" else []
         offer_software = client_ready() and needs_graphics_choice()
         if client_ready() and not offer_software:

@@ -10,6 +10,30 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from desktop import steam_setup, theme, updates, wallpaper_status
+from install_profiles import recommendations, valid_selection
+
+available = {"iga", "steam", "ge-proton", "blender", "kdenlive", "audacity"}
+assert "ge-proton" not in recommendations("full", [], available)
+assert "ge-proton" in recommendations("full", ["steam"], available)
+assert "ge-proton" not in recommendations("full", ["steam"], available - {"ge-proton"})
+assert "kdenlive" in recommendations("full", ["blender"], available)
+assert "audacity" in recommendations("full", ["kdenlive"], available)
+assert not valid_selection("full", ["ge-proton"])
+assert valid_selection("full", ["steam"]) and valid_selection("full", ["steam", "ge-proton"])
+
+with tempfile.TemporaryDirectory() as temp, patch.object(Path, "home", return_value=Path(temp)):
+    home = Path(temp)
+    debian = home / ".steam/debian-installation"
+    assert steam_setup.client_root() == debian
+    native = home / ".local/share/Steam"
+    native.mkdir(parents=True)
+    (native / "steam.sh").touch()
+    assert steam_setup.client_root() == native
+    debian.mkdir(parents=True)
+    (debian / "steam.sh").touch()
+    assert steam_setup.client_root() == debian
+    (debian.parent / "root").symlink_to(native)
+    assert steam_setup.client_root() == native
 
 source = '''"InstallConfigStore" { "Software" { "Valve" { "Steam" {
     "CompatToolMapping" { "123" { "name" "custom" } }

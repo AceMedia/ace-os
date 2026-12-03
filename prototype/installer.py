@@ -13,7 +13,7 @@ from tkinter import ttk
 
 from desktop import capabilities, dialog, theme as t
 from install_keyboard import ReviewKeyboard
-from install_profiles import (APPS, PROFILES, RECOMMENDED, AccountValidationError, app_fit, bundle_sizes, compatible,
+from install_profiles import (APPS, PROFILES, recommendations, AccountValidationError, app_fit, bundle_sizes, compatible,
                               profile_sizes, selected_bundle_sizes, validate_account)
 
 
@@ -268,7 +268,7 @@ def main():
             popup = tk.Toplevel(root, bg=t.PANEL)
             popup.overrideredirect(True)
 
-            tk.Label(popup, text=text, bg=t.PANEL, fg=t.INK, padx=8, pady=5,
+            tk.Label(popup, text=text() if callable(text) else text, bg=t.PANEL, fg=t.INK, padx=8, pady=5,
                      highlightbackground=t.ORANGE, highlightthickness=1, wraplength=360).pack()
             popup.update_idletasks()
             x = min(widget.winfo_rootx(), root.winfo_screenwidth() - popup.winfo_reqwidth())
@@ -335,10 +335,15 @@ def main():
     reasons = {key: tk.Label(table, bg=t.PANEL, fg=t.MUTED, anchor="w", justify="left") for key in APPS}
     table.bind("<Configure>", lambda event: [label.configure(wraplength=max(165, event.width // 2))
                                               for label in reasons.values()], add="+")
+    gaming_note = tk.StringVar()
+    gaming = tk.Label(app_group, textvariable=gaming_note, bg=t.PANEL, fg=t.CYAN,
+                      anchor="w", justify="left")
+    gaming.bind("<Configure>", lambda event: gaming.configure(wraplength=max(1, event.width - 8)))
     recommended_icons = {key: tk.Label(table, image=star, bg=t.PANEL, padx=6) for key in APPS}
+    suggested = {}
     for key, control in app_controls.items():
         tooltip(control, APPS[key][2])
-        tooltip(recommended_icons[key], "Recommended for this installation profile.")
+        tooltip(recommended_icons[key], lambda key=key: suggested.get(key, ""))
     cpu = platform.machine()
     render_device = any(Path("/dev/dri").glob("renderD*"))
     bundle_root = Path("/run/live/medium/install/apps")
@@ -377,7 +382,26 @@ def main():
         view = app_filter.get()
         terms = query.get().casefold().split()
         visible = 0
+        bundled = {key for key in available if (bundle_root / key / "Packages").is_file()}
+        downloads = {"blender", "freecad", "kdenlive", "audacity", "vlc", "mpv"}
+        selectable = bundled | (set(available) & downloads)
+        if "steam" in available and steam_available:
+            selectable.add("steam")
+            if selections["steam"].get():
+                selectable.add("ge-proton")
+        for key in selections:
+            if key not in selectable:
+                selections[key].set(False)
+        chosen_apps = [key for key in available if selections[key].get()]
+        suggested.clear()
+        suggested.update(recommendations(mode, chosen_apps, selectable))
         recommendation.set(PROFILES[mode][1])
+        gaming_note.set("Steam includes Valve Proton setup for Windows games. Linux-native games can run directly. "
+                        "GE-Proton is an optional download." if "steam" in chosen_apps else "")
+        if gaming_note.get():
+            gaming.pack(fill="x", before=table)
+        else:
+            gaming.pack_forget()
         for row, (key, control) in enumerate(app_controls.items(), 1):
             control.grid_remove()
             fits[key].grid_remove()
@@ -387,20 +411,16 @@ def main():
                 selections[key].set(False)
                 continue
             name, _, detail = APPS[key]
-            unavailable = key == "steam" and not steam_available
-            unavailable |= key == "ge-proton" and not selections["steam"].get()
-            missing_bundle = key not in {"steam", "ge-proton"} and not (bundle_root / key / "Packages").is_file()
-            online = missing_bundle and key in {"blender", "freecad", "kdenlive", "audacity", "vlc", "mpv"}
-            unavailable |= missing_bundle and not online
-            if unavailable:
-                selections[key].set(False)
+            unavailable = key not in selectable
+            missing_bundle = key not in {"steam", "ge-proton"} and key not in bundled
+            online = missing_bundle and key in downloads
             haystack = f"{name} {detail}".casefold()
-            if ((view == "Recommended" and key not in RECOMMENDED[mode])
+            if ((view == "Recommended" and key not in suggested)
                     or (view == "Selected" and not selections[key].get())
                     or not all(term in haystack for term in terms)):
                 continue
             visible += 1
-            if key in RECOMMENDED[mode]:
+            if key in suggested:
                 recommended_icons[key].grid(row=row, column=1, sticky="w", padx=(0, 6))
             control.configure(state="disabled" if unavailable or busy else "normal")
             control.grid(row=row, column=0, sticky="ew", padx=(0, 9), pady=(0, 2))
@@ -418,7 +438,6 @@ def main():
             fits[key].grid(row=row, column=2, sticky="w", padx=(0, 12))
             reasons[key].configure(text=reason)
             reasons[key].grid(row=row, column=3, sticky="w")
-        chosen_apps = [key for key in available if selections[key].get()]
         count = f"{visible} shown" if visible else "No apps match this view"
         filter_status.set(f"{count} · {len(chosen_apps)} selected")
         app_cost.set(size_summary(chosen_apps))
