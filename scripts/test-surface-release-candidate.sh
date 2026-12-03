@@ -2,9 +2,9 @@
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/.." && pwd)
 base=$(realpath -e "$1")
-baseline=0.1.12
-candidate=0.1.13
-baseline_digest=7c251055ee1cc7fd06c46dc485987727bee921fb0ff5b18453d1d679723cb2c7
+baseline=0.1.13
+candidate=0.1.14
+baseline_digest=5c6453a466863bf04f1cc27f1af3a7004407ac38b0f6ad4cc83341b0bc2c4767
 work=$(mktemp -d)
 trap 'if [[ -n "${server:-}" ]]; then kill "$server" 2>/dev/null || true; fi; sudo rm -rf -- "$work"' EXIT
 cd "$work"
@@ -36,6 +36,7 @@ mkdir "$work/channel"
 bash "$repo/scripts/publish-ace-channel.sh" "$work/channel/baseline" "$key" "$work/baseline.deb"
 bash "$repo/scripts/publish-ace-channel.sh" "$work/channel/candidate" "$key" "$work/desktop.deb"
 install -m644 "$repo/scripts/surface-guest-update.py" "$work/channel/guest-update.py"
+install -m644 "$repo/scripts/surface-guest-ui.py" "$work/channel/guest-ui.py"
 python3 -m http.server 8088 --bind 127.0.0.1 --directory "$work/channel" >server.log 2>&1 &
 server=$!
 digest=$(sha256sum candidate.iso | cut -d' ' -f1)

@@ -8,7 +8,7 @@ import subprocess
 import threading
 import tkinter as tk
 from pathlib import Path
-from tkinter import messagebox, ttk
+from tkinter import messagebox
 from python_packages import main as package_main, piwheels_eligible
 from . import theme as t, hardware_profile
 from .hardware_checks import input_status, power_status, presentation_status
@@ -95,13 +95,12 @@ def open_status(parent):
     window = t.app_window(parent)
     window.title("Device capabilities")
     window.geometry(f"{min(690, window.winfo_screenwidth()-24)}x{min(565, window.winfo_screenheight()-48)}")
-    tabs = ttk.Notebook(window, style="Ace.TNotebook")
-    tabs.pack(fill="both", expand=True)
+    t.accent_rule(window).pack(fill="x")
+    _, make_page = t.app_tabs(window)
 
     def page(title):
-        frame = tk.Frame(tabs, bg=t.BG, padx=16, pady=12)
+        frame = make_page(title, padx=16, pady=12)
         frame.columnconfigure(1, weight=1)
-        tabs.add(frame, text=title)
         return frame
 
     hardware = page("Hardware")
@@ -118,16 +117,15 @@ def open_status(parent):
         (hardware, "Power", power_status()),
         (hardware, "Touch and pen", input_status()),
         (graphics, "Vulkan devices", "Checking the Vulkan loader…"),
-        (hardware, "Graphics devices", "\n".join(render) or "No DRM render device found."),
+        (graphics, "Render devices", "\n".join(render) or "No DRM render device found."),
         (software, "PyPI", "Available in a project virtual environment on all profiles with Python and pip."),
         (software, "piwheels", "Eligible for opt-in installs in a virtual environment" if piwheels_eligible()
          else "Unavailable for this OS, architecture or Python version"),
-        (software, "Steam", "Client found" if shutil.which("steam") else "Client absent from this live image"),
+        (software, "Steam", "Client found" if shutil.which("steam") else "Steam client is not installed"),
     ]
     for details, title, detail in rows:
         row = details.grid_size()[1]
-        tk.Label(details, text=title.upper(), bg=t.BG, fg=t.CYAN, font=(t.PIXEL, -9),
-                 anchor="w", padx=0).grid(row=row, column=0, sticky="nw", padx=(0, 16), pady=(9, 7))
+        t.section_label(details, title).grid(row=row, column=0, sticky="nw", padx=(0, 16), pady=(9, 7))
         detail_label = tk.Label(details, text=detail, bg=t.BG, fg=t.INK, font=(t.BODY, 12),
                                 anchor="nw", justify="left", wraplength=420)
         detail_label.grid(row=row, column=1, sticky="ew", pady=(6, 7))
@@ -150,7 +148,7 @@ def open_status(parent):
         result.configure(text="Rendering 60 frames…")
         display_result(result, window, presentation_status, button)
 
-    button = t.secondary_button(actions, text="Test Vulkan presentation", command=test_cube)
+    button = t.primary_button(actions, text="Test Vulkan presentation", command=test_cube)
     web = t.secondary_button(actions, text="Test WebGPU and WebGL",
                              command=lambda: open_browser_graphics(window))
     button.grid(row=0, column=0, sticky="w", padx=(0, 8), pady=3)

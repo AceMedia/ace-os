@@ -496,6 +496,7 @@ def open_files(parent, directory=None):
             menu.grab_release()
         return "break"
 
+    t.accent_rule(window).pack(fill="x")
     bar = tk.Frame(window, bg=t.PANEL, padx=8, pady=5)
     bar.pack(fill="x")
     icons = window.ace_file_icons = {}
@@ -615,13 +616,13 @@ def open_files(parent, directory=None):
     tk.Frame(window, bg=t.LINE, height=1).pack(fill="x")
     options = tk.Frame(window, bg=t.BG, padx=6, pady=4)
     options.pack(fill="x")
-    tk.Label(options, text="Filter folder", bg=t.BG, fg=t.MUTED).pack(side="left", padx=(0, 6))
+    t.section_label(options, "Filter folder", t.MUTED).pack(side="left", padx=(0, 8))
+    ttk.Checkbutton(options, text="Hidden files", variable=hidden,
+                    command=lambda: show(current)).pack(side="right", padx=(8, 0))
     filter_box = ttk.Entry(options, textvariable=search)
     filter_box.pack(side="left", fill="x", expand=True)
     t.secondary_button(options, text="Clear", command=lambda: search.set(""), padx=6, pady=3).pack(side="left", padx=(4, 0))
     filter_box.bind("<Escape>", lambda _: search.set(""))
-    ttk.Checkbutton(options, text="Hidden files", variable=hidden,
-                    command=lambda: show(current)).pack(side="right", padx=(8, 0))
     tk.Frame(window, bg=t.LINE, height=1).pack(fill="x")
     footer = tk.Frame(window, bg=t.PANEL)
     footer.pack(side="bottom", fill="x")
@@ -635,8 +636,7 @@ def open_files(parent, directory=None):
     places = tk.Frame(scroll, bg=t.PANEL, pady=5)
     places.pack(side="left", fill="y")
     tk.Frame(scroll, width=1, bg=t.LINE).pack(side="left", fill="y")
-    tk.Label(places, text="PLACES", fg=t.MUTED, bg=t.PANEL,
-             font=(t.PIXEL, -9)).pack(anchor="w", padx=8, pady=(0, 5))
+    t.section_label(places, "Places", t.MUTED).pack(anchor="w", padx=8, pady=(0, 5))
     def place_button(frame, label, path):
         glyph = "home" if path == Path.home() else "drive" if path == Path("/") or "media" in path.parts else "folder"
         if glyph not in icons:
@@ -653,8 +653,7 @@ def open_files(parent, directory=None):
                         ("Pictures", home / "Pictures"), ("Music", home / "Music")):
         if path.is_dir():
             place_button(places, label, path)
-    tk.Label(places, text="DEVICES", fg=t.MUTED, bg=t.PANEL,
-             font=(t.PIXEL, -9)).pack(anchor="w", padx=8, pady=(10, 5))
+    t.section_label(places, "Devices", t.MUTED).pack(anchor="w", padx=8, pady=(10, 5))
     place_button(places, "Filesystem", Path("/"))
     for media in (Path("/media"), Path("/run/media") / home.name):
         if media.is_dir():
@@ -677,7 +676,7 @@ def open_files(parent, directory=None):
     folder_icon = entry_icon(listing, True)
     file_icon = entry_icon(listing, False)
     menu = tk.Menu(listing, tearoff=False)
-    vertical = tk.Scrollbar(scroll, command=listing.yview)
+    vertical = ttk.Scrollbar(scroll, command=listing.yview)
     vertical.pack(fill="y", side="right")
     listing.configure(yscrollcommand=vertical.set)
     listing.pack(fill="both", expand=True)

@@ -1,0 +1,74 @@
+"""Exercise the installed desktop apps on the disposable guest's X session."""
+from pathlib import Path
+import sys
+import tempfile
+import tkinter as tk
+from tkinter import ttk
+
+sys.path.insert(0, "/opt/ace-os")
+from desktop import appearance, capabilities, desktop_widgets, files, settings, theme
+
+root = tk.Tk()
+root.withdraw()
+root.ace_appearance = appearance.Appearance()
+root.ace_widgets = desktop_widgets.DesktopWidgets(tk.Frame(root), root.ace_appearance)
+window = None
+screens = [(mode, app) for mode in ("dark", "light") for app in ("Files", "Settings", "Capabilities")]
+samples = tempfile.TemporaryDirectory()
+folder = Path(samples.name)
+(folder / "Documents").mkdir()
+(folder / "Sample.txt").write_text("Ace Files preview\n")
+(folder / "Notes.txt").write_text("Ace Files filter\n")
+
+
+def controls(parent, kind):
+    for child in parent.winfo_children():
+        if isinstance(child, kind):
+            yield child
+        yield from controls(child, kind)
+
+
+def advance(_=None):
+    global window
+    if window:
+        window.destroy()
+    if not screens:
+        root.destroy()
+        return
+    mode, app = screens.pop(0)
+    theme.apply(root, mode)
+    if app == "Files":
+        files.open_files(root, folder)
+        window = next(controls(root, tk.Toplevel))
+        listing = next(controls(window, ttk.Treeview))
+        field = list(controls(window, ttk.Entry))[-1]
+        assert len(listing.get_children()) == 3
+        field.insert(0, "sample")
+        assert [listing.item(row, "text") for row in listing.get_children()] == ["Sample.txt"]
+        field.delete(0, "end")
+        assert len(listing.get_children()) == 3
+    else:
+        if app == "Settings":
+            settings.open_settings(root, True, "Display")
+        else:
+            capabilities.open_status(root)
+        window = next(controls(root, tk.Toplevel))
+        tabs = next(controls(window, ttk.Notebook))
+        tabs.select(1 if app == "Capabilities" else 0)
+        tabs.select(2 if app == "Capabilities" else 1)
+        if app == "Capabilities":
+            assert tabs.tab(tabs.select(), "text") == "SOFTWARE"
+            tabs.select(1)
+        else:
+            assert tabs.tab(tabs.select(), "text") == "DISPLAY"
+            assert next(controls(window.nametowidget(tabs.select()), ttk.Combobox)).get()
+    window.geometry("880x510+140+90")
+    window.title(f"QA {app} {mode}")
+    window.bind("<F8>", advance)
+    window.update_idletasks()
+    window.lift()
+    window.focus_force()
+
+
+advance()
+root.mainloop()

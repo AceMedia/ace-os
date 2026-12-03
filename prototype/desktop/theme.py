@@ -77,7 +77,7 @@ def defaults(root):
                     padding=(14, 7), font=(BODY, 12))
     style.map("Ace.TNotebook.Tab", background=[("selected", ORANGE), ("active", LINE)],
               foreground=[("selected", "#211722")], expand=[("selected", (0, 0, 0, 0))])
-    style.configure("Settings.Ace.TNotebook", padding=0, borderwidth=0, tabmargins=0)
+    style.configure("Settings.Ace.TNotebook", background=PANEL, padding=0, borderwidth=0, tabmargins=0)
     style.layout("Settings.Ace.TNotebook.Tab", [
         ("Notebook.tab", {"sticky": "nsew", "children": [
             ("Notebook.padding", {"sticky": "nsew", "children": [
@@ -85,7 +85,9 @@ def defaults(root):
     style.configure("Settings.Ace.TNotebook.Tab", padding=(0, 10), borderwidth=0,
                     lightcolor=LINE, darkcolor=LINE, bordercolor=LINE)
     style.map("Settings.Ace.TNotebook.Tab", padding=[("selected", (0, 10))], bordercolor=[("focus", focus)],
-              lightcolor=[("focus", focus)], darkcolor=[("focus", focus)])
+              lightcolor=[("focus", focus)], darkcolor=[("focus", focus)],
+              background=[("selected", ORANGE), ("active", LINE)],
+              foreground=[("selected", ON_ACCENT)])
     style.configure("TLabelframe", borderwidth=1, bordercolor=edge, lightcolor=edge, darkcolor=edge)
     style.configure("Treeview", background=BG, fieldbackground=BG, foreground=INK,
                     bordercolor=edge, lightcolor=edge, darkcolor=edge, borderwidth=1)
@@ -97,12 +99,58 @@ def defaults(root):
     style.configure("AceFiles.Treeview", background=BG, fieldbackground=BG, foreground=INK,
                     borderwidth=0, bordercolor=BG, lightcolor=BG, darkcolor=BG, rowheight=29, font=(BODY, 11))
     style.configure("AceFiles.Treeview.Heading", background=PANEL, foreground=INK,
-                    bordercolor=LINE, lightcolor=LINE, darkcolor=LINE)
+                    bordercolor=LINE, lightcolor=PANEL, darkcolor=PANEL, padding=(8, 5),
+                    font=(PIXEL, -9))
+    style.map("AceFiles.Treeview.Heading", background=[("active", LINE)])
     style.map("AceFiles.Treeview", background=[("selected", ORANGE)],
               foreground=[("selected", "#211d25")])
 
     touch_layout.configure(root)
     touch_layout.rows(root._root())
+
+
+def app_tabs(parent):
+    """Use the whole header for equal, keyboard-operable page targets."""
+    style_name = f"{parent.winfo_id()}.Settings.Ace.TNotebook"
+    tabs = ttk.Notebook(parent, style=style_name)
+    style = ttk.Style(tabs)
+    style.layout(f"{style_name}.Tab", style.layout("Settings.Ace.TNotebook.Tab"))
+    tabs.pack(fill="both", expand=True)
+    tabs.enable_traversal()
+    spacers = []
+    def add_page(name, **options):
+        body = tk.Frame(tabs, bg=BG, borderwidth=0, highlightthickness=0, **options)
+        spacer = tk.PhotoImage(master=tabs, width=1, height=1)
+        spacers.append(spacer)
+        tabs.add(body, text=name.upper(), image=spacer, compound="center", underline=0)
+        return body
+
+    def fit(event):
+        if not spacers:
+            return
+        width, remainder = divmod(event.width, len(spacers))
+        longest = max(len(tabs.tab(page, "text")) for page in tabs.tabs())
+        size = max(6, min(11, (width - 6) // longest))
+        style.configure(f"{style_name}.Tab", font=(PIXEL, -size))
+        for index, image in enumerate(spacers):
+            target = max(1, width + (index < remainder))
+            if image.width() != target:
+                image.configure(width=target)
+
+    tabs.bind("<Configure>", fit)
+    return tabs, add_page
+
+
+def section_label(parent, text, colour=None):
+    return tk.Label(parent, text=text.upper(), bg=parent["bg"], fg=colour or CYAN,
+                    anchor="w", padx=0, font=(PIXEL, -9))
+
+
+def accent_rule(parent):
+    strip = tk.Frame(parent, height=2, bg=PANEL)
+    for colour in (ORANGE, LIME, CYAN, VIOLET):
+        tk.Frame(strip, width=1, height=2, bg=colour).pack(side="left", fill="x", expand=True)
+    return strip
 
 
 def apply(root, selected):

@@ -54,20 +54,13 @@ def open_settings(parent, persistent=False, page="System"):
     parent._ace_settings = window
     window.title("Ace Settings")
     window.geometry(f"{min(680, parent.winfo_screenwidth()-32)}x{min(490, parent.winfo_screenheight()-64)}")
-    tabs = ttk.Notebook(window, style="Settings.Ace.TNotebook")
-    tabs.pack(fill="both", expand=True)
+    t.accent_rule(window).pack(fill="x")
+    tabs, make_page = t.app_tabs(window)
     pages = {}
-    tab_widths = []
 
     def add_tab(name):
-        body = tk.Frame(tabs, bg=t.BG, borderwidth=0, highlightthickness=0)
-        # A transparent centre image sets each native tab's pixel width without
-        # replacing Tk's focus, hit testing or keyboard navigation.
-        spacer = tk.PhotoImage(master=tabs, width=1, height=1)
-        tab_widths.append(spacer)
-        tabs.add(body, text=name.upper(), image=spacer, compound="center")
-        pages[name] = body
-        return body
+        pages[name] = make_page(name)
+        return pages[name]
 
     system = add_tab("System")
     content = add_tab("Display")
@@ -83,19 +76,6 @@ def open_settings(parent, persistent=False, page="System"):
         if desktop_widgets is not None:
             desktop_widgets.populate(add_tab("Widgets"))
 
-    tab_style = ttk.Style(window)
-
-    def size_tabs(event):
-        width, remainder = divmod(event.width, len(tab_widths))
-        tab_style.configure("Settings.Ace.TNotebook.Tab",
-                            font=(t.PIXEL, -max(6, min(11, (width - 6) // 7))))
-        for index, image in enumerate(tab_widths):
-            target = max(1, width + (index < remainder))
-            if image.width() != target:
-                image.configure(width=target)
-
-    tabs.bind("<Configure>", size_tabs)
-
     def show_page(name):
         tabs.select(pages.get(name, system))
 
@@ -104,8 +84,7 @@ def open_settings(parent, persistent=False, page="System"):
     def page_controls(page, heading):
         controls = tk.Frame(page, bg=t.BG)
         controls.pack(fill="x", padx=16, pady=14)
-        tk.Label(controls, text=heading.upper(), fg=t.INK, bg=t.BG,
-                 font=(t.PIXEL, 11), padx=0).pack(anchor="w", pady=(0, 10))
+        t.section_label(controls, heading).pack(fill="x", pady=(0, 10))
         return controls
 
     display_controls = page_controls(content, "Display resolution")

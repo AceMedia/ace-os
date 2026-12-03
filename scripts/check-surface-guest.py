@@ -32,7 +32,7 @@ trace.mkdir(exist_ok=True)
 keyboard = {" ": "spc", ".": "dot", "/": "slash", "-": "minus", "_": "shift+minus",
             ":": "shift+semicolon", "=": "equal", "'": "apostrophe", '"': "shift+apostrophe",
             "(": "shift+9", ")": "shift+0", ",": "comma", ";": "semicolon",
-            "[": "bracket_left", "]": "bracket_right", "&": "shift+7"}
+            "[": "bracket_left", "]": "bracket_right", "&": "shift+7", ">": "shift+dot"}
 
 
 class Guest:
@@ -288,6 +288,23 @@ with tempfile.TemporaryDirectory(prefix="ace-install-qa-") as tmp:
             updated.type(password)
             updated.key("ret")
             updated.wait_serial(f"ACE QA POST-REBOOT VERIFIED: {options.candidate}", 90)
+            updated.type("curl --fail http://10.0.2.2:8088/guest-ui.py -o /tmp/ace-ui.py && "
+                         "DISPLAY=:0 /usr/bin/python3 /tmp/ace-ui.py >/tmp/ace-ui.log 2>&1 &")
+            updated.key("ret")
+            time.sleep(3)
+            updated.key("ctrl+alt+f7")
+            for mode, colour in (("dark", "#1c1a20"), ("light", "#f3f0f4")):
+                for app in ("Files", "Settings", "Capabilities"):
+                    updated.wait_screen(f"QA {app} {mode}", 80)
+                    coverage = subprocess.check_output([
+                        "convert", str(updated.screenshot), "-fill", "white", "-opaque", colour,
+                        "-fill", "black", "+opaque", "white", "-format", "%[fx:mean]", "info:"
+                    ], text=True)
+                    if float(coverage) < .10:
+                        raise RuntimeError(f"{app} {mode}: expected theme background covers too little of the screen")
+                    shutil.copyfile(updated.screenshot, trace / f"{app.lower()}-{mode}.png")
+                    updated.key("f8")
+
         finally:
             updated.done()
 
