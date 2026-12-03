@@ -63,7 +63,6 @@ def advance(_=None):
             assert tabs.tab(tabs.select(), "text") == "DISPLAY"
             assert next(controls(window.nametowidget(tabs.select()), ttk.Combobox)).get()
     window.geometry("880x510+140+90")
-    window.title(f"QA {app} {mode}")
     window.bind("<F8>", advance)
     window.update_idletasks()
     window.lift()

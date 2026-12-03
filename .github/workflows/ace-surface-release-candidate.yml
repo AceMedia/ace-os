@@ -17,6 +17,10 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils ovmf tesseract-ocr xorriso squashfs-tools apt-utils dpkg-dev gnupg imagemagick
+          if [ -c /dev/kvm ]; then
+            sudo chgrp "$(id -gn)" /dev/kvm
+            sudo chmod g+rw /dev/kvm
+          fi
           curl --fail --location --retry 3 --output installer.iso \
             https://github.com/AceMedia/ace-os/releases/download/network-installer-preview-3/Ace-installer-preview.iso
       - name: Build and test the proposed installer and package

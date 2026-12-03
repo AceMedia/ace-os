@@ -276,16 +276,18 @@ with tempfile.TemporaryDirectory(prefix="ace-install-qa-") as tmp:
             updated.key("ret")
             time.sleep(3)
             updated.key("ctrl+alt+f7")
+            apps = (("files", "filter folder"), ("settings", "display resolution"),
+                    ("capabilities", "render devices"))
             for mode, colour in (("dark", "#1c1a20"), ("light", "#f3f0f4")):
-                for app in ("Files", "Settings", "Capabilities"):
-                    updated.wait_screen(f"QA {app} {mode}", 80)
+                for app, label in apps:
+                    updated.wait_screen(label, 80)
                     coverage = subprocess.check_output([
                         "convert", str(updated.screenshot), "-fill", "white", "-opaque", colour,
                         "-fill", "black", "+opaque", "white", "-format", "%[fx:mean]", "info:"
                     ], text=True)
                     if float(coverage) < .10:
                         raise RuntimeError(f"{app} {mode}: expected theme background covers too little of the screen")
-                    shutil.copyfile(updated.screenshot, trace / f"{app.lower()}-{mode}.png")
+                    shutil.copyfile(updated.screenshot, trace / f"{app}-{mode}.png")
                     updated.key("f8")
 
         finally:
