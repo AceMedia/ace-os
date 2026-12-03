@@ -332,6 +332,7 @@ with tempfile.TemporaryDirectory(prefix="ace-install-qa-") as tmp:
             for mode, panel, inactive in (("light", "#e9e4eb", "#f3f0f4"),
                                           ("dark", "#24212a", "#1c1a20")):
                 updated.click(1090, 780)
+                time.sleep(2)  # Let the 1.7-second ripple finish before clicking again.
                 updated.wait_desktop_palette(panel, inactive)
                 shutil.copyfile(updated.screenshot, trace / f"desktop-switch-{mode}.png")
                 print(f"Taskbar click switched native title bar and panel to {mode}.", flush=True)
