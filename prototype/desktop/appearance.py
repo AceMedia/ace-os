@@ -69,11 +69,12 @@ class Appearance:
         self.refresh = lambda: None
         self.chrome = window_style.WindowStyle(self.folder)
 
-    def update(self, key, value):
+    def update(self, key, value, *, refresh=True):
         values = {**self.values, key: value}
         window_style.replace_file(self.preferences, json.dumps(values))
         self.values = values
-        self.refresh()
+        if refresh:
+            self.refresh()
 
     def switch_theme(self, control):
         root = control._root()
@@ -92,7 +93,7 @@ class Appearance:
 
         def change():
             try:
-                self.update("theme", mode)
+                self.update("theme", mode, refresh=False)
             except OSError as error:
                 root.ace_status.set(f"Could not save the desktop theme. {error}")
                 return

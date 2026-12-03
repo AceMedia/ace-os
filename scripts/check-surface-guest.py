@@ -186,6 +186,25 @@ class Guest:
         self.snap()
         raise RuntimeError(f"{self.phase}: the app did not report readiness for {marker}")
 
+    def wait_desktop_palette(self, panel, inactive):
+        regions = (("700x15+220+100", (panel, inactive)),
+                   ("220x16+790+763", (panel,)))
+        for _ in range(18):
+            self.snap()
+            coverage = []
+            for region, colours in regions:
+                paint = [item for colour in colours for item in ("-opaque", colour)]
+                value = subprocess.check_output([
+                    "convert", str(self.screenshot), "-crop", region, "+repage",
+                    "-fill", "white", *paint, "-fill", "black", "+opaque", "white",
+                    "-format", "%[fx:mean]", "info:"
+                ], text=True)
+                coverage.append(float(value))
+            if min(coverage) >= .65:
+                return
+            time.sleep(.4)
+        raise RuntimeError(f"Native title bar and taskbar did not reach {panel}: {coverage}")
+
     def done(self):
         if self.proc.poll() is None:
             try:
@@ -306,7 +325,16 @@ with tempfile.TemporaryDirectory(prefix="ace-install-qa-") as tmp:
                     else:
                         raise RuntimeError(f"{app} {mode}: expected background {colour}, saw {coverage.strip()} coverage")
                     shutil.copyfile(updated.screenshot, trace / f"{app}-{mode}.png")
-                    updated.key("f8")
+                    if (app, mode) != ("capabilities", "light"):
+                        updated.key("f8")
+
+            updated.wait_desktop_palette("#24212a", "#1c1a20")
+            for mode, panel, inactive in (("light", "#e9e4eb", "#f3f0f4"),
+                                          ("dark", "#24212a", "#1c1a20")):
+                updated.click(1090, 780)
+                updated.wait_desktop_palette(panel, inactive)
+                shutil.copyfile(updated.screenshot, trace / f"desktop-switch-{mode}.png")
+                print(f"Taskbar click switched native title bar and panel to {mode}.", flush=True)
 
         finally:
             updated.done()

@@ -2,9 +2,9 @@
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/.." && pwd)
 base=$(realpath -e "$1")
-baseline=0.1.13
-candidate=0.1.14
-baseline_digest=5c6453a466863bf04f1cc27f1af3a7004407ac38b0f6ad4cc83341b0bc2c4767
+baseline=0.1.14
+candidate=0.1.15
+baseline_digest=159a8322b6000b397a120ef09fe9024408207cfb9fb3c5586473865e3d76e681
 work=$(mktemp -d)
 trap 'if [[ -n "${server:-}" ]]; then kill "$server" 2>/dev/null || true; fi; sudo rm -rf -- "$work"' EXIT
 cd "$work"

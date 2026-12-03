@@ -335,7 +335,11 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
         clock.after(1000, tick)
 
     if preferences is not None:
-        desktop.bind("<<AceThemeChanged>>", lambda _: arrange(preferences.values["taskbar_edge"]), add="+")
+        def swap_colours(_):
+            arrange(preferences.values["taskbar_edge"])
+            draw_clock(datetime.now())
+
+        desktop.bind("<<AceThemeChanged>>", swap_colours, add="+")
     tick()
     bar.ace_arrange = arrange
     return bar

@@ -46,7 +46,7 @@ def replace_file(path, contents):
 
 
 
-def enlarge_titlebar_controls():
+def configure_openbox():
     # Openbox derives the hit targets from the title-label font height.
     config_dir = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
     config = config_dir / "openbox/rc.xml"
@@ -59,6 +59,9 @@ def enlarge_titlebar_controls():
 
     contents = re.sub(r'<font\s+place="(?:ActiveWindow|InactiveWindow)"[^>]*>.*?</font>',
                       enlarge, original, flags=re.S)
+    # Select our generated decorations even on systems with an older user rc.xml.
+    contents = re.sub(r"(<theme\b[^>]*>.*?<name>)\s*[^<]+(</name>)",
+                      lambda match: match[1] + "Ace Session" + match[2], contents, count=1, flags=re.S)
     if contents != original:
         replace_file(config, contents)
 
@@ -121,7 +124,7 @@ class WindowStyle:
         self.enabled = os.environ.get("ACE_WINDOW_CHROME") == "1"
         self.compositor = shutil.which("picom") if self.enabled else None
         self.settings_file = folder / "picom.conf"
-        self.theme_file = Path.home() / ".themes/Ace/openbox-3/themerc"
+        self.theme_file = Path.home() / ".themes/Ace Session/openbox-3/themerc"
         self.process = None
         self.current = None
         if self.compositor:
@@ -145,7 +148,7 @@ class WindowStyle:
             old.get(key) != settings[key] for key in ("width", "colour")
         ):
             replace_file(self.theme_file, decoration(BASE_THEME.read_text(), settings, mode))
-            enlarge_titlebar_controls()
+            configure_openbox()
             for bitmap in BASE_THEME.parent.glob("*.xbm"):
                 replace_file(self.theme_file.with_name(bitmap.name), bitmap.read_text())
             subprocess.run(["openbox", "--reconfigure"], check=True, timeout=3)
