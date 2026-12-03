@@ -1,5 +1,6 @@
 """Exercise the graphical installer against a private installer-service fixture."""
 from contextlib import contextmanager
+from tkinter import ttk
 import queue
 import json
 import sys
@@ -92,6 +93,25 @@ def check(root):
     assert not any(w.winfo_ismapped() for w in widgets if isinstance(w, tk.Checkbutton))
     full.invoke()
     root.update()
+    steam = next(w for w in widgets if isinstance(w, tk.Checkbutton) and w["text"].startswith("Steam"))
+    ge = next(w for w in widgets if isinstance(w, tk.Checkbutton) and w["text"].startswith("GE-Proton"))
+    app_filter = next(w for w in widgets if isinstance(w, ttk.Combobox)
+                      and "Recommended" in w["values"])
+    assert ge["state"] == "disabled"
+    steam.invoke()
+    root.update()
+    assert ge["state"] == "normal"
+    assert any(isinstance(w, tk.Label) and w.winfo_ismapped()
+               and "Linux-native games" in w.cget("text") for w in widgets)
+    app_filter.set("Recommended")
+    root.update()
+    assert ge.winfo_ismapped()
+    assert not root.getvar(ge["variable"])
+    ge.invoke()
+    app_filter.set("Compatible")
+    steam.invoke()
+    root.update()
+    assert ge["state"] == "disabled" and not root.getvar(ge["variable"])
     canvas.yview_moveto(1)
     root.update()
     assert canvas.yview()[1] >= .99, canvas.yview()
@@ -169,11 +189,16 @@ def check(root):
 
 real_is_file = Path.is_file
 def fixture_file(path):
-    if str(path) == "/run/live/medium/install/apps/galculator/Packages":
+    if str(path) in {"/run/live/medium/install/apps/galculator/Packages",
+                     "/run/live/medium/install/steam-component"}:
         return True
     return real_is_file(path)
 
 
 replies.put(("disks", [disk]))
-with patch.object(Path, "is_file", fixture_file), patch.object(installer.socket, "socket", side_effect=lambda *_: FixtureService()), patch.object(tk.Tk, "mainloop", check):
+with patch.object(Path, "is_file", fixture_file), \
+        patch.object(installer.platform, "machine", return_value="x86_64"), \
+        patch.object(installer.shutil, "which", return_value="/usr/games/steam"), \
+        patch.object(installer.socket, "socket", side_effect=lambda *_: FixtureService()), \
+        patch.object(tk.Tk, "mainloop", check):
     installer.main()
