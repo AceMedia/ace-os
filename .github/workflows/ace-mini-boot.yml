@@ -1,0 +1,32 @@
+name: Ace Mini network boot
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  mini:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Check out the requested revision
+        run: |
+          git init
+          git fetch --no-tags --depth=1 "https://github.com/$GITHUB_REPOSITORY.git" "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+      - name: Set up the Linux runner
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 ovmf tesseract-ocr xorriso squashfs-tools gdisk fdisk grub-common mtools
+          if [ -c /dev/kvm ]; then
+            sudo chgrp "$(id -gn)" /dev/kvm
+            sudo chmod g+rw /dev/kvm
+          fi
+      - name: Build and test Ace Mini
+        run: bash scripts/test-mini-boot.sh
+      - name: Save boot evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: ace-mini-boot-evidence
+          path: mini-boot-evidence/
+          if-no-files-found: ignore

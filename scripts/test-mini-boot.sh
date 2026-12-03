@@ -1,0 +1,23 @@
+#!/bin/bash
+set -euo pipefail
+repo=$(cd "$(dirname "$0")/.." && pwd)
+work=$(mktemp -d)
+trap 'if [[ -n ${server:-} ]]; then kill "$server" 2>/dev/null || :; fi; sudo rm -rf -- "$work"' EXIT
+cd "$work"
+mkdir -p http live "$repo/mini-boot-evidence"
+curl --fail --location --retry 3 -o base.iso https://github.com/AceMedia/ace-os/releases/download/network-installer-preview-3/Ace-installer-preview.iso
+printf '%s  %s\n' 8c493ec2d196ab75585487599c342f0e8569afa913b68cb6799146967453fd55 base.iso | sha256sum -c
+xorriso -osirrox on -indev base.iso -extract /live/filesystem.squashfs old.sqfs -extract /sha256sum.txt old.sha256
+sudo unsquashfs -processors 2 -no-progress -d root old.sqfs
+sudo install -m644 "$repo"/prototype/{setup,installer,install_profiles}.py root/opt/ace-os/
+sudo mksquashfs root live/filesystem.squashfs -comp zstd -Xcompression-level 5 -processors 2 -no-progress
+awk '$2 != "./live/filesystem.squashfs"' old.sha256 >sha256sum.txt
+sha256sum live/filesystem.squashfs >>sha256sum.txt
+xorriso -indev base.iso -outdev live.iso -boot_image any replay \
+    -map live/filesystem.squashfs /live/filesystem.squashfs -map sha256sum.txt /sha256sum.txt -commit
+ln live/filesystem.squashfs http/filesystem.squashfs
+digest=$(sha256sum live/filesystem.squashfs | cut -d' ' -f1)
+sudo "$repo/scripts/build-netboot-image.sh" live.iso http://10.0.2.2:8098/filesystem.squashfs "$digest" mini.img
+python3 -m http.server 8098 --bind 127.0.0.1 --directory http >"$repo/mini-boot-evidence/http.log" 2>&1 &
+server=$!
+python3 "$repo/scripts/check-mini-boot.py" "$work" "$repo/mini-boot-evidence"

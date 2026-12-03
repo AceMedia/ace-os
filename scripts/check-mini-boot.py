@@ -1,0 +1,90 @@
+"""Exercise the final Ace Mini image over a QEMU network."""
+import json
+import os
+from pathlib import Path
+import socket
+import subprocess
+import sys
+import time
+
+work, evidence = map(Path, sys.argv[1:])
+firmware = Path("/usr/share/OVMF")
+(work / "vars.fd").write_bytes((firmware / "OVMF_VARS_4M.ms.fd").read_bytes())
+fast = os.access("/dev/kvm", os.R_OK | os.W_OK)
+args = [
+    "qemu-system-x86_64", "-machine", "q35,smm=on", "-accel", "kvm" if fast else "tcg",
+    "-cpu", "host" if fast else "max", "-m", "4096", "-smp", "2", "-nodefaults",
+    "-device", "VGA", "-display", "none", "-global", "driver=cfi.pflash01,property=secure,value=on",
+    "-drive", f"if=pflash,format=raw,readonly=on,file={firmware / 'OVMF_CODE_4M.secboot.fd'}",
+    "-drive", "if=pflash,format=raw,file=vars.fd", "-device", "qemu-xhci",
+    "-drive", "if=none,id=mini,format=raw,readonly=on,file=mini.img",
+    "-device", "usb-storage,drive=mini,bootindex=1", "-device", "usb-tablet",
+    "-nic", "user,model=virtio-net-pci", "-qmp", "unix:qmp,server=on,wait=off",
+    "-serial", f"file:{evidence / 'boot.serial'}",
+]
+shot = evidence / "last.png"
+with (evidence / "qemu.log").open("w") as log:
+    guest = subprocess.Popen(args, cwd=work, stdout=log, stderr=log)
+    try:
+        for _ in range(150):
+            if (work / "qmp").exists() or guest.poll() is not None:
+                break
+            time.sleep(.1)
+        with socket.socket(socket.AF_UNIX) as sock:
+            sock.settimeout(15)
+            sock.connect(str(work / "qmp"))
+            reader = sock.makefile("rb")
+            reader.readline()
+
+            def call(execute, **arguments):
+                sock.sendall(json.dumps(dict(execute=execute, arguments=arguments)).encode() + b"\n")
+                for line in reader:
+                    reply = json.loads(line)
+                    if "error" in reply:
+                        raise RuntimeError(reply["error"])
+                    if "return" in reply:
+                        return
+                raise RuntimeError("QEMU monitor closed")
+
+            def key(code):
+                call("send-key", keys=[{"type": "qcode", "data": code}])
+                time.sleep(.25)
+
+            def wait_screen(phrase, seconds):
+                until = time.monotonic() + seconds
+                result = ""
+                while time.monotonic() < until:
+                    call("screendump", filename=str(shot), format="png")
+                    result = subprocess.check_output(["tesseract", str(shot), "stdout", "--psm", "11"],
+                                                     text=True, stderr=subprocess.DEVNULL)
+                    if phrase in " ".join(result.casefold().split()):
+                        print(f"Visible: {phrase}", flush=True)
+                        return
+                    time.sleep(.15 if phrase.startswith("start ace") else 2)
+                raise RuntimeError(f"Missing {phrase!r}: {result}")
+
+            call("qmp_capabilities")
+            wait_screen("start ace os over ethernet", 45)
+            key("down")
+            key("ret")
+            wait_screen("choose what to install", 180)
+            (evidence / "edition-picker.png").write_bytes(shot.read_bytes())
+            key("2")
+            key("ret")
+            wait_screen("choose how to use ace os", 300)
+            call("input-send-event", events=[
+                {"type": "abs", "data": {"axis": axis, "value": int(fraction * 32767)}}
+                for axis, fraction in (("x", .31), ("y", .665))])
+            for down in (True, False):
+                call("input-send-event", events=[{"type": "btn", "data": {"button": "left", "down": down}}])
+                time.sleep(.12)
+            wait_screen("recommended for low-memory computers", 60)
+            (evidence / "ace-lite-selected.png").write_bytes(shot.read_bytes())
+    finally:
+        guest.terminate()
+        try:
+            guest.wait(8)
+        except subprocess.TimeoutExpired:
+            guest.kill()
+            guest.wait()
+
