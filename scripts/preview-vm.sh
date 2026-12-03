@@ -28,7 +28,8 @@ if [[ ${ACE_VM_FULLSCREEN:-off} == on ]]; then
 fi
 if [[ -n ${ACE_VM_BOOT_DISK:-} ]]; then
     [[ -f "$ACE_VM_BOOT_DISK" ]] || { echo "Boot disk missing: $ACE_VM_BOOT_DISK" >&2; exit 1; }
-    boot_args=(-drive "if=virtio,format=raw,file=$ACE_VM_BOOT_DISK" -boot c)
+    boot_args=(-drive "if=none,format=raw,file=$ACE_VM_BOOT_DISK,id=aceboot"
+        -device virtio-blk-pci,drive=aceboot,bootindex=1)
 else
     iso=${1:-$HOME/ace-os-build/live-image-amd64.hybrid.iso}
     [[ -f "$iso" ]] || { echo "Image not found: $iso" >&2; exit 1; }
