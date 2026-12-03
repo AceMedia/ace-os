@@ -85,6 +85,12 @@ I installed the full desktop with all three gaming choices selected and booted f
 
 I also installed Nexus on its own and reached the first-run setup screen from Ace Start. I bundled Debian's NSS and NSPR libraries to fix the clean-install launch. Nexus detected that the desktop had no Secret Service keyring, so Microsoft sign-in and Xbox gameplay still need testing.
 
+### Choosing gaming apps
+
+When I select **Steam** in the full desktop installer, I see what Valve Proton is for and get a separate GE-Proton recommendation. Steam can run Linux-native games directly. I leave GE-Proton unchecked unless I need it for a particular Windows game. The installer also suggests tools that go together, such as Audacity for Kdenlive projects, and leaves those choices up to me.
+
+On an installed desktop, Ace checks for an existing Steam compatibility choice before starting Steam, Big Picture or Gaming Mode. If Steam has created its configuration and there is no global tool selected, Ace offers Valve Proton Experimental as the default. My existing global and per-game settings stay in place. The **Valve Proton setup** entry asks Steam to download the tool if I want to get it ready manually. GE-Proton setup writes to the same Steam library that Ace detects and is available after restarting Steam.
+
 ### Valve Proton retest
 
 I brought the Windows preview back up with the same persistent desktop and Steam disks. Steam kept my sign-in and library. I selected Valve Proton Experimental for The Binding of Isaac and checked the game log for the Experimental 11.0 runner and the Windows executable. The opening sequence rendered in its own window. I cleared the temporary game launch flags after the check. This run confirms the Valve launch and rendering in my VGA VM. Gameplay and sound on Valve's runner are still separate checks.

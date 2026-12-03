@@ -1,6 +1,9 @@
 """Check the desktop wallpaper, update timers and Steam defaults on a private X display."""
 from pathlib import Path
 import queue
+import runpy
+import shutil
+import tarfile
 import sys
 import tempfile
 import time
@@ -34,6 +37,29 @@ with tempfile.TemporaryDirectory() as temp, patch.object(Path, "home", return_va
     assert steam_setup.client_root() == debian
     (debian.parent / "root").symlink_to(native)
     assert steam_setup.client_root() == native
+
+gaming = runpy.run_path(str(Path(__file__).resolve().parents[1] / "ace-gaming.py"))
+ge = gaming["install_ge"]
+with tempfile.TemporaryDirectory() as temp:
+    base = Path(temp)
+    release = base / "upstream-tool-folder"
+    release.mkdir()
+    (release / "compatibilitytool.vdf").write_text('"compatibilitytools" {}')
+    archive = base / "tool.tar.gz"
+    with tarfile.open(archive, "w:gz") as payload:
+        payload.add(release, arcname=release.name)
+    steam = base / "native-steam"
+    transfers = []
+    def supply(url, target, algorithm, checksum):
+        transfers.append((url, algorithm, checksum))
+        shutil.copyfile(archive, target)
+    with patch.object(steam_setup, "client_root", return_value=steam), \
+            patch.dict(ge.__globals__, {"download": supply}), \
+            patch.object(gaming["platform"], "machine", return_value="x86_64"):
+        ge()
+        ge()
+    assert len(transfers) == 1
+    assert (steam / "compatibilitytools.d" / gaming["GE"] / "compatibilitytool.vdf").is_file()
 
 source = '''"InstallConfigStore" { "Software" { "Valve" { "Steam" {
     "CompatToolMapping" { "123" { "name" "custom" } }
