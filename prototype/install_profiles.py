@@ -1,5 +1,7 @@
 """Shared installer profiles and the offline desktop application allowlist."""
 
+from pathlib import Path
+
 from desktop.catalogue import APPS as STORE_APPS
 
 PROFILES = {
@@ -61,6 +63,14 @@ def validate_account(username, password):
     if (not isinstance(password, str) or not 8 <= len(password) <= 256
             or any(char in password for char in "\r\n\x00:")):
         raise AccountValidationError("password", "Use a password of 8 to 256 characters without a colon or line break.")
+
+
+def netboot_profile(path=Path("/run/ace-netboot/install-profile")):
+    try:
+        selection = path.read_text(encoding="ascii").strip()
+    except (OSError, UnicodeError):
+        return "full"
+    return selection if selection in PROFILES else "full"
 
 
 def compatible(profile):

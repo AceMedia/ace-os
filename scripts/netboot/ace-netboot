@@ -301,6 +301,24 @@ correct_clock() {
     date -u -s "@$epoch" >/dev/null || return 1
     say "Session UTC set to $(date -u '+%Y-%m-%d %H:%M:%S')."
 }
+choose_edition() {
+    say 'Choose what to install after the download:'
+    say '  1  Ace Full desktop'
+    say '  2  Ace Lite desktop'
+    say '  3  Command line'
+    say 'These profiles currently share one verified download.'
+    while :; do
+        ask 'Edition [1], [2], [3] or cancel [q]: ' || return 1
+        case "$reply" in
+            1|'') edition=full; return 0 ;;
+            2) edition=light; return 0 ;;
+            3) edition=console; return 0 ;;
+            q) return 1 ;;
+            *) say 'Choose 1, 2 or 3.' ;;
+        esac
+    done
+}
+
 fetch_release() {
     release=/etc/ace-netboot/release
     [ -r "$release" ] || { say 'Missing bootstrap release manifest.'; return 1; }
@@ -395,6 +413,7 @@ if [ -x /usr/lib/ace-netboot/ace-touch ]; then
 fi
 say 'Ace OS network boot'
 connected=no
+edition=
 while :; do
     if [ "$connected" != yes ]; then
         if [ "$transport" = wifi ]; then
@@ -408,7 +427,9 @@ while :; do
         elif ethernet; then connected=yes; fi
     fi
     if [ "$connected" = yes ]; then
+        [ -n "$edition" ] || choose_edition || exit 1
         if fetch_release "$medium" "$path"; then
+            printf '%s\n' "$edition" >"$state/install-profile"
             if [ "$transport" = wifi ] && [ -s "$state/saved.conf" ]; then
                 # /run moves into the live root. NetworkManager consumes this
                 # private RAM file before starting and never writes it to disk.
@@ -418,10 +439,11 @@ while :; do
         fi
         say 'The current network connection is being kept for retry.'
     fi
-    ask 'Retry download [r], set UTC [t], Wi-Fi [w], forget Wi-Fi [f], firmware [u], Ethernet [e] or cancel [q]: ' || exit 1
+    ask 'Retry download [r], change edition [c], set UTC [t], Wi-Fi [w], forget Wi-Fi [f], firmware [u], Ethernet [e] or cancel [q]: ' || exit 1
     case "$reply" in
         q) exit 1 ;;
         t) correct_clock || : ;;
+        c) edition= ;;
         f) stop_wifi; forget_wifi; connected=no; transport=wifi ;;
         w) connected=no; transport=wifi ;;
         u) /usr/lib/ace-netboot/ace-firmware || :; connected=no; transport=wifi ;;

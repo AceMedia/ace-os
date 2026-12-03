@@ -2,7 +2,7 @@
 
 Ace Mini is the compact Wi-Fi or Ethernet installer. Boot Studio can use it on its own or alongside Ace Lite, Ace Full and recovery tools on compatible x64 UEFI media. Use **Auto-detect x64 UEFI** for the shared release, or pick a matching hardware profile in [Boot Studio](boot-studio.md).
 
-After the download, choose **Install Ace OS** and select **Ace Lite**, **Ace Full** or **Command line**. Ace Mini currently downloads one verified x64 live filesystem before showing these choices. The download therefore uses the same amount of data for each profile.
+On the next Ace Mini image, choose **Ace Lite**, **Ace Full** or **Command line** after connecting and before downloading. The graphical installer starts with that choice selected, and you can still change it during disk review. The current public image offers the same profiles after downloading. All three still share a verified x64 download.
 
 
 I can start the network installer from an ordinary USB drive or a Flipper Zero running Mass Storage. The mini image includes the signed Debian shim, GRUB and Linux kernel. I need a compatible x64 UEFI computer, a supported Wi-Fi or Ethernet adapter and enough memory to run the downloaded system.

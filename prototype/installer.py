@@ -13,7 +13,7 @@ from tkinter import ttk
 
 from desktop import capabilities, dialog, theme as t
 from install_keyboard import ReviewKeyboard
-from install_profiles import (APPS, PROFILES, recommendations, AccountValidationError, app_fit, bundle_sizes, compatible,
+from install_profiles import (APPS, PROFILES, recommendations, AccountValidationError, app_fit, bundle_sizes, compatible, netboot_profile,
                               profile_sizes, selected_bundle_sizes, validate_account)
 
 
@@ -232,7 +232,7 @@ def main():
         root.after(3000, update_environment)
 
     update_environment()
-    profile = tk.StringVar(value="full")
+    profile = tk.StringVar(value=netboot_profile())
     recommendation = tk.StringVar()
     def mark(selected):
         image = tk.PhotoImage(width=13, height=13)
