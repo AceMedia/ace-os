@@ -4,8 +4,8 @@ from desktop.catalogue import APPS as STORE_APPS
 
 PROFILES = {
     "console": ("Command line", "Recommended for headless machines and terminal use."),
-    "light": ("Desktop / Lightweight", "Recommended for low-memory computers."),
-    "full": ("Desktop / Full", "Recommended for PCs and tablets."),
+    "light": ("Ace Lite", "Recommended for low-memory computers."),
+    "full": ("Ace Full", "Recommended for PCs and tablets."),
 }
 
 APPS = {

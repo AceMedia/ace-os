@@ -48,14 +48,20 @@ def vulkan_status():
     except (OSError, subprocess.CalledProcessError):
         return "The Vulkan loader could not enumerate devices in this session."
 
+    return describe_vulkan(result.stdout)
+
+
+def describe_vulkan(summary):
     labels = {"INTEGRATED_GPU": "Integrated GPU", "DISCRETE_GPU": "Discrete GPU",
               "VIRTUAL_GPU": "Virtual GPU", "CPU": "Software (CPU)"}
     rows = []
-    for block in re.split(r"^GPU\d+:\s*$", result.stdout, flags=re.M)[1:]:
+    kinds = set()
+    for block in re.split(r"^GPU\d+:\s*$", summary, flags=re.M)[1:]:
         fields = dict(re.findall(r"^\s*(deviceType|deviceName|apiVersion)\s*=\s*(.+)$", block, re.M))
         if not fields.get("deviceName"):
             continue
         kind = fields.get("deviceType", "").removeprefix("PHYSICAL_DEVICE_TYPE_")
+        kinds.add(kind)
         version = fields.get("apiVersion")
         api = f" · Vulkan {version}" if version else ""
         rows.append(f"{labels.get(kind, 'Device type unknown')} · {fields['deviceName']}{api}")
@@ -63,7 +69,13 @@ def vulkan_status():
         return "The Vulkan loader reported no devices in this session."
     if len(rows) > 3:
         rows = [*rows[:3], f"{len(rows) - 3} more Vulkan devices"]
-    return "\n".join(rows)
+    if kinds & {"INTEGRATED_GPU", "DISCRETE_GPU"}:
+        verdict = "Hardware Vulkan detected. Test Vulkan presentation to check this desktop."
+    elif kinds == {"CPU"}:
+        verdict = "Software Vulkan only. Proton games may be slow or fail to render."
+    else:
+        verdict = "Hardware acceleration unconfirmed. Check the renderer and test Vulkan presentation."
+    return "\n".join([verdict, *rows])
 
 
 def display_result(label, window, probe, button=None):

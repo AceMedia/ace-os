@@ -8,9 +8,19 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from desktop import hardware_checks as hw
+from desktop.capabilities import describe_vulkan
 
 
 class HardwareChecks(unittest.TestCase):
+    def test_vulkan_renderer_verdict(self):
+        software = "GPU0:\n deviceType = PHYSICAL_DEVICE_TYPE_CPU\n deviceName = llvmpipe\n"
+        hardware = "GPU1:\n deviceType = PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU\n deviceName = Intel UHD\n"
+        virtual = "GPU0:\n deviceType = PHYSICAL_DEVICE_TYPE_VIRTUAL_GPU\n deviceName = Virtio\n"
+        self.assertIn("Software Vulkan only", describe_vulkan(software))
+        self.assertIn("Hardware Vulkan detected", describe_vulkan(software + hardware))
+        self.assertIn("Hardware acceleration unconfirmed", describe_vulkan(virtual))
+        self.assertIn("no devices", describe_vulkan(""))
+
     def test_power_snapshot(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

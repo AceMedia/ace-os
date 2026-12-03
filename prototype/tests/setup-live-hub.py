@@ -13,12 +13,12 @@ def d(p):return str(p)=='/run/live' or real_dir(p)
 def traverse(w):
     for kid in w.winfo_children():
         yield kid;yield from traverse(kid)
-for which,script in [('INSTALL ACE OS','installer.py'),('TRY FULL DESKTOP','shell.py'),('TRY LIGHT DESKTOP','shell.py'),('FILE RECOVERY','recovery.py')]:
+for which,script in [('INSTALL ACE OS','installer.py'),('TRY ACE FULL','shell.py'),('TRY ACE LITE','shell.py'),('FILE RECOVERY','recovery.py')]:
     def check(r):
         r.geometry(f"{r.winfo_screenwidth()}x{r.winfo_screenheight()}+0+0")
         r.update();r.focus_force();r.event_generate('<Escape>');r.update()
         buttons={w['text']:w for w in traverse(r) if isinstance(w,ttk.Button)}
-        assert {"TRY FULL DESKTOP","TRY LIGHT DESKTOP","INSTALL ACE OS","FILE RECOVERY","DIAGNOSTICS","UTILITIES"} <= buttons.keys()
+        assert {"TRY ACE FULL","TRY ACE LITE","INSTALL ACE OS","FILE RECOVERY","DIAGNOSTICS","UTILITIES"} <= buttons.keys()
         assert which in buttons,buttons
         for w in buttons.values():
             x,y=w.winfo_rootx(),w.winfo_rooty()

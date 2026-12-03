@@ -122,8 +122,8 @@ def setup(event=None):
             anchor = controls[-1]
             menu.tk_popup(anchor.winfo_rootx(), anchor.winfo_rooty() + anchor.winfo_height())
 
-        choices = [("Try Full desktop", lambda: finish("Desktop")),
-                   ("Try Light desktop", lambda: finish("Lightweight")),
+        choices = [("Try Ace Full", lambda: finish("Desktop")),
+                   ("Try Ace Lite", lambda: finish("Lightweight")),
                    ("Install Ace OS", lambda: leave_for("installer.py")),
                    ("File recovery", lambda: leave_for("recovery.py")),
                    ("Diagnostics", lambda: diagnostics.open_diagnostics(root)),
