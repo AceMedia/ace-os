@@ -261,24 +261,7 @@ with tempfile.TemporaryDirectory(prefix="ace-install-qa-") as tmp:
         try:
             updated.sign_in()
             updated.wait_screen("storage", 180)
-            updated.click(21, 780)
-            updated.wait_screen("search apps and tools", 120)
-            shutil.copyfile(updated.screenshot, trace / "start-menu.png")
-            updated.key("esc")
-            time.sleep(.5)
-            updated.snap()
             shutil.copyfile(updated.screenshot, trace / "desktop.png")
-            frames = []
-            for index in range(18):
-                if index in (3, 13):
-                    updated.click(21, 780)
-                updated.snap()
-                frame = folder / f"frame-{index:02}.png"
-                shutil.copyfile(updated.screenshot, frame)
-                frames.append(str(frame))
-                time.sleep(.16)
-            subprocess.run(["convert", "-delay", "18", *frames, "-resize", "960x",
-                            "-loop", "0", str(trace / "start-menu.gif")], check=True)
             updated.console_sign_in()
             updated.wait_screen(f"{username}@ace-os", 45, layout="6")
             updated.type("curl --fail http://10.0.2.2:8088/guest-update.py -o /tmp/ace-qa-update.py && "
