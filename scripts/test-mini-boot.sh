@@ -9,7 +9,7 @@ curl --fail --location --retry 3 -o base.iso https://github.com/AceMedia/ace-os/
 printf '%s  %s\n' 8c493ec2d196ab75585487599c342f0e8569afa913b68cb6799146967453fd55 base.iso | sha256sum -c
 xorriso -osirrox on -indev base.iso -extract /live/filesystem.squashfs old.sqfs -extract /sha256sum.txt old.sha256
 sudo unsquashfs -processors 2 -no-progress -d root old.sqfs
-sudo install -m644 "$repo"/prototype/{setup,installer,install_profiles}.py root/opt/ace-os/
+sudo install -m644 "$repo"/prototype/{setup,installer,install_keyboard,install_profiles}.py root/opt/ace-os/
 sudo mksquashfs root live/filesystem.squashfs -comp zstd -Xcompression-level 5 -processors 2 -no-progress
 awk '$2 != "./live/filesystem.squashfs"' old.sha256 >sha256sum.txt
 sha256sum ./live/filesystem.squashfs >>sha256sum.txt

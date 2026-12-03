@@ -77,6 +77,7 @@ with (evidence / "qemu.log").open("w") as log:
             call("input-send-event", events=[
                 {"type": "abs", "data": {"axis": axis, "value": int(fraction * 32767)}}
                 for axis, fraction in (("x", .31), ("y", .665))])
+            time.sleep(.12)
             for down in (True, False):
                 call("input-send-event", events=[{"type": "btn", "data": {"button": "left", "down": down}}])
                 time.sleep(.12)
