@@ -51,7 +51,7 @@ jobs:
           fi
           scratch=$(mktemp -d)
           ln -s "$PWD/mini-release/Ace-Network-Installer.img" "$scratch/mini.img"
-          python3 scripts/check-mini-boot.py "$scratch" "$PWD/mini-release/boot-evidence" low-memory
+          python3 scripts/check-mini-boot.py "$scratch" "$PWD/mini-boot-evidence" low-memory
           (cd mini-release && sha256sum -c SHA256SUMS)
       - name: Upload Mini staging files and checksums
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
@@ -69,4 +69,12 @@ jobs:
             mini-release/SHA256SUMS
             mini-release/source.txt
           if-no-files-found: error
+          retention-days: 7
+      - name: Save exact-image boot evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: ace-mini-staged-boot-evidence
+          path: mini-boot-evidence/
+          if-no-files-found: ignore
           retention-days: 7
