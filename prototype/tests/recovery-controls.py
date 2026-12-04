@@ -68,6 +68,9 @@ def fake_loop(root):
     update()
     assert not fields["source"]["values"]
     assert str(buttons["browse"]["state"]) == str(buttons["verify"]["state"]) == "disabled"
+    with patch.object(scope["diagnostics"], "open_diagnostics") as diagnostics_action:
+        scope["system_checks"].invoke()
+        diagnostics_action.assert_called_once_with(root)
     desktop = scope["desktop"]
     scope["busy"] = True
     scope["update_actions"]()

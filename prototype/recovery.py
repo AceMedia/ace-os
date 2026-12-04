@@ -7,7 +7,7 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import ttk
 
-from desktop import theme as t
+from desktop import diagnostics, theme as t
 
 BG, PANEL, INK, ORANGE = t.BG, t.PANEL, t.INK, t.ORANGE
 FONT = "Bricolage Grotesque 96pt ExtraBold 96pt"
@@ -221,10 +221,12 @@ for title, action, key in (("Refresh", "devices", "r"), ("Browse files", "browse
     root.bind(f"<Control-{key}>", lambda event, name=action: execute(name))
 desktop = t.secondary_button(row, text="Open desktop setup", command=lambda: (subprocess.Popen(
     ["/usr/bin/python3", "/opt/ace-os/setup.py"]), root.destroy()))
+system_checks = t.secondary_button(row, text="System diagnostics",
+                                   command=lambda: diagnostics.open_diagnostics(root))
 
 
 def layout_actions(available_width):
-    actions = (*buttons.values(), desktop)
+    actions = (*buttons.values(), desktop, system_checks)
     line_height = max(button.winfo_reqheight() for button in actions) + 4
     x = y = 0
     for button in actions:
@@ -255,7 +257,7 @@ def adapt(event):
     for label in labels:
         label.configure(font=(FONT, 12 if compact else 15))
         label.pack_configure(pady=(5 if compact else 10, 2))
-    for button in (*buttons.values(), desktop):
+    for button in (*buttons.values(), desktop, system_checks):
         t.pixel_keys.set_padding(button, 8 if compact else 12, 2 if compact else 5)
     row.pack_configure(pady=5 if compact else 12)
     status_label.configure(font=(FONT, 11 if compact else 14))
