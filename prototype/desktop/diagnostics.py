@@ -18,8 +18,15 @@ CHECKS = (
 
 
 def report():
+    checks = CHECKS
+    if Path("/run/live/medium").is_mount():
+        checks += (
+            ("Live root and backing mounts", ("findmnt", "-t", "overlay,squashfs,iso9660,udf",
+                                             "-o", "TARGET,SOURCE,FSTYPE,OPTIONS")),
+            ("Loop backing files", ("losetup", "--list", "--output", "NAME,BACK-FILE")),
+        )
     lines = []
-    for title, command in CHECKS:
+    for title, command in checks:
         lines.append(title)
         try:
             result = subprocess.run(command, capture_output=True, text=True, timeout=6, check=False)
