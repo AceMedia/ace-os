@@ -23,7 +23,7 @@ The offline ISO's [SHA-256 file](https://github.com/AceMedia/ace-os/releases/dow
 
 **Ace Boot Studio** makes media for individual editions or combines compatible entries in one boot menu. Choose **Auto-detect x64 UEFI** for the shared PC image, or select a target such as Microsoft Surface. Raspberry Pi and the CM4 uConsole use matching native board release media.
 
-[Boot Studio guide](docs/boot-studio.md) · [Ace Mini network guide](docs/wifi-bootstrap.md) · [Installation and recovery](docs/install-and-recovery-targets.md)
+[Boot Studio downloads for Windows and Linux x64](https://github.com/AceMedia/ace-os/releases/tag/boot-studio-preview-3) · [Boot Studio guide](docs/boot-studio.md) · [Ace Mini network guide](docs/wifi-bootstrap.md) · [Installation and recovery](docs/install-and-recovery-targets.md)
 
 ## Make the desktop yours
 
