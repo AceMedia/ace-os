@@ -12,7 +12,7 @@ sudo unsquashfs -processors 2 -no-progress -d root old.sqfs
 sudo install -m644 "$repo"/prototype/{setup,installer,install_keyboard,install_profiles}.py root/opt/ace-os/
 sudo install -m644 "$repo/prototype/desktop/pixel_keys.py" root/opt/ace-os/desktop/
 sudo bash "$repo/scripts/install-greeter-style.sh" root
-if [[ ${ACE_MINI_EXITRD:-false} == true ]]; then
+if [[ ${ACE_MINI_EXITRD:-true} == true ]]; then
     action=${ACE_MINI_EXIT_ACTION:-poweroff}
     case "$action" in poweroff|reboot|halt) ;; *) exit 2 ;; esac
     sudo install -d root/etc/systemd/logind.conf.d

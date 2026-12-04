@@ -3,11 +3,11 @@ on:
   workflow_dispatch:
     inputs:
       exitrd:
-        description: Test experimental live-root cleanup during VM shutdown
+        description: Verify live-root storage cleanup during VM shutdown
         type: boolean
-        default: false
+        default: true
       exit_action:
-        description: Action to test with the experimental shutdown helper
+        description: Shutdown action to test on the live guest
         type: choice
         default: poweroff
         options: [poweroff, reboot, halt]

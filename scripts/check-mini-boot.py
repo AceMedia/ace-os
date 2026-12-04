@@ -33,7 +33,7 @@ args = [
     "-device", "usb-tablet",
     "-nic", "user,model=virtio-net-pci", "-qmp", "unix:qmp,server=on,wait=off",
 ]
-exitrd = os.environ.get("ACE_MINI_EXITRD") == "true"
+exitrd = os.environ.get("ACE_MINI_EXITRD", "true") == "true"
 exit_action = os.environ.get("ACE_MINI_EXIT_ACTION", "poweroff") if exitrd else "poweroff"
 shutdown_markers = {"poweroff": b"reboot: Power down", "reboot": b"reboot: Restarting system",
                     "halt": b"reboot: System halted"}
@@ -199,7 +199,7 @@ with session([*args, *mini_media, "-serial", f"file:{evidence / 'boot.serial'}"]
             assert_blank_disk()
         if (exitrd
                 and b"Ace exitrd QA: live root, medium and backing loop released." not in boot_log):
-            raise RuntimeError("The experimental exitrd did not prove live storage cleanup")
+            raise RuntimeError("The shutdown helper did not prove live storage cleanup")
         print(f"Live Mini guest reported a normal {exit_action}", flush=True)
 
 

@@ -42,6 +42,8 @@ To install an edition to a disposable disk and check first sign-in, run it with
 
 The workflow pins the source ISO hash, stages the installer source from the chosen revision and builds a Mini image. QEMU boots it with Secure Boot and serves the test payload on its own network. The VM takes the Ethernet fallback and checks Ace Full, Ace Lite and Command line in separate boots.
 
+The default power-off test checks that Mini releases its RAM-backed live medium, SquashFS mount and backing loop. To exercise another shutdown action, use `-f exit_action=reboot` or `-f exit_action=halt`.
+
 The evidence bundle contains the source revision, Mini and payload hashes, profile outcomes, screenshots, HTTP requests and guest logs. The Ace Full case also opens the disk and account review on a disposable 16 GiB disk and checks for writes after cancelling.
 
 This run covers the rebuilt test image and Ethernet path. Published release media, a completed disk installation, first sign-in, and Wi-Fi and touch on physical hardware each need their own results.
