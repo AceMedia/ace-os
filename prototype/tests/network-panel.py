@@ -2,7 +2,7 @@
 from pathlib import Path
 import sys
 from types import SimpleNamespace
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from desktop.network_manager import ROOT, Network, security
@@ -92,4 +92,12 @@ widget.copy_connection_text("2001:db8::1", "IP address copied.")
 widget.button.clipboard_clear.assert_called_once()
 widget.button.clipboard_append.assert_called_once_with("2001:db8::1")
 widget.desktop.ace_status.set.assert_called_once_with("IP address copied.")
-print("Network glyph, security, clipboard confirmation and sanitised errors passed.")
+widget.last_connected = None
+widget.desktop.event_generate = Mock()
+samples = iter([({"connected": ""}, None), (None, OSError("NetworkManager busy")),
+                ({"connected": "Wi-Fi"}, None), ({"connected": "Wi-Fi"}, None)])
+with patch("desktop.network_panel.request", side_effect=lambda _, operation, done: done(*next(samples))):
+    for _ in range(4):
+        widget.poll()
+widget.desktop.event_generate.assert_called_once_with("<<AceNetworkReconnected>>", when="tail")
+print("Network glyph, security, clipboard, reconnect and sanitised errors passed.")

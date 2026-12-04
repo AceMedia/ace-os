@@ -79,6 +79,7 @@ class Indicator:
                                 command=self.open, takefocus=True, relief="flat", bd=0, highlightthickness=0)
         self.window = None
         self.state = {}
+        self.last_connected = None
         self.rendered = None
         self.colours = (t.PANEL, t.INK, t.PANEL, t.MUTED, t.ORANGE)
         self.poll()
@@ -117,11 +118,14 @@ class Indicator:
 
     def poll(self):
         def update(state, error):
-            previous = self.state.get("connected")
             self.state = state or {}
             self.draw()
-            if not error and previous == "" and self.state.get("connected"):
-                self.desktop.event_generate("<<AceNetworkReconnected>>", when="tail")
+            if not error and state is not None:
+                connected = bool(state.get("connected"))
+                previous = self.last_connected
+                self.last_connected = connected
+                if previous is False and connected:
+                    self.desktop.event_generate("<<AceNetworkReconnected>>", when="tail")
             self.button.after(6000, self.poll)
         request(self.button, lambda nm: nm.status(), update)
 
