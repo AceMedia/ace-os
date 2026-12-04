@@ -83,3 +83,9 @@ I downloaded the offline ISO from the successful 0.1.22 release run and checked 
 I tested the experimental shutdown helper on an x86-64 UEFI VM with the installer ISO attached as a read-only optical drive. After cancelling installer review and opening Ace Full, I powered off through ACPI. The guest released the live root, ISO mount and backing loop before kernel power-off. The disposable installation target still matched its blank reference. The same run verified Recovery against an unchanged NTFS source and confirmed the signed desktop update after reboot. [Optical VM logs and evidence](https://github.com/AceMedia/ace-os/actions/runs/47300730717)
 
 I also ran the separate Ace Mini VM suite after changing the shared SquashFS cleanup order. The Full, Lite and Console selections passed. A hybrid ISO attached as USB storage and a physical Surface are separate test cases. [Ace Mini VM results](https://github.com/AceMedia/ace-os/actions/runs/47300520557)
+
+The USB-backed baseline reproduced the busy live mount and loop warnings at shutdown. Its Recovery session verified the backup without changing the read-only NTFS source, then opened Ace Lite and reached kernel power-off. [USB baseline logs](https://github.com/AceMedia/ace-os/actions/runs/47302468673)
+
+### Native Terminal from the live installer
+
+I opened Utilities from the live chooser, selected Terminal and ran a shell command in the native Ace Terminal window. The test capture shows the command and its output below the system status display. The same development candidate verified the signed desktop update after reboot. [Native Terminal VM results](https://github.com/AceMedia/ace-os/actions/runs/47303377463)
