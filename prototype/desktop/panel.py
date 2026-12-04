@@ -475,6 +475,8 @@ def reserve(window, bar, appearance, desktop):
                                 "-set", "_NET_WM_STRUT_PARTIAL", ", ".join(map(str, strut))],
                                check=True, timeout=2)
                 reservation = new_reservation
+                desktop.ace_panel_reserved = edge, reserved
+                desktop.event_generate("<<AcePanelReservation>>", when="tail")
         except (OSError, subprocess.SubprocessError):
             pass
         finally:

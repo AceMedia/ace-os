@@ -73,6 +73,7 @@ class DesktopWidgets:
         self.drag = None
         self.editor_update = lambda: None
         self.backdrop.bind("<Configure>", lambda _: self.place(), add="+")
+        self.backdrop.winfo_toplevel().bind("<<AcePanelReservation>>", lambda _: self.place(), add="+")
         self.update()
         self.sample()
 
@@ -164,10 +165,16 @@ class DesktopWidgets:
 
     def bounds(self):
         edge = self.appearance.values["taskbar_edge"]
-        left = 140 if edge == "left" else 0
-        top = 42 if edge == "top" else 0
-        right = self.backdrop.winfo_width() - (140 if edge == "right" else 0)
-        bottom = self.backdrop.winfo_height() - (42 if edge == "bottom" else 0)
+        fallback = 140 if edge in {"left", "right"} else 42
+        measured_edge, measured_size = getattr(self.backdrop.winfo_toplevel(), "ace_panel_reserved",
+                                                (edge, fallback))
+        reserved = measured_size if measured_edge == edge else fallback
+        if self.appearance.values.get("autohide"):
+            reserved = 0
+        left = reserved if edge == "left" else 0
+        top = reserved if edge == "top" else 0
+        right = self.backdrop.winfo_width() - (reserved if edge == "right" else 0)
+        bottom = self.backdrop.winfo_height() - (reserved if edge == "bottom" else 0)
         return left, top, right, bottom
 
     def clamp(self, x, y, width, height):
