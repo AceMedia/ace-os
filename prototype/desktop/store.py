@@ -103,6 +103,7 @@ def open_store(parent):
     steam_constraint = ""
 
     def refresh():
+        catalogue_button.configure(state="normal" if package_service and active is None else "disabled")
         for key, (button, remove_button) in fields.items():
             installed = key in installed_packages
             managed = package_service and (not key.startswith("ace-") or key == "ace-os-media")
@@ -190,7 +191,26 @@ def open_store(parent):
         if not webbrowser.open("https://vivaldi.com/download/"):
             status.set("Open vivaldi.com/download in a browser to get the official Linux installer.")
 
-    t.secondary_button(frame, text="Vivaldi Browser · Official download", command=open_vivaldi).pack(anchor="w", pady=(0, 6))
+    def refresh_catalogue():
+        nonlocal active
+        if active is not None:
+            return
+        active = ""
+        status.set("Refreshing the signed APT catalogue…")
+        refresh()
+
+        def worker():
+            responses.put(("catalogue-refreshed", request("refresh-catalogue", "")))
+
+        threading.Thread(target=worker, daemon=True).start()
+        schedule_poll()
+
+    catalogue_actions = tk.Frame(frame, bg=t.BG, padx=8)
+    catalogue_actions.pack(fill="x", pady=(0, 6))
+    catalogue_button = t.secondary_button(catalogue_actions, text="Refresh catalogue", command=refresh_catalogue)
+    catalogue_button.pack(side="left", padx=(0, 8))
+    t.secondary_button(catalogue_actions, text="Vivaldi Browser · Official download",
+                       command=open_vivaldi).pack(side="left")
     viewport = tk.Frame(frame, bg=t.BG)
     viewport.pack(fill="both", expand=True)
     canvas = tk.Canvas(viewport, bg=t.BG, highlightthickness=0)
@@ -383,6 +403,13 @@ def open_store(parent):
                 if error:
                     status.set(error)
                 if category.get() == "Installed apps":
+                    filter_apps()
+                refresh()
+            elif kind == "catalogue-refreshed":
+                ok, message = payload
+                active = None
+                status.set(message)
+                if ok:
                     filter_apps()
                 refresh()
             elif kind == "plan":

@@ -136,6 +136,13 @@ with patch.object(store.Path, "is_socket", return_value=True), \
     assert [call.args for call in plan.call_args_list] == [("mousepad",), ("mousepad",)]
     assert confirm.call_args.args[1] == "Install Mousepad?"
     assert preview["text"] == "PREVIEW"
+    request.reset_mock()
+    refresh = next(w for w in descend(view) if isinstance(w, ttk.Button) and w["text"] == "REFRESH CATALOGUE")
+    refresh.invoke()
+    wait_ms(650)
+    request.assert_called_once_with("refresh-catalogue", "")
+    assert refresh.instate(["!disabled"])
+    assert plan.call_count == 2
     view.destroy()
     wait_ms(450)
 root.destroy()
