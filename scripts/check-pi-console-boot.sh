@@ -32,10 +32,18 @@ truncate -s 4G sd.img
 password=$(openssl rand -hex 8)
 printf 'aceqa:%s\n' "$(printf '%s\n' "$password" | openssl passwd -6 -stdin)" >userconf.txt
 mcopy -i "sd.img@@$offset" userconf.txt ::/userconf.txt
-# The test has no NIC or EEPROM. Avoid waiting for emulated hardware that
-# cannot become available, while leaving the normal first-boot service enabled.
+touch ssh
+mcopy -i "sd.img@@$offset" ssh ::/ssh
+port=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])')
+cat >askpass <<'ASKPASS'
+#!/bin/sh
+printf '%s\n' "$ACE_QA_PASSWORD"
+ASKPASS
+chmod 700 askpass
+# The guest uses a restricted USB network for host-loopback login only. Skip
+# unrelated online and EEPROM waits without disabling normal first-boot setup.
 offline="systemd.mask=NetworkManager-wait-online.service systemd.mask=systemd-networkd-wait-online.service systemd.mask=rpi-eeprom-update.service"
-qemu-system-aarch64 -M raspi4b -display none -monitor none -qmp "unix:$work/display-monitor,server=on,wait=off" -nic none -usb -device usb-kbd -d cpu_reset -D "$evidence/reset.log" \
+qemu-system-aarch64 -M raspi4b -display none -monitor none -qmp "unix:$work/display-monitor,server=on,wait=off" -nic none -usb -device usb-net,netdev=qa -netdev "user,id=qa,restrict=on,hostfwd=tcp:127.0.0.1:$port-:22" -d cpu_reset -D "$evidence/reset.log" \
     -serial "file:$evidence/boot.serial" -serial "file:$evidence/aux.serial" -kernel kernel -dtb bcm2711-rpi-4-b.dtb -initrd initramfs8 \
     -append "earlycon=pl011,mmio32,0xfe201000 console=tty1 console=ttyAMA1,115200 root=$root rootfstype=ext4 rootwait rw $offline" \
     -drive if=sd,format=raw,file=sd.img >"$evidence/qemu.log" 2>&1 &
@@ -66,49 +74,34 @@ with socket.socket(socket.AF_UNIX) as control:
             raise RuntimeError("QEMU closed its monitor before acknowledging the command")
 
         command("qmp_capabilities")
-        if action == "screendump":
-            command(action, {"filename": argument})
-        else:
-            keys = ["alt+f1"] if action == "console" else [*argument, "ret"]
-            for chord in keys:
-                command("send-key", {"keys": [{"type": "qcode", "data": key} for key in chord.split("+")],
-                                     "hold-time": 70})
-                time.sleep(.16)
+        command("screendump", {"filename": filename})
 QMP
 }
 phase=login
 for attempt in {1..120}; do
     if ((attempt % 6 == 0)) && [[ -S "$work/display-monitor" ]]; then
-        monitor screendump "$evidence/console.ppm" || :
+        monitor "$evidence/console.ppm" || :
         if [[ -s "$evidence/console.ppm" ]]; then
             tesseract "$evidence/console.ppm" stdout 2>/dev/null >"$evidence/console.txt" || :
-            case "$phase" in
-                login)
-                    if grep -Eiq 'ACE AIO OS[^[:alpha:]]*COMMAND LINE' "$evidence/console.txt" &&
-                       grep -Eiq 'login:' "$evidence/console.txt" &&
-                       grep -aEq 'Finished .*userconfig[.]service' "$evidence/boot.serial"; then
-                        cp "$evidence/console.ppm" "$evidence/login.ppm"
-                        echo 'Pi 4 direct kernel boot reached the Ace framebuffer sign-in prompt.'
-                        monitor console tty1
-                        sleep .4
-                        monitor type aceqa
-                        phase=password
-                    fi
-                    ;;
-                password)
-                    if grep -Eiq 'password:' "$evidence/console.txt"; then
-                        monitor type "$password"
-                        unset password
-                        phase=shell
-                    fi
-                    ;;
-                shell)
-                    if grep -Eiq 'aceqa[@©]raspberrypi' "$evidence/console.txt"; then
-                        echo 'Pi 4 signed in as the account created by Raspberry Pi first boot.'
-                        exit 0
-                    fi
-                    ;;
-            esac
+            if [[ "$phase" == login ]] &&
+               grep -Eiq 'ACE AIO OS[^[:alpha:]]*COMMAND LINE' "$evidence/console.txt" &&
+               grep -Eiq 'login:' "$evidence/console.txt" &&
+               grep -aEq 'Finished .*userconfig[.]service' "$evidence/boot.serial"; then
+                cp "$evidence/console.ppm" "$evidence/login.ppm"
+                echo 'Pi 4 direct kernel boot reached the Ace framebuffer sign-in prompt.'
+                phase=ssh
+            fi
+            if [[ "$phase" == ssh ]] &&
+               ACE_QA_PASSWORD="$password" SSH_ASKPASS="$work/askpass" SSH_ASKPASS_REQUIRE=force \
+               timeout 12 ssh -F /dev/null -p "$port" -o ConnectTimeout=4 -o NumberOfPasswordPrompts=1 \
+                   -o UserKnownHostsFile="$work/known_hosts" -o StrictHostKeyChecking=accept-new \
+                   -o PreferredAuthentications=password -o PubkeyAuthentication=no \
+                   aceqa@127.0.0.1 'id -un; id -u' </dev/null >"$evidence/account.txt" 2>"$evidence/ssh.log" &&
+               grep -Fxq aceqa "$evidence/account.txt" && grep -Fxq 1000 "$evidence/account.txt"; then
+                unset password
+                echo 'Pi 4 first-boot standard account authenticated over VM-only SSH.'
+                exit 0
+            fi
         fi
     fi
     if grep -aFq "Kernel panic - not syncing" "$evidence/boot.serial" 2>/dev/null; then break; fi
