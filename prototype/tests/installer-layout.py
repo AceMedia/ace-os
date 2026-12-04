@@ -98,6 +98,22 @@ def check(root):
     ge = next(w for w in widgets if isinstance(w, tk.Checkbutton) and w["text"].startswith("GE-Proton"))
     app_filter = next(w for w in widgets if isinstance(w, ttk.Combobox)
                       and "Recommended" in w["values"])
+    iga = next(w for w in widgets if isinstance(w, tk.Checkbutton) and w["text"].startswith("IGA"))
+    firefox = next(w for w in widgets if isinstance(w, tk.Checkbutton) and w["text"].startswith("Firefox ESR"))
+    if root.getvar(iga["variable"]):
+        iga.invoke()
+    app_filter.set("Recommended")
+    root.update()
+    assert iga.winfo_ismapped() and not firefox.winfo_ismapped()
+    app_filter.set("Compatible")
+    root.update()
+    firefox.invoke()
+    app_filter.set("Recommended")
+    root.update()
+    assert not iga.winfo_ismapped() and not firefox.winfo_ismapped()
+    app_filter.set("Compatible")
+    root.update()
+    firefox.invoke()
     assert ge["state"] == "disabled"
     steam.invoke()
     root.update()
@@ -191,7 +207,9 @@ def check(root):
 real_is_file = Path.is_file
 def fixture_file(path):
     if path.as_posix() in {"/run/live/medium/install/apps/galculator/Packages",
-                     "/run/live/medium/install/steam-component"}:
+                     "/run/live/medium/install/steam-component",
+                     "/run/live/medium/install/apps/iga/Packages",
+                     "/run/live/medium/install/apps/firefox-esr/Packages"}:
         return True
     return real_is_file(path)
 
