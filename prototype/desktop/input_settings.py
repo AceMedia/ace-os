@@ -513,12 +513,17 @@ def populate(parent, tab):
         pressed = (event.x, event.y)
 
     def click_end(event):
+        nonlocal pressed
         if pressed is not None:
+            centre_x = target.winfo_width() // 2
+            centre_y = target.winfo_height() // 2
+            press_offset = round(((pressed[0] - centre_x) ** 2 + (pressed[1] - centre_y) ** 2) ** .5)
+            release_offset = round(((event.x - centre_x) ** 2 + (event.y - centre_y) ** 2) ** .5)
             end_x = event.x - pressed[0]
             end_y = event.y - pressed[1]
-            offset = round(((event.x - target.winfo_width() / 2) ** 2
-                            + (event.y - target.winfo_height() / 2) ** 2) ** .5)
-            test_result.set(f"Press to release: {end_x:+d}, {end_y:+d} px. Release was {offset} px from centre.")
+            pressed = None
+            test_result.set(f"From centre: press {press_offset} px, release {release_offset} px. "
+                            f"Press to release: {end_x:+d}, {end_y:+d} px.")
 
     target.bind("<Configure>", draw_target)
     target.bind("<ButtonPress-1>", click_start)
