@@ -2,6 +2,7 @@
 import contextlib
 import hashlib
 import io
+import json
 from pathlib import Path
 import shutil
 import subprocess
@@ -21,6 +22,29 @@ def check(path, filesystem="ntfs"):
             tools, "ntfs_readonly_view", return_value=contextlib.nullcontext(str(path))):
         status = tools.check_ntfs(str(path), filesystem)
     return status, output.getvalue()
+
+
+class DiskIdentityChecks(unittest.TestCase):
+    def test_partition_parent_from_a_single_snapshot(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory).resolve() / "fake1"
+            path.touch()
+            row = dict(name="fake1", type="part", fstype="ntfs", pkname="fake", mountpoints=[None])
+            with patch.object(tools.stat, "S_ISBLK", return_value=True), patch.object(
+                    tools, "run", return_value=json.dumps({"blockdevices": [row]})) as query:
+                self.assertEqual(tools.disk(path, ("ntfs",)), (str(path), "fake", "ntfs"))
+                query.assert_called_once()
+
+    def test_mounted_descendant_blocks_whole_disk_access(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory).resolve() / "fake"
+            path.touch()
+            row = dict(name="fake", type="disk", fstype="ext4", pkname=None, mountpoints=[None],
+                       children=[{"mountpoints": [None], "children": [{"mountpoints": ["/mounted"]}]}])
+            with patch.object(tools.stat, "S_ISBLK", return_value=True), patch.object(
+                    tools, "run", return_value=json.dumps({"blockdevices": [row]})):
+                with self.assertRaisesRegex(ValueError, "already mounted"):
+                    tools.disk(path, ("ext4",))
 
 
 class NtfsChecks(unittest.TestCase):
