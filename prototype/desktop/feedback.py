@@ -358,7 +358,8 @@ def open_feedback(root, preferences):
 
     actions = tk.Frame(frame)
     actions.pack(fill="x", pady=(4, 0))
-    t.secondary_button(actions, text="Review report", command=review_report, padx=12).pack(side="left")
+    t.secondary_button(evidence, text="Review report", command=review_report, padx=12).grid(
+        row=3, column=0, sticky="w", pady=(5, 0))
     open_draft = t.secondary_button(actions, text="Open GitHub draft", command=browser, padx=12)
     open_draft.pack(side="right")
     if cli is not None:
