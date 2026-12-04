@@ -37,7 +37,7 @@ def run():
     from desktop import release_channel
 
     if mode == ["media"]:
-        ok, details = release_channel.install_media()
+        ok, details = release_channel.manage_media(install=True)
         if not ok:
             raise RuntimeError(details)
         version = release_channel.command("dpkg-query", "-W", "-f=${Version}", "ace-os-media")

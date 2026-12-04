@@ -66,7 +66,7 @@ def main():
     action, key = json.loads(request)
     update_action = action in ("refresh", "upgrade") and key == ""
     app_action = action in ("install", "remove") and isinstance(key, str) and PACKAGE_NAME.fullmatch(key) and not key.startswith("ace-")
-    media_action = action == "install-media" and key == "ace-os-media"
+    media_action = action in ("preview-media", "install-media") and key == "ace-os-media"
     module_action = action == "remove-module" and isinstance(key, str) and key in MODULES
     release_action = action == "check-ace" and key == "" or (
         action == "install-ace" and isinstance(key, str) and release_channel.VERSION.fullmatch(key)
@@ -81,7 +81,7 @@ def main():
     if release_action:
         return reply(*release_channel.check(key))
     if media_action:
-        return reply(*release_channel.install_media())
+        return reply(*release_channel.manage_media(install=action == "install-media"))
     if update_action:
         return update_packages(action)
     if action in ("remove", "remove-module"):

@@ -12,7 +12,7 @@ from tkinter import filedialog, ttk
 import webbrowser
 from . import capabilities, dialog, files, theme as t, xdg_apps
 from .catalogue import APPS, GAMES, search_apt
-from .store_metadata import App, BROWSE, app_details, browse_apps, download_plan, installed_apps, size_label
+from .store_metadata import App, BROWSE, DownloadPlan, app_details, browse_apps, download_plan, installed_apps, size_label
 
 
 def request(action, key):
@@ -105,7 +105,7 @@ def open_store(parent):
     def refresh():
         for key, (button, remove_button) in fields.items():
             installed = key in installed_packages
-            managed = package_service and not key.startswith("ace-")
+            managed = package_service and (not key.startswith("ace-") or key == "ace-os-media")
             unavailable = key == "steam-installer" and not installed and steam_constraint
             button.configure(text="Open" if installed else "Preview",
                              state="normal" if inventory_ready and active is None and (installed or managed) and not unavailable
@@ -113,7 +113,7 @@ def open_store(parent):
             remove_button.configure(state="normal" if installed and managed and active is None else "disabled")
             _, _, metadata = card_metadata[key]
             app = card_apps.get(key, App())
-            repository = app.source or "APT source unavailable"
+            repository = "Signed Ace channel" if key == "ace-os-media" else app.source or "APT source unavailable"
             state = ("Installed" if installed else "Not installed") if inventory_ready else "Checking installed apps"
             label = f"{state} · {repository} · {size_label(app.size)}"
             if unavailable:
@@ -145,13 +145,19 @@ def open_store(parent):
         active = key
         refresh()
         if removing:
-            transact(key, name, "remove")
+            transact(key, name, "remove-module" if key == "ace-os-media" else "remove")
             return
         status.set(f"Checking the full download for {name}…")
 
         def worker():
             try:
-                plan = download_plan(key)
+                if key == "ace-os-media":
+                    ok, details = request("preview-media", key)
+                    if not ok:
+                        raise ValueError(details)
+                    plan = DownloadPlan(**details)
+                else:
+                    plan = download_plan(key)
             except (OSError, ValueError, subprocess.SubprocessError) as error:
                 responses.put(("done", (str(error), None)))
                 return
@@ -161,7 +167,7 @@ def open_store(parent):
         schedule_poll()
 
     def transact(key, name, verb):
-        status.set(f"{'Removing' if verb == 'remove' else 'Installing'} {name}…")
+        status.set(f"{'Removing' if verb.startswith('remove') else 'Installing'} {name}…")
 
         def worker():
             _, message = request(verb, key)
@@ -387,7 +393,7 @@ def open_store(parent):
                                 "Valve Proton under a game’s Properties → Compatibility.")
                 status.set(message)
                 if dialog.confirm(window, f"Install {name}?", message, "Install"):
-                    transact(key, name, "install")
+                    transact(key, name, "install-media" if key == "ace-os-media" else "install")
                 else:
                     status.set("Installation cancelled.")
                     active = None

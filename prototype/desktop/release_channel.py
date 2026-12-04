@@ -64,8 +64,10 @@ def check(expected=""):
         return False, str(error)
 
 
-def install_media():
+def manage_media(install=False):
     """Download Media from the signed Ace archive and resolve Debian dependencies."""
+    from .store_metadata import parse_download_plan
+
     if not SOURCE.is_file():
         return False, "This image has no Ace release channel configured."
     try:
@@ -77,8 +79,12 @@ def install_media():
             if command("dpkg-deb", "-f", str(package), "Package").strip() != "ace-os-media":
                 raise ValueError("The signed package is not Ace Media.")
             command("apt-get", "-o", "APT::Update::Error-Mode=any", "update", timeout=175)
-            command("apt-get", "-y", "--no-remove", "--no-install-recommends",
-                    "install", "--", str(package), timeout=310)
+            args = ("-y", "--no-remove", "--no-install-recommends", "install", "--", str(package))
+            if not install:
+                plan = parse_download_plan(command("apt-get", "--print-uris", "--download-only", *args))
+                return True, {"size": plan.size + package.stat().st_size, "downloads": plan.downloads + 1,
+                              "installs": plan.installs, "upgrades": plan.upgrades}
+            command("apt-get", *args, timeout=310)
         status = command("dpkg-query", "-W", "-f=${db:Status-Status}", "ace-os-media")
         return (True, "Ace Media Player installed.") if status == "installed" else (
             False, "Ace Media Player was not fully installed.")
