@@ -45,6 +45,11 @@ with patch.object(launcher, "available_apps", return_value=apps), \
         root.update()
     assert len(view.matches) == 1 and view.matches[0][0] == "Alpha"
     assert images.call_count == first_count
+    matching_tile = view.buttons[0]
+    for query in ("  ALPHA  ", "alp", "alpha"):
+        view.search.set(query)
+        root.update()
+        assert view.buttons[0] is matching_tile and matching_tile.winfo_exists()
     view.destroy()
 with patch.object(launcher, "available_apps", return_value=apps) as scan, \
      patch.object(launcher, "launch_app") as launch:

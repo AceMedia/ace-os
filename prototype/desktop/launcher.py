@@ -231,6 +231,7 @@ class TileLauncher(tk.Frame):
         self.tiles = tk.Frame(self.canvas, bg=t.PANEL)
         self.content = self.canvas.create_window(0, 0, window=self.tiles, anchor="nw")
         self.columns = 1
+        self.rendered = None
         self.tiles.bind("<Configure>", lambda _: self.canvas.configure(scrollregion=self.canvas.bbox("all")))
         self.canvas.bind("<Configure>", self.resize)
         parent.bind("<MouseWheel>", lambda event: self.canvas.yview_scroll(-1 if event.delta > 0 else 1, "units"))
@@ -251,16 +252,21 @@ class TileLauncher(tk.Frame):
             self.refresh()
 
     def refresh(self):
+        query = self.search.get().strip().casefold()
+        visible = [(heading, [app for app in apps if query in " ".join(app[:2]).casefold()])
+                   for heading, apps in self.groups]
+        layout = self.columns, visible
+        if layout == self.rendered:
+            return
+        self.rendered = layout
         for child in self.tiles.winfo_children():
             child.destroy()
-        query = self.search.get().strip().casefold()
         self.matches = []
         self.buttons = []
         for column in range(self.columns):
             self.tiles.columnconfigure(column, weight=1, uniform="tiles")
         row = 0
-        for heading, apps in self.groups:
-            matches = [app for app in apps if query in " ".join(app[:2]).casefold()]
+        for heading, matches in visible:
             if not matches:
                 continue
             tk.Label(self.tiles, text=heading, bg=t.PANEL, fg=t.MUTED, font=(t.PIXEL, 8)).grid(
