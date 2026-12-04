@@ -23,31 +23,68 @@ root=$(tr ' ' '\n' <cmdline.txt | sed -n 's/^root=//p')
 # Change only the device tree extracted for this emulator run.
 watchdog=$(fdtget bcm2711-rpi-4-b.dtb /aliases watchdog)
 fdtput -t s bcm2711-rpi-4-b.dtb "$watchdog" status disabled
+usb=$(fdtget bcm2711-rpi-4-b.dtb /aliases usb)
+fdtput -t s bcm2711-rpi-4-b.dtb "$usb" status okay
 # Give the stock Raspberry Pi first-boot service a disposable account. Its
 # interactive wizard otherwise waits on tty8, which this serial run cannot see.
 cp --reflink=auto --sparse=always -- "$image" sd.img
 truncate -s 4G sd.img
-printf 'aceqa:%s\n' "$(openssl passwd -6 "$(openssl rand -hex 24)")" >userconf.txt
+password=$(openssl rand -hex 8)
+printf 'aceqa:%s\n' "$(printf '%s\n' "$password" | openssl passwd -6 -stdin)" >userconf.txt
 mcopy -i "sd.img@@$offset" userconf.txt ::/userconf.txt
 # The test has no NIC or EEPROM. Avoid waiting for emulated hardware that
 # cannot become available, while leaving the normal first-boot service enabled.
 offline="systemd.mask=NetworkManager-wait-online.service systemd.mask=systemd-networkd-wait-online.service systemd.mask=rpi-eeprom-update.service"
-qemu-system-aarch64 -M raspi4b -display none -monitor "unix:$work/display-monitor,server=on,wait=off" -nic none -d cpu_reset -D "$evidence/reset.log" \
+qemu-system-aarch64 -M raspi4b -display none -monitor "unix:$work/display-monitor,server=on,wait=off" -nic none -usb -device usb-kbd -d cpu_reset -D "$evidence/reset.log" \
     -serial "file:$evidence/boot.serial" -serial "file:$evidence/aux.serial" -kernel kernel -dtb bcm2711-rpi-4-b.dtb -initrd initramfs8 \
     -append "earlycon=pl011,mmio32,0xfe201000 console=tty1 console=ttyAMA1,115200 root=$root rootfstype=ext4 rootwait rw $offline" \
     -drive if=sd,format=raw,file=sd.img >"$evidence/qemu.log" 2>&1 &
 guest=$!
+monitor() {
+    socat -T 1 - "UNIX-CONNECT:$work/display-monitor" >/dev/null
+}
+type_account_input() {
+    local value=$1
+    local index
+    {
+        for ((index=0; index<${#value}; index++)); do
+            printf 'sendkey %s 70\n' "${value:index:1}"
+            sleep .14
+        done
+        printf 'sendkey ret 70\n'
+    } | monitor
+}
+phase=login
 for attempt in {1..120}; do
     if ((attempt % 6 == 0)) && [[ -S "$work/display-monitor" ]]; then
-        printf 'screendump %s\n' "$evidence/console.ppm" | socat -T 1 - "UNIX-CONNECT:$work/display-monitor" >/dev/null || :
+        printf 'screendump %s\n' "$evidence/console.ppm" | monitor || :
         if [[ -s "$evidence/console.ppm" ]]; then
             tesseract "$evidence/console.ppm" stdout 2>/dev/null >"$evidence/console.txt" || :
-            if grep -Eiq 'ACE AIO OS[^[:alpha:]]*COMMAND LINE' "$evidence/console.txt" &&
-               grep -Eiq 'login:' "$evidence/console.txt" &&
-               grep -aEq 'Finished .*userconfig[.]service' "$evidence/boot.serial"; then
-                echo 'Pi 4 direct kernel boot reached the Ace framebuffer console sign-in prompt.'
-                exit 0
-            fi
+            case "$phase" in
+                login)
+                    if grep -Eiq 'ACE AIO OS[^[:alpha:]]*COMMAND LINE' "$evidence/console.txt" &&
+                       grep -Eiq 'login:' "$evidence/console.txt" &&
+                       grep -aEq 'Finished .*userconfig[.]service' "$evidence/boot.serial"; then
+                        cp "$evidence/console.ppm" "$evidence/login.ppm"
+                        echo 'Pi 4 direct kernel boot reached the Ace framebuffer sign-in prompt.'
+                        type_account_input aceqa
+                        phase=password
+                    fi
+                    ;;
+                password)
+                    if grep -Eiq 'password:' "$evidence/console.txt"; then
+                        type_account_input "$password"
+                        unset password
+                        phase=shell
+                    fi
+                    ;;
+                shell)
+                    if grep -Eiq 'aceqa[@©]raspberrypi' "$evidence/console.txt"; then
+                        echo 'Pi 4 signed in as the account created by Raspberry Pi first boot.'
+                        exit 0
+                    fi
+                    ;;
+            esac
         fi
     fi
     if grep -aFq "Kernel panic - not syncing" "$evidence/boot.serial" 2>/dev/null; then break; fi
