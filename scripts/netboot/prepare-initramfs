@@ -16,6 +16,11 @@ if [[ ! -x /usr/lib/ace-netboot/exitrd/busybox ]]; then
         # The package also contains a text file named busybox under share/.
         binary=payload/usr/bin/busybox
         if [[ ! -x "$binary" ]]; then binary=payload/bin/busybox; fi
+        headers=$(readelf --file-header --program-headers "$binary")
+        if [[ "$headers" != *'Advanced Micro Devices X86-64'* || "$headers" == *INTERP* ]]; then
+            echo 'Ace Mini shutdown requires an x86-64 BusyBox without an ELF interpreter.' >&2
+            exit 2
+        fi
         install -m755 "$binary" /usr/lib/ace-netboot/exitrd/busybox
         /usr/lib/ace-netboot/exitrd/busybox true
     )
