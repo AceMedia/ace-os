@@ -33,10 +33,13 @@ password=$(openssl rand -hex 8)
 printf 'aceqa:%s\n' "$(printf '%s\n' "$password" | openssl passwd -6 -stdin)" >userconf.txt
 mcopy -i "sd.img@@$offset" userconf.txt ::/userconf.txt
 # Use the emulated UART for login so an emulated network is unnecessary.
+# The emulated UART receives kernel output but has no systemd device unit.
+# Run a real password-prompting getty directly for this disposable VM only.
+serial_login='systemd.run="/sbin/agetty --local-line --wait-cr ttyAMA1 115200 vt100" systemd.run_success_action=none systemd.run_failure_action=none'
 offline="systemd.mask=NetworkManager-wait-online.service systemd.mask=systemd-networkd-wait-online.service systemd.mask=rpi-eeprom-update.service"
 qemu-system-aarch64 -M raspi4b -display none -monitor none -qmp "unix:$work/display-monitor,server=on,wait=off" -nic none -d cpu_reset -D "$evidence/reset.log" \
     -chardev "socket,id=uart,path=$work/login-uart,server=on,wait=off,logfile=$evidence/boot.serial" -serial chardev:uart -serial "file:$evidence/aux.serial" -kernel kernel -dtb bcm2711-rpi-4-b.dtb -initrd initramfs8 \
-    -append "earlycon=pl011,mmio32,0xfe201000 console=tty1 console=ttyAMA1,115200 root=$root rootfstype=ext4 rootwait rw systemd.wants=serial-getty@ttyAMA1.service $offline" \
+    -append "earlycon=pl011,mmio32,0xfe201000 console=tty1 console=ttyAMA1,115200 root=$root rootfstype=ext4 rootwait rw $serial_login $offline" \
     -drive if=sd,format=raw,file=sd.img >"$evidence/qemu.log" 2>&1 &
 guest=$!
 monitor() {
