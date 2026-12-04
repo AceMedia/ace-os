@@ -83,7 +83,7 @@ def start_icon(widget):
 
 def build(root, toggle, show_desktop, desktop, open_task_manager=None):
     bar = tk.Frame(root, bg=t.PANEL)
-    bar.pack(fill="both", expand=True)
+    bar.pack(fill="x" if root is desktop else "both", expand=root is not desktop)
     icon = start_icon(bar)
     start_slot = tk.Frame(bar, width=40, height=40, bd=0, highlightthickness=0)
     start_slot.pack_propagate(False)
