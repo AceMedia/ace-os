@@ -34,6 +34,29 @@ assert state["name"] == "" and state["signal"] is None
 assert describe(state) == "Wi-Fi connected"
 
 
+class MissingAccessPoint(Exception):
+    def get_dbus_name(self):
+        return "org.freedesktop.DBus.Error.UnknownObject"
+
+
+manager.dbus = SimpleNamespace(DBusException=MissingAccessPoint)
+manager.devices = lambda: [
+    ("/second", dict(Managed=True, State=100, DeviceType=2, Ip4Config="/ip4", Interface="wlan1")),
+]
+properties["/second"] = dict(ActiveAccessPoint="/disappeared")
+properties["/ip4"] = dict(AddressData=[dict(address="192.0.2.4")])
+
+def properties_with_disappearing_ap(path, _interface):
+    if path == "/disappeared":
+        raise MissingAccessPoint
+    return properties[path]
+
+manager.props = properties_with_disappearing_ap
+transient = manager.status()
+assert transient["wireless_connected"] and transient["signal"] is None
+assert transient["addresses"] == [("wlan1", "192.0.2.4")]
+
+
 class Image:
     def blank(self):
         self.pixels = []

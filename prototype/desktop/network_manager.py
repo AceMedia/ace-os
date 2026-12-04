@@ -75,8 +75,13 @@ class Network:
                 result.update(wifi=path, wireless_connected=connected, name="", signal=None)
                 ap = self.props(path, WIRELESS)["ActiveAccessPoint"] if connected else "/"
                 if str(ap) != "/":
-                    attrs = self.props(ap, SERVICE + ".AccessPoint")
-                    result.update(signal=int(attrs["Strength"]), name=bytes(attrs["Ssid"]).decode(errors="replace"))
+                    try:
+                        attrs = self.props(ap, SERVICE + ".AccessPoint")
+                    except self.dbus.DBusException as error:
+                        if not error.get_dbus_name().endswith(("UnknownObject", "UnknownMethod")):
+                            raise
+                    else:
+                        result.update(signal=int(attrs["Strength"]), name=bytes(attrs["Ssid"]).decode(errors="replace"))
         result["connected"] = "Ethernet" if result["wired_connected"] else "Wi-Fi" if result["wireless_connected"] else ""
         return result
 
