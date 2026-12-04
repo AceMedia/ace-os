@@ -28,13 +28,20 @@ def disk(device, filesystems):
     path = Path(device).resolve(strict=True)
     if not stat.S_ISBLK(path.stat().st_mode):
         raise ValueError(f"Not a block device: {path}")
-    kind, actual, parent = (run("lsblk", "-dnro", field, str(path))
-                            for field in ("TYPE", "FSTYPE", "PKNAME"))
-    if kind not in ("disk", "part") or actual not in filesystems:
+    devices = json.loads(run("lsblk", "--json", "--output",
+                             "NAME,TYPE,FSTYPE,PKNAME,MOUNTPOINTS", str(path)))["blockdevices"]
+    if len(devices) != 1 or devices[0]["name"] != path.name:
+        raise ValueError(f"Could not identify the selected device: {path}")
+    device = devices[0]
+    filesystem = device["fstype"]
+    if device["type"] not in ("disk", "part") or filesystem not in filesystems:
         raise ValueError(f"Expected a plain {', '.join(filesystems)} disk or partition: {path}")
-    if run("lsblk", "-nro", "MOUNTPOINTS", str(path)).strip():
-        raise ValueError(f"Device is already mounted: {path}")
-    return str(path), parent or path.name, actual
+    while devices:
+        child = devices.pop()
+        if any(child["mountpoints"] or []):
+            raise ValueError(f"Device is already mounted: {path}")
+        devices.extend(child.get("children", []))
+    return str(path), device["pkname"] or path.name, filesystem
 
 
 def files(root):
