@@ -74,11 +74,16 @@ with tempfile.TemporaryDirectory() as directory:
                 assert abs(buttons[0].winfo_height() - picker.winfo_height()) <= 8
                 apply, keep, revert = buttons
                 picker.set("1024x768")
+                changes = []
+                event_id = root.bind("<<AceDisplayChanged>>", lambda _: changes.append(True), add="+")
                 with patch.object(settings, "xrandr") as display:
                     apply.invoke()
                     assert keep.instate(["!disabled"]) and picker.instate(["disabled"])
                     revert.invoke()
+                    root.update()
                     assert [call.args for call in display.call_args_list] == [("-s", "1024x768"), ("-s", "800x600")]
+                    assert len(changes) == 2
+                root.unbind("<<AceDisplayChanged>>", event_id)
                 win.ace_show_page("Widgets")
                 root.update()
                 listing = next(w for w in children(win) if isinstance(w, tk.Listbox))

@@ -109,6 +109,10 @@ def open_settings(parent, persistent=False, page="System"):
         selected.set(current)
         apply.configure(state="normal")
 
+    def set_resolution(mode):
+        xrandr("-s", mode)
+        parent.event_generate("<<AceDisplayChanged>>", when="tail")
+
     def finish(keep):
         nonlocal pending, timer
         if timer is not None:
@@ -121,7 +125,7 @@ def open_settings(parent, persistent=False, page="System"):
         picker.configure(state="readonly")
         try:
             if not keep:
-                xrandr("-s", previous_mode)
+                set_resolution(previous_mode)
             elif persistent:
                 path = remembered_resolution()
                 path.parent.mkdir(parents=True, exist_ok=True)
@@ -149,7 +153,7 @@ def open_settings(parent, persistent=False, page="System"):
             new = selected.get()
             if new == current or new not in supported:
                 return
-            xrandr("-s", new)
+            set_resolution(new)
         except (OSError, ValueError, subprocess.SubprocessError) as error:
             report(error)
             return

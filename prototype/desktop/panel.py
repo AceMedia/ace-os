@@ -394,7 +394,7 @@ def reserve(window, bar, appearance, desktop):
                 appearance.update("taskbar_edge", edge)
                 position(reschedule=False)
 
-    def update_screen():
+    def update_screen(_event=None):
         nonlocal dimensions
         try:
             display = subprocess.check_output(["xrandr", "--current"], text=True, timeout=2)
@@ -502,6 +502,7 @@ def reserve(window, bar, appearance, desktop):
     for handle in (grip, bar):
         handle.bind("<ButtonPress-1>", begin)
         handle.bind("<ButtonRelease-1>", finish)
+    desktop.bind("<<AceDisplayChanged>>", update_screen, add="+")
     watch_root(window, ("_NET_DESKTOP_GEOMETRY",), update_screen)
     reconcile_screen()
     position()
