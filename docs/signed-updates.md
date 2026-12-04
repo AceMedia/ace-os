@@ -101,3 +101,9 @@ I moved process sampling off the desktop thread and changed the process list to 
 ### Desktop preview 0.1.19
 
 I verified a clean VM install, graphical sign-in, rejection of tampered metadata, the upgrade from 0.1.18 and the installed version after reboot. I signed the exact tested package through the Pi, checked the public HTTPS metadata with the existing Ace key and confirmed that APT offers 0.1.19. The VM's Vulkan presentation test completed on llvmpipe. The physical Surface Vulkan and Proton checks are still open. [Exact release run](https://github.com/AceMedia/ace-os/actions/runs/47280607161)
+
+### Desktop preview 0.1.20
+
+I tested a clean install and graphical sign-in, then upgraded from 0.1.19 with signed metadata and checked 0.1.20 after reboot. The VM also rejected a tampered release. I verified the exact package on the public HTTPS channel and checked that APT offers 0.1.20.
+
+The release includes System Monitor's dark and light controls and the expanded Recovery diagnostics. The populated System Monitor captures are in the workflow artefacts. [Exact release run](https://github.com/AceMedia/ace-os/actions/runs/47284041790)
