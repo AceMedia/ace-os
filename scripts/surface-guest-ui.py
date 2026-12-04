@@ -66,22 +66,30 @@ def store_lifecycle(window, search):
         window.after(100, accept_when_visible, title, action)
 
     def mousepad_window():
-        return "Mousepad" in subprocess.check_output(["wmctrl", "-l"], text=True)
+        result = subprocess.run(["xdotool", "search", "--onlyvisible", "--class", "^Mousepad$"],
+                                capture_output=True, text=True, check=False, timeout=5)
+        return next(iter(result.stdout.split()), None)
+
+    def package_status():
+        result = subprocess.run(["dpkg-query", "-W", "-f=${db:Status-Status}", "mousepad"],
+                                capture_output=True, text=True, check=False)
+        return result.stdout.strip()
 
     search.delete(0, "end")
     search.insert(0, "mousepad")
     wait_for(lambda: button(window, "preview"), "Mousepad not ready for preview").invoke()
     accept_when_visible("Install Mousepad?", "install")
     wait_for(lambda: button(window, "open"), "Mousepad installation did not finish", 240).invoke()
-    wait_for(mousepad_window, "Mousepad did not open")
-    subprocess.run(["wmctrl", "-c", "Mousepad"], check=True)
+    assert package_status() == "installed"
+    app_window = wait_for(mousepad_window, "Mousepad did not open")
+    subprocess.run(["xdotool", "windowactivate", "--sync", app_window, "key", "Alt+F4"],
+                   check=True, timeout=5)
     wait_for(lambda: not mousepad_window(), "Mousepad did not close")
     window.after(100, accept_when_visible, "Remove app", "remove")
     wait_for(lambda: button(window, "remove"), "Mousepad could not be removed").invoke()
     wait_for(lambda: button(window, "preview"), "Mousepad removal did not finish", 120)
-    result = subprocess.run(["dpkg-query", "-W", "-f=${db:Status-Status}", "mousepad"],
-                            capture_output=True, text=True, check=False)
-    assert result.stdout != "installed"
+    assert package_status() != "installed"
+    print("Ace Store QA: Mousepad installed, opened and removed", flush=True)
 
 
 
