@@ -12,6 +12,7 @@ import time
 work, evidence = map(Path, sys.argv[1:3])
 edition = sys.argv[3]
 low_memory = edition == "low-memory"
+offline = edition == "combined-offline"
 install = (os.environ.get("ACE_MINI_INSTALL") == "true"
            and edition == os.environ.get("ACE_MINI_INSTALL_PROFILE", "full"))
 has_disk = edition == "full" or install
@@ -34,7 +35,7 @@ args = [
     "-drive", f"if=pflash,format=raw,readonly=on,file={firmware / 'OVMF_CODE_4M.secboot.fd'}",
     "-drive", "if=pflash,format=raw,file=vars.fd", "-device", "qemu-xhci",
     "-device", "usb-tablet",
-    "-nic", "user,model=virtio-net-pci", "-qmp", "unix:qmp,server=on,wait=off",
+    "-nic", "none" if offline else "user,model=virtio-net-pci", "-qmp", "unix:qmp,server=on,wait=off",
 ]
 exitrd = os.environ.get("ACE_MINI_EXITRD", "true") == "true"
 exit_action = os.environ.get("ACE_MINI_EXIT_ACTION", "poweroff") if exitrd else "poweroff"
@@ -144,14 +145,15 @@ def type_value(value, key):
 username = "miniqatest"
 password = secrets.token_hex(8)
 with session([*args, *mini_media, "-serial", f"file:{evidence / 'boot.serial'}"], "mini") as (guest, key, click, wait_screen, powerdown):
-    if edition == "combined-offline":
-        wait_screen("live - full desktop", 25)
+    if offline:
+        wait_screen("full desktop", 25)
         (evidence / "combined-menu.png").write_bytes(shot.read_bytes())
         key("down")
         key("down")
         key("ret")
         wait_screen("choose how to use ace os", 180)
         (evidence / "offline-setup.png").write_bytes(shot.read_bytes())
+        print("The combined image opened local desktop setup with no network adapter.", flush=True)
         sys.exit(0)
     wait_screen("ace os network boot", 90)
     wait_screen("no usable wi-fi adapter yet", 90)
