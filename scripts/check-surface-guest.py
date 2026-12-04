@@ -221,29 +221,42 @@ class Guest:
         self.log.close()
 
 
+def open_install_review(guest):
+    guest.click(400, 532)
+    guest.wait_screen("Installation profile")
+    guest.click(1228, 179)
+    guest.key("down")
+    guest.key("ret")
+    guest.click(1186, 770)
+    guest.wait_screen("review installation and create your account", 90)
+
+
 with tempfile.TemporaryDirectory(prefix="ace-install-qa-") as tmp:
     folder = Path(tmp)
     subprocess.run(["qemu-img", "create", "-f", "qcow2", str(folder / "disk.qcow2"), "16G"], check=True)
     (folder / "vars.fd").write_bytes((firmware / "OVMF_VARS_4M.ms.fd").read_bytes())
     if options.candidate:
+        disk = folder / "disk.qcow2"
+        reference = folder / "blank.qcow2"
+        shutil.copyfile(disk, reference)
         optical = Guest(folder, "optical")
         try:
             optical.wait_screen("Choose how to use Ace OS")
             print("UEFI optical boot reached the Ace setup chooser.", flush=True)
+            open_install_review(optical)
+            shutil.copyfile(optical.screenshot, trace / "optical-review.png")
+            optical.key("esc")
+            optical.wait_screen("Installation profile", 30)
         finally:
             optical.done()
+        subprocess.run(["qemu-img", "compare", str(disk), str(reference)], check=True)
+        print("Cancelling the installer review left the disposable target unchanged.", flush=True)
         (folder / "vars.fd").write_bytes((firmware / "OVMF_VARS_4M.ms.fd").read_bytes())
     live = Guest(folder, "installer")
     try:
         live.wait_screen("Choose how to use Ace OS")
         shutil.copyfile(live.screenshot, trace / "setup.png")
-        live.click(400, 532)
-        live.wait_screen("Installation profile")
-        live.click(1228, 179)
-        live.key("down")
-        live.key("ret")
-        live.click(1186, 770)
-        live.wait_screen("review installation and create your account", 90)
+        open_install_review(live)
         shutil.copyfile(live.screenshot, trace / "installer-review.png")
         for field in (username, password, password, "ERASE"):
             live.type(field)
