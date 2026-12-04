@@ -1,6 +1,6 @@
 # Ace AIO OS on Surface
 
-An earlier Ace live preview booted on a physical Intel Surface and joined its Wi-Fi network. I have tested x64 UEFI installation and standalone disk boot on virtual hardware. Installation of this release on the physical Surface still awaits confirmation.
+An earlier Ace live preview booted on a physical Intel Surface and joined its Wi-Fi network. I have tested x64 UEFI installation and standalone disk boot on virtual hardware. I also installed an earlier preview on my Surface and upgraded it to 0.1.12 through Ace Updates. I track each new installer and update separately from that result.
 
 ## First live boot
 
@@ -15,6 +15,12 @@ I record the Surface model and the kernel version from `uname -r`. In **Ace Task
 
 I booted the `469f09b` USB image in QEMU with Microsoft-enrolled OVMF. Ace Setup appeared, and Linux reported `SecureBoot = 1` and `SetupMode = 0` in its EFI variables. I check the live session on the exact model before choosing an internal drive.
 
+## Check hardware Vulkan and Valve Proton
+
+On the installed Surface I record the Ace version, kernel, GPU and driver. In **Device Capabilities > Graphics**, I run the Vulkan presentation test and record the renderer that presented the sample. A hardware GPU and a software renderer can appear in the device list together. [Khronos Vulkan Tools](https://github.com/KhronosGroup/Vulkan-Tools)
+
+In Steam I open **Properties > Compatibility** for Shredder’s Revenge and select a Valve Proton version. I install to **This device** and start a local game. I record the Proton version, title screen, gameplay, controls and sound separately. If it fails, I enable Proton logging for that game for one run and review the log for app 1361510. I clear the launch option afterwards. This game check is still open on the Surface. [Valve Proton runtime options](https://github.com/ValveSoftware/Proton#runtime-config-options)
+
 ## Check the installed network connection
 
 I open the network icon beside the clock to see the connection name, Wi-Fi signal and the IPv4 or IPv6 addresses for each interface. I can copy an individual address or the full connection summary from that menu. **Network settings** opens the Wi-Fi chooser and saved connections. The menu and clipboard actions passed a Debian 13 Tk test in both themes. I still need to check them with the physical Surface radio and the connection carried over from setup.
@@ -27,6 +33,6 @@ Each Mini live boot downloads the desktop again. [Wi-Fi bootstrap guide](wifi-bo
 
 ## Before switching the internal drive
 
-Before replacing Windows, I verify my backup and keep the recovery media and BitLocker recovery key on a separate device. In Ace Setup I review the drive model, capacity and existing partitions, select the profile and apps, and enter the drive-specific erase confirmation. Installation replaces all partitions on that drive. After shutdown I disconnect the boot media and start the Surface from its internal drive. Standalone boot on this physical tablet remains to be confirmed.
+Before replacing Windows, I verify my backup and keep the recovery media and BitLocker recovery key on a separate device. In Ace Setup I review the drive model, capacity and existing partitions, select the profile and apps, and enter the drive-specific erase confirmation. Installation replaces all partitions on that drive. After shutdown I disconnect the boot media and start the Surface from its internal drive. For each installer build I record whether the Surface starts from the internal drive with the boot media detached.
 
 Keep the family disk workflow separate. The tested Recovery path mounts a plain NTFS source read-only, copies to a separate ext4 destination, and verifies hashes. BitLocker, a disk with read errors, and Windows boot repairs need separate validation.
