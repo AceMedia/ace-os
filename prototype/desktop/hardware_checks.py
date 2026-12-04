@@ -57,6 +57,33 @@ def input_status(root=Path("/sys/class/input"), database=Path("/run/udev/data"))
     return "\n".join(rows)
 
 
+def opengl_status():
+    if not os.environ.get("DISPLAY"):
+        return "Open an X11 session to check its OpenGL renderer."
+    probe = shutil.which("glxinfo")
+    if not probe:
+        return "Install mesa-utils to check this session’s OpenGL renderer."
+    try:
+        result = subprocess.run([probe, "-B"], timeout=5, check=True, capture_output=True,
+                                text=True, errors="replace", env={**os.environ, "LC_ALL": "C"})
+    except subprocess.TimeoutExpired:
+        return "The X11 OpenGL probe timed out."
+    except (OSError, subprocess.CalledProcessError):
+        return "The X11 session could not initialise OpenGL."
+    fields = {}
+    for line in result.stdout.splitlines():
+        name, colon, value = line.strip().partition(":")
+        if colon:
+            fields[name] = value.strip()
+    renderer = fields.get("OpenGL renderer string")
+    if not renderer:
+        return "The X11 OpenGL probe did not report a renderer."
+    accelerated = {"yes": "Hardware acceleration reported", "no": "Software rendering reported"}
+    return " · ".join(filter(None, (renderer, fields.get("OpenGL core profile version string")
+                                   or fields.get("OpenGL version string"),
+                                   accelerated.get(fields.get("Accelerated")))))
+
+
 def presentation_status():
     wayland = os.environ.get("WAYLAND_DISPLAY")
     x11 = os.environ.get("DISPLAY")

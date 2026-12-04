@@ -11,7 +11,7 @@ from pathlib import Path
 from tkinter import messagebox
 from python_packages import main as package_main, piwheels_eligible
 from . import theme as t, hardware_profile
-from .hardware_checks import input_status, power_status, presentation_status
+from .hardware_checks import input_status, opengl_status, power_status, presentation_status
 
 
 def render_devices(drm=Path("/sys/class/drm"), dev=Path("/dev/dri")):
@@ -129,6 +129,7 @@ def open_status(parent):
         (hardware, "Power", power_status()),
         (hardware, "Touch, pen and touchpad", input_status()),
         (graphics, "Vulkan devices", "Checking the Vulkan loader…"),
+        (graphics, "X11 OpenGL", "Checking the OpenGL renderer…"),
         (graphics, "Render devices", "\n".join(render) or "No DRM render device found."),
         (software, "PyPI", "Available in a project virtual environment on all profiles with Python and pip."),
         (software, "piwheels", "Eligible for opt-in installs in a virtual environment" if piwheels_eligible()
@@ -146,6 +147,8 @@ def open_status(parent):
         tk.Frame(details, bg=t.LINE, height=1).grid(row=row + 1, column=0, columnspan=2, sticky="ew")
         if title == "Vulkan devices":
             display_result(detail_label, window, vulkan_status)
+        elif title == "X11 OpenGL":
+            display_result(detail_label, window, opengl_status)
 
     row = graphics.grid_size()[1]
     actions = tk.Frame(graphics, bg=t.BG)

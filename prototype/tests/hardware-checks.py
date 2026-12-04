@@ -21,6 +21,17 @@ class HardwareChecks(unittest.TestCase):
         self.assertIn("Hardware acceleration unconfirmed", describe_vulkan(virtual))
         self.assertIn("no devices", describe_vulkan(""))
 
+    @patch.dict(hw.os.environ, {"DISPLAY": ":1"}, clear=True)
+    @patch.object(hw.shutil, "which", return_value="/usr/bin/glxinfo")
+    @patch.object(hw.subprocess, "run")
+    def test_opengl_distinguishes_mesa_software_from_direct_rendering(self, run, which):
+        run.return_value.stdout = ("direct rendering: Yes\n    Accelerated: no\n"
+                                   "OpenGL renderer string: llvmpipe\n"
+                                   "OpenGL core profile version string: 4.5 Mesa\n")
+        self.assertEqual(hw.opengl_status(), "llvmpipe · 4.5 Mesa · Software rendering reported")
+        run.side_effect = subprocess.CalledProcessError(1, "glxinfo")
+        self.assertIn("could not initialise", hw.opengl_status())
+
     def test_power_snapshot(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
