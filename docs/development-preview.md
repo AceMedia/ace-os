@@ -52,8 +52,10 @@ I record the installer image hash and boot that exact candidate in a UEFI guest 
 
 From the repository, I start the release-version VM check with
 `gh workflow run ace-surface-release-candidate.yml -f development_build=false`.
-I check the artefact's `build.txt`, `installer.sha256` and `desktop.sha256`
-against the source and files I intend to release. The guest checks optical
+The workflow runs the host-safe checks against the requested source revision
+before it starts the VM. I check the host report and the candidate’s
+`build.txt`, `installer.sha256` and `desktop.sha256` against the source and
+files I intend to release. The guest checks optical
 and USB boot, cancellation, Recovery on a read-only NTFS source, clean
 installation, first sign-in and a signed update that persists after reboot.
 
