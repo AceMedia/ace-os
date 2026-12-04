@@ -67,7 +67,7 @@ Version: $version
 Architecture: amd64
 Installed-Size: $(du -sk "$scratch/opt" "$scratch/usr" | awk '{size += $1} END {print size}')
 Maintainer: AceMedia
-Depends: libc6, libasound2t64 | libasound2, libegl1, libgl1, libopengl0, libgbm1, libnss3, libxcb-cursor0, libxcb-icccm4, libxcb-keysyms1, libxcb-shape0, libxcb-xinerama0, libxcb-xkb1, libxkbcommon-x11-0
+Depends: libc6, libasound2t64 | libasound2, libegl1, libgl1, libglx-mesa0, libgl1-mesa-dri, libopengl0, libgbm1, libnss3, libxcb-cursor0, libxcb-icccm4, libxcb-keysyms1, libxcb-shape0, libxcb-xinerama0, libxcb-xkb1, libxkbcommon-x11-0
 Description: IGA web browser from the shared AceMedia desktop release
 EOF
 dpkg-deb --build --root-owner-group -Zxz -z1 "$scratch" "$destination"
