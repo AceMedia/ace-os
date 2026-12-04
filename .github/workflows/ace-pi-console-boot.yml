@@ -16,7 +16,7 @@ jobs:
       - name: Install ARM emulation and image tools
         run: |
           sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=20 update
-          sudo apt-get install -y --no-install-recommends qemu-system-arm qemu-utils mtools fdisk udev xz-utils
+          sudo apt-get install -y --no-install-recommends qemu-system-arm qemu-utils mtools fdisk udev xz-utils device-tree-compiler
       - name: Build and boot the pinned Pi 4 image
         run: |
           mkdir evidence

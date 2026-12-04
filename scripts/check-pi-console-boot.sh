@@ -19,6 +19,10 @@ mcopy -i "$fat" ::/kernel8.img ::/bcm2711-rpi-4-b.dtb ::/initramfs8 ::/cmdline.t
 if gzip -t kernel8.img 2>/dev/null; then gzip -dc kernel8.img >kernel; else mv kernel8.img kernel; fi
 root=$(tr ' ' '\n' <cmdline.txt | sed -n 's/^root=//p')
 [[ "$root" =~ ^PARTUUID=[[:xdigit:]]{8}-02$ ]]
+# The emulated BCM2711 watchdog resets the guest during the vendor initramfs probe.
+# Change only the device tree extracted for this emulator run.
+watchdog=$(fdtget bcm2711-rpi-4-b.dtb /aliases watchdog)
+fdtput -t s bcm2711-rpi-4-b.dtb "$watchdog" status disabled
 qemu-img create -q -f qcow2 -F raw -b "$image" sd.qcow2
 qemu-img resize -q sd.qcow2 4G
 qemu-system-aarch64 -M raspi4b -display none -monitor none -nic none -d cpu_reset -D "$evidence/reset.log" \
