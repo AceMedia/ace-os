@@ -121,8 +121,9 @@ def assert_blank_disk():
     print("The cancelled review left the disposable disk empty", flush=True)
 
 def type_value(value, key):
+    symbols = {" ": "spc", "-": "minus"}
     for letter in value:
-        key(f"shift+{letter.lower()}" if letter.isupper() else letter)
+        key(f"shift+{letter.lower()}" if letter.isupper() else symbols.get(letter, letter))
 
 
 username = "miniqatest"
@@ -184,9 +185,11 @@ if install:
             key("ret")
             type_value("clear", key)
             key("ret")
-            type_value("whoami", key)
+            # The installed root has one ordinary account. Check its numeric UID
+            # to avoid OCR confusing letters in the bitmap console font.
+            type_value("id -u", key)
             key("ret")
-            wait_screen(username, 90, layout="11")
+            wait_screen("1000", 30, layout="6")
             (evidence / "installed-console.png").write_bytes(shot.read_bytes())
             print("Signed in to Ace Command line without the Mini boot disk", flush=True)
         else:
