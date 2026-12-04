@@ -17,7 +17,7 @@ with patch.object(power.subprocess, "run") as run:
 
 with patch.object(power.subprocess, "run") as run, patch.object(power.dialog, "confirm") as confirm:
     confirm.return_value = False
-    for action in ("reboot", "poweroff"):
+    for action in ("reboot", "poweroff", "signout"):
         assert not power.request(None, action)
     assert run.call_count == 0
     confirm.return_value = True
@@ -25,6 +25,8 @@ with patch.object(power.subprocess, "run") as run, patch.object(power.dialog, "c
         assert power.request(None, action)
         assert run.call_args.args[0] == [
             "systemctl", "--no-ask-password", "--check-inhibitors=yes", "--no-block", action]
+    assert power.request(None, "signout")
+    assert run.call_args.args[0] == ["loginctl", "--no-ask-password", "terminate-session", ""]
     run.side_effect = subprocess.CalledProcessError(1, "systemctl", stderr="Operation inhibited by backup")
     with patch.object(power.messagebox, "showerror") as error:
         assert not power.request(None, "reboot", confirm=False)
