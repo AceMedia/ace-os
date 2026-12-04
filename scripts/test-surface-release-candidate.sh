@@ -54,7 +54,10 @@ sudo chroot root apt-get -o APT::Update::Error-Mode=any update
 sudo chroot root env DEBIAN_FRONTEND=noninteractive apt-get -y --no-install-recommends install     python3-gi python3-gi-cairo gir1.2-gtk-3.0 gir1.2-vte-2.91
 if [[ ${ACE_QA_OPTICAL_EXITRD:-false} == true ]]; then
     [[ ${ACE_QA_DEVELOPMENT:-false} == true ]]
+fi
+if [[ ${ACE_QA_OPTICAL_EXITRD:-false} == true || ${ACE_QA_KEEP_INSTALLER:-false} == true ]]; then
     sudo bash "$repo/scripts/install-iso-exitrd.sh" root
+    export ACE_QA_VERIFY_EXITRD=true
 fi
 sudo chroot root apt-get clean
 sudo truncate -s 0 root/etc/resolv.conf
