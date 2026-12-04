@@ -2,6 +2,7 @@
 import os
 from pathlib import Path
 import sys
+import tempfile
 from urllib.request import urlopen
 
 ORIGIN = "http://10.0.2.2:8088"
@@ -34,6 +35,20 @@ def apply_version(updater, expected):
 def run():
     baseline, candidate, *mode = sys.argv[1:]
     from desktop import release_channel
+
+    if mode == ["media"]:
+        with tempfile.TemporaryDirectory() as folder:
+            previous = Path.cwd()
+            try:
+                os.chdir(folder)
+                release_channel.command("apt-get", *release_channel.APT, "download", "ace-os-media=0.1.0")
+                package = next(Path(folder).glob("ace-os-media_*.deb"))
+                release_channel.command("apt-get", "-y", "--no-remove", "--no-install-recommends",
+                                        "install", str(package), timeout=310)
+            finally:
+                os.chdir(previous)
+        report("ACE-MEDIA-PACKAGE-READY")
+        return
 
     if mode == ["readback"]:
         if release_channel.installed() != candidate:

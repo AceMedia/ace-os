@@ -457,9 +457,13 @@ with tempfile.TemporaryDirectory(prefix="ace-install-qa-") as tmp:
                 print(f"Taskbar click switched native title bar and panel to {mode}.", flush=True)
 
             if os.environ.get("ACE_QA_MEDIA") == "true":
-                updated.console_sign_in()
-                updated.type("sudo -n apt-get install -y --no-install-recommends ace-os-media && "
-                             "sudo -n sh -c 'echo ACE-MEDIA-PACKAGE-READY >/dev/ttyS0'")
+                updated.key("ctrl+alt+f3")
+                updated.wait_screen(f"{username}@ace-os", 45, layout="6")
+                updated.type(f"sudo -S /usr/bin/python3 /tmp/ace-qa-update.py "
+                             f"{options.baseline} {options.candidate} media")
+                updated.key("ret")
+                time.sleep(2)
+                updated.type(password)
                 updated.key("ret")
                 updated.wait_serial("ACE-MEDIA-PACKAGE-READY", 360)
                 for mode in ("dark", "light"):
