@@ -21,7 +21,7 @@ root=$(tr ' ' '\n' <cmdline.txt | sed -n 's/^root=//p')
 [[ "$root" =~ ^PARTUUID=[[:xdigit:]]{8}-02$ ]]
 qemu-img create -q -f qcow2 -F raw -b "$image" sd.qcow2
 qemu-img resize -q sd.qcow2 4G
-qemu-system-aarch64 -M raspi4b -display none -monitor none -nic none -no-reboot \
+qemu-system-aarch64 -M raspi4b -display none -monitor none -nic none -d cpu_reset -D "$evidence/reset.log" \
     -serial "file:$evidence/boot.serial" -serial "file:$evidence/aux.serial" -kernel kernel -dtb bcm2711-rpi-4-b.dtb -initrd initramfs8 \
     -append "earlycon=pl011,mmio32,0xfe201000 console=ttyAMA1,115200 root=$root rootfstype=ext4 rootwait rw" \
     -drive if=sd,format=qcow2,file=sd.qcow2 >"$evidence/qemu.log" 2>&1 &
@@ -34,7 +34,13 @@ for _ in {1..120}; do
         exit 0
     fi
     if grep -aFq "Kernel panic - not syncing" "$evidence/boot.serial" 2>/dev/null; then break; fi
-    if ! kill -0 "$guest" 2>/dev/null; then break; fi
+    if ! kill -0 "$guest" 2>/dev/null; then
+        status=0
+        wait "$guest" || status=$?
+        guest=
+        echo "QEMU exited before login (status $status)." >&2
+        break
+    fi
     sleep 2
 done
 wc -c "$evidence/"*.serial "$evidence/qemu.log" 2>/dev/null || :
