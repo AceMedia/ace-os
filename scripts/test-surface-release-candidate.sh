@@ -19,7 +19,7 @@ cleanup() {
         printf 'Installer SHA256: %s\n' "${digest:-unavailable}"
         printf 'Upgrade: %s to %s\n' "$baseline" "$candidate"
         printf 'Channel: isolated VM archive with temporary QA signing key\n'
-        printf 'Outside this run: recovery copy and physical hardware\n'
+        printf 'Outside this run: physical hardware\n'
         if (( status == 0 )); then
             printf 'Result: PASS\n'
         else

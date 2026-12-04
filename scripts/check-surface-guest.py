@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Exercise a pinned installer against a fresh, disposable QEMU disk."""
 import argparse
+import csv
 import hashlib
 import json
 import os
@@ -58,12 +59,15 @@ class Guest:
             "-device", "virtio-blk-pci,drive=target,serial=ACE-INSTALL-VM,bootindex=2",
             "-netdev", "user,id=net", "-device", "virtio-net-pci,netdev=net",
         ]
-        if phase == "installer":
+        if phase in {"installer", "recovery"}:
             base.extend(["-drive", f"if=none,id=media,format=raw,readonly=on,file={iso}",
                          "-device", "usb-storage,drive=media,bootindex=1"])
         elif phase == "optical":
             base.extend(["-drive", f"if=none,id=media,format=raw,readonly=on,media=cdrom,file={iso}",
                          "-device", "ide-cd,drive=media,bus=ide.0,bootindex=1"])
+        if phase == "recovery":
+            base.extend(["-drive", f"if=virtio,format=raw,readonly=on,file={folder / 'recovery-source.img'}",
+                         "-drive", f"if=virtio,format=raw,file={folder / 'recovery-backup.img'}"])
         self.proc = subprocess.Popen(base, stdout=self.log, stderr=subprocess.STDOUT)
         for _ in range(100):
             if self.proc.poll() is not None:
@@ -108,6 +112,24 @@ class Guest:
                 break
             time.sleep(4)
         raise RuntimeError(f"{self.phase}: did not see {phrase}. Last screen: {text[-1500:]}")
+
+    def find_text(self, phrase):
+        self.snap()
+        output = subprocess.check_output(
+            ["tesseract", str(self.screenshot), "stdout", "--psm", "11", "tsv"],
+            text=True, stderr=subprocess.DEVNULL,
+        )
+        lines = {}
+        for word in csv.DictReader(output.splitlines(), delimiter="\t"):
+            if word["level"] == "5":
+                key = tuple(word[name] for name in ("block_num", "par_num", "line_num"))
+                lines.setdefault(key, []).append(word)
+        for words in lines.values():
+            text = " ".join(word["text"] for word in words)
+            if phrase.casefold() in text.casefold():
+                first = words[0]
+                return int(first["left"]) + 15, int(first["top"]), int(first["height"])
+        raise RuntimeError(f"{self.phase}: could not locate {phrase}")
 
     def click(self, x, y):
         width, height = self.snap()
@@ -221,6 +243,42 @@ class Guest:
         self.log.close()
 
 
+def check_recovery(folder):
+    source = folder / "recovery-source.img"
+    backup = folder / "recovery-backup.img"
+    for disk in (source, backup):
+        with disk.open("wb") as stream:
+            stream.truncate(64 * 1024**2)
+    subprocess.run(["mkntfs", "-F", "-Q", "-L", "ACE_SOURCE", str(source)], check=True)
+    subprocess.run(["mkfs.ext4", "-F", "-q", "-L", "ACE_BACKUP", str(backup)], check=True)
+    fixture = folder / "Notes.txt"
+    fixture.write_text("Disposable recovery fixture.\n")
+    subprocess.run(["ntfscp", "-f", str(source), str(fixture), "/Notes.txt"], check=True)
+    source_hash = hashlib.sha256(source.read_bytes()).hexdigest()
+    guest = Guest(folder, "recovery")
+    try:
+        guest.wait_screen("Choose how to use Ace OS")
+        x, y, height = guest.find_text("File recovery")
+        guest.click(x, y + height // 2)
+        guest.wait_screen("Choose a source to browse")
+        x, y, height = guest.find_text("Windows or Linux source")
+        guest.click(x, y + height + 12)
+        guest.key("down")
+        guest.key("ret")
+        guest.key("ctrl+b")
+        guest.wait_screen("Notes.txt", 90)
+        guest.key("ctrl+c")
+        guest.wait_screen("Copied and verified", 120)
+        guest.key("ctrl+v")
+        guest.wait_screen("Backup verified", 90)
+        shutil.copyfile(guest.screenshot, trace / "recovery-verified.png")
+    finally:
+        guest.done()
+    if hashlib.sha256(source.read_bytes()).hexdigest() != source_hash:
+        raise RuntimeError("Recovery changed the read-only source image")
+    print("Exact candidate Recovery browse, copy and verify passed with unchanged NTFS source.", flush=True)
+
+
 def open_install_review(guest):
     guest.click(400, 532)
     guest.wait_screen("Installation profile")
@@ -251,6 +309,7 @@ with tempfile.TemporaryDirectory(prefix="ace-install-qa-") as tmp:
             optical.done()
         subprocess.run(["qemu-img", "compare", str(disk), str(reference)], check=True)
         print("Cancelling the installer review left the disposable target unchanged.", flush=True)
+        check_recovery(folder)
         (folder / "vars.fd").write_bytes((firmware / "OVMF_VARS_4M.ms.fd").read_bytes())
     live = Guest(folder, "installer")
     try:
