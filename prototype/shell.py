@@ -84,8 +84,9 @@ def show_apps(event=None):
     popup = tk.Toplevel(root, bg=t.BG, highlightbackground=t.ORANGE, highlightthickness=1)
     popup.overrideredirect(True)
     popup.attributes("-topmost", True)
-    width = min(680, root.winfo_screenwidth())
-    height = min(510, root.winfo_screenheight())
+    screen_width, screen_height = panel.screen_size(root)
+    width = min(680, screen_width)
+    height = min(510, screen_height)
     x, y = panel.popup_position(panel_window, preferences.values["taskbar_edge"], width, height)
     popup.geometry(f"{width}x{height}+{x}+{y}")
     shortcuts = (

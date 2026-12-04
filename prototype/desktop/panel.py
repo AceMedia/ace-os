@@ -31,6 +31,11 @@ def dock(root):
     return window
 
 
+def screen_size(window):
+    size = getattr(window._root(), "ace_screen_size", None)
+    return size if size is not None else (window.winfo_screenwidth(), window.winfo_screenheight())
+
+
 def popup_position(window, edge, width, height):
     x, y = window.winfo_rootx(), window.winfo_rooty()
     if edge == "left":
@@ -41,8 +46,9 @@ def popup_position(window, edge, width, height):
         y += window.winfo_height() + 5
     else:
         y -= height + 5
-    return (max(0, min(x, window.winfo_screenwidth() - width)),
-            max(0, min(y, window.winfo_screenheight() - height)))
+    screen_width, screen_height = screen_size(window)
+    return (max(0, min(x, screen_width - width)),
+            max(0, min(y, screen_height - height)))
 
 
 def start_icon(widget):
@@ -365,7 +371,8 @@ def reserve(window, bar, appearance, desktop):
     depth = target = origin = 0
     transition = keep_until = 0.0
     window_id = None
-    dimensions = (desktop.winfo_screenwidth(), desktop.winfo_screenheight())
+    dimensions = screen_size(desktop)
+    desktop.ace_screen_size = dimensions
     drag = None
     grip = bar.ace_grip
 
@@ -398,7 +405,7 @@ def reserve(window, bar, appearance, desktop):
             display = subprocess.check_output(["xrandr", "--current"], text=True, timeout=2)
             size = re.search(r"current (\d+) x (\d+)", display)
             if size and (current := tuple(map(int, size.groups()))) != dimensions:
-                dimensions = current
+                dimensions = desktop.ace_screen_size = current
                 desktop.geometry(f"{current[0]}x{current[1]}+0+0")
                 position(reschedule=False)
         except (OSError, subprocess.SubprocessError):
