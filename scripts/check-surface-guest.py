@@ -490,10 +490,14 @@ with tempfile.TemporaryDirectory(prefix="ace-install-qa-") as tmp:
                         raise
                     # The guest can map the window before X finishes switching
                     # back from its console VT. Wait for the rendered palette.
+                    matches = ["-opaque", colour]
+                    if app == "store":
+                        # Populated Store cards use the panel surface and can cover most of the app background.
+                        matches += ["-opaque", "#24212a" if mode == "dark" else "#e9e4eb"]
                     for attempt in range(12):
                         updated.snap()
                         coverage = subprocess.check_output([
-                            "convert", str(updated.screenshot), "-fill", "white", "-opaque", colour,
+                            "convert", str(updated.screenshot), "-fill", "white", *matches,
                             "-fill", "black", "+opaque", "white", "-format", "%[fx:mean]", "info:"
                         ], text=True)
                         if float(coverage) >= .10:
