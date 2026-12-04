@@ -467,11 +467,18 @@ with tempfile.TemporaryDirectory(prefix="ace-install-qa-") as tmp:
                 updated.key("ret")
                 # The preview and install each refresh the signed and Debian indexes.
                 updated.wait_serial("ACE-MEDIA-PACKAGE-READY", 1000)
-                for mode in ("dark", "light"):
+                for mode, background in (("dark", "#1c1a20"), ("light", "#f3f0f4")):
                     updated.type(f"DISPLAY=:0 /usr/bin/ace-media --theme {mode} &")
                     updated.key("ret")
                     updated.key("ctrl+alt+f7")
-                    updated.wait_screen("Ace Media Player", 75)
+                    updated.wait_screen("Audio output", 75)
+                    coverage = subprocess.check_output([
+                        "convert", str(updated.screenshot), "-gravity", "center", "-crop", "480x320+0+0",
+                        "-fill", "white", "-opaque", background, "-fill", "black", "+opaque", "white",
+                        "-format", "%[fx:mean]", "info:"
+                    ], text=True)
+                    if float(coverage) < .10:
+                        raise RuntimeError(f"Ace Media {mode} did not show the expected palette: {coverage}")
                     shutil.copyfile(updated.screenshot, trace / f"media-{mode}.png")
                     updated.key("alt+f4")
                     if mode == "dark":
