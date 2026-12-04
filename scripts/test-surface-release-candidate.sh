@@ -115,6 +115,13 @@ if [[ ${ACE_QA_MEDIA:-false} == true ]]; then
     (cd "$evidence" && sha256sum "$media_package" >media.sha256)
 fi
 
+if [[ ${ACE_QA_IGA:-false} == true ]]; then
+    iga_package="ace-iga_${ACE_QA_IGA_VERSION}_amd64.deb"
+    install -m644 "$work/iga.deb" "$evidence/$iga_package"
+    install -m644 "$work/iga/iga-release.json" "$evidence/iga-release.json"
+    (cd "$evidence" && sha256sum "$iga_package" >iga.sha256)
+fi
+
 if [[ ${ACE_QA_KEEP_INSTALLER:-false} == true ]]; then
     installer_dir="$repo/surface-offline-installer"
     mkdir "$installer_dir"
