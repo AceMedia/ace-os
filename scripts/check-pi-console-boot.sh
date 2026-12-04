@@ -41,7 +41,7 @@ qemu-system-aarch64 -M raspi4b -display none -monitor "unix:$work/display-monito
     -drive if=sd,format=raw,file=sd.img >"$evidence/qemu.log" 2>&1 &
 guest=$!
 monitor() {
-    socat -T 1 - "UNIX-CONNECT:$work/display-monitor" >/dev/null
+    socat -t 1 -T 2 - "UNIX-CONNECT:$work/display-monitor" >/dev/null
 }
 type_account_input() {
     local value=$1
@@ -52,6 +52,7 @@ type_account_input() {
             sleep .14
         done
         printf 'sendkey ret 70\n'
+        sleep .3
     } | monitor
 }
 phase=login
@@ -67,6 +68,10 @@ for attempt in {1..120}; do
                        grep -aEq 'Finished .*userconfig[.]service' "$evidence/boot.serial"; then
                         cp "$evidence/console.ppm" "$evidence/login.ppm"
                         echo 'Pi 4 direct kernel boot reached the Ace framebuffer sign-in prompt.'
+                        {
+                            printf 'sendkey alt-f1 70\n'
+                            sleep .4
+                        } | monitor
                         type_account_input aceqa
                         phase=password
                     fi
@@ -92,11 +97,12 @@ for attempt in {1..120}; do
         status=0
         wait "$guest" || status=$?
         guest=
-        echo "QEMU exited before login (status $status)." >&2
+        echo "QEMU exited during the $phase stage (status $status)." >&2
         break
     fi
     sleep 2
 done
+printf 'Pi 4 sign-in stopped at stage: %s\n' "$phase" >&2
 wc -c "$evidence/"*.serial "$evidence/qemu.log" 2>/dev/null || :
 tail -n 80 "$evidence/boot.serial" "$evidence/aux.serial" "$evidence/qemu.log" 2>/dev/null || :
 exit 1
