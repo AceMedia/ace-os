@@ -17,14 +17,6 @@ if [[ ${ACE_MINI_EXITRD:-false} == true ]]; then
     case "$action" in poweroff|reboot|halt) ;; *) exit 2 ;; esac
     sudo install -d root/etc/systemd/logind.conf.d
     printf '[Login]\nHandlePowerKey=%s\n' "$action" | sudo tee root/etc/systemd/logind.conf.d/90-ace-qa.conf >/dev/null
-    mkdir exitrd-package
-    (
-        cd exitrd-package
-        apt-get download busybox-static
-        dpkg-deb -x busybox-static_*.deb payload
-    )
-    static=$(find exitrd-package/payload -type f -name busybox -print -quit)
-    exitrd_busybox=$(realpath "$static")
 fi
 # Capture only the edition marker and live mount paths, never network credentials.
 sudo install -d root/etc/systemd/system/multi-user.target.wants
@@ -61,7 +53,7 @@ xorriso -indev base.iso -outdev live.iso -boot_image any replay \
     -map live/filesystem.squashfs /live/filesystem.squashfs -map sha256sum.txt /sha256sum.txt -commit
 ln -s ../live/filesystem.squashfs http/filesystem.squashfs
 digest=$(sha256sum live/filesystem.squashfs | cut -d' ' -f1)
-sudo ACE_NETBOOT_EXITRD_BUSYBOX="${exitrd_busybox:-}" "$repo/scripts/build-netboot-image.sh" live.iso http://10.0.2.2:8098/filesystem.squashfs "$digest" mini.img
+sudo "$repo/scripts/build-netboot-image.sh" live.iso http://10.0.2.2:8098/filesystem.squashfs "$digest" mini.img
 sudo chmod a+r mini.img
 report="$repo/mini-boot-evidence/result.txt"
 {

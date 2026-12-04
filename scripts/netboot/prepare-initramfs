@@ -6,6 +6,17 @@ export PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C
 # Download the explicitly required packages using this release's own apt sources.
 # Extracting them avoids starting services or rebuilding the full desktop initrd.
 apt-get -o Acquire::Check-Valid-Until=false update
+if [[ ! -x /usr/lib/ace-netboot/exitrd/busybox ]]; then
+    (
+        stage=$(mktemp -d)
+        trap 'rm -rf -- "$stage"' EXIT
+        cd "$stage"
+        apt-get -o Acquire::Check-Valid-Until=false download busybox-static
+        dpkg-deb -x busybox-static_*.deb payload
+        binary=$(find payload -type f -name busybox -print -quit)
+        install -m755 "${binary:?Missing static BusyBox}" /usr/lib/ace-netboot/exitrd/busybox
+    )
+fi
 mkdir -p /var/tmp/ace-netboot-debs/partial
 packages=(wpasupplicant iw udhcpc wireless-regdb)
 if [[ -x /usr/bin/buffyboard ]]; then packages+=(libinih1 libinput10 libudev1); fi

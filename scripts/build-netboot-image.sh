@@ -111,9 +111,9 @@ if [[ -n ${ACE_NETBOOT_EXITRD_BUSYBOX:-} ]]; then
         exit 2
     fi
     install -Dm755 "$ACE_NETBOOT_EXITRD_BUSYBOX" root/usr/lib/ace-netboot/exitrd/busybox
-    install -m755 "$repo/scripts/netboot/stage-exitrd" root/usr/lib/ace-netboot/exitrd/stage
-    install -m755 "$repo/scripts/netboot/exitrd-shutdown" root/usr/lib/ace-netboot/exitrd/shutdown
 fi
+install -Dm755 "$repo/scripts/netboot/stage-exitrd" root/usr/lib/ace-netboot/exitrd/stage
+install -m755 "$repo/scripts/netboot/exitrd-shutdown" root/usr/lib/ace-netboot/exitrd/shutdown
 install -m755 "$repo/scripts/netboot/live-core-hook" root/etc/initramfs-tools/hooks/ace-live-core
 install -m755 "$repo/scripts/netboot/hook" root/etc/initramfs-tools/hooks/ace-netboot
 if [[ -n "$touch_deb" ]]; then
