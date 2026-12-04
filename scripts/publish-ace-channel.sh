@@ -20,8 +20,9 @@ previous=${ACE_PREVIOUS_CHANNEL:-}
 if [[ -n "$previous" ]]; then
     previous=$(realpath -e "$previous")
 fi
-mkdir -- "$out"
-cd "$out"
+stage=$(mktemp -d "$(dirname "$out")/.ace-channel.XXXXXXXX")
+trap 'rm -rf -- "$stage"' EXIT
+cd "$stage"
 mkdir -p pool/main dists/preview/main/binary-amd64
 for item in "${packages[@]}"; do
     version=$(dpkg-deb -f "$item" Version)
@@ -33,8 +34,7 @@ done
 index=dists/preview/main/binary-amd64/Packages
 dpkg-scanpackages --multiversion pool/main /dev/null >"$index"
 gzip -n -k "$index"
-release=$(mktemp)
-trap 'rm -f -- "$release"' EXIT
+release="$stage/.release"
 printf 'Acquire-By-Hash: yes\nValid-Until: %s\n' "$(date -Ru -d '+7 days')" >"$release"
 apt-ftparchive -o APT::FTPArchive::Release::Origin=AceMedia \
     -o APT::FTPArchive::Release::Label='Ace AIO OS' \
@@ -70,3 +70,11 @@ elif [[ ! -t 2 ]]; then
 fi
 gpg "${signing[@]}" --clearsign --output dists/preview/InRelease "$release"
 gpg --batch --export "$key" >ace-preview-keyring.gpg
+
+# Publish the staging directory only after its signature can be checked.
+gpgv --keyring "$stage/ace-preview-keyring.gpg" dists/preview/InRelease
+rm -f -- "$release"
+chmod 755 "$stage"
+cd "$(dirname "$out")"
+mv -T --no-clobber -- "$stage" "$out"
+test ! -e "$stage"
