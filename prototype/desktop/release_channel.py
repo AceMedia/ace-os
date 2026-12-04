@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import tempfile
 
 PACKAGE = "ace-os-desktop"
 SOURCE = Path("/etc/ace-os/update-channel.list")
@@ -14,8 +15,8 @@ APT = ["-o", f"Dir::Etc::sourcelist={SOURCE}", "-o", "Dir::Etc::sourceparts=-",
        "-o", "Acquire::AllowInsecureRepositories=false", "-o", "Acquire::Check-Valid-Until=true"]
 
 
-def command(*args, timeout=120):
-    return subprocess.run(args, capture_output=True, text=True, timeout=timeout, check=True,
+def command(*args, timeout=120, cwd=None):
+    return subprocess.run(args, cwd=cwd, capture_output=True, text=True, timeout=timeout, check=True,
                           env={**os.environ, "LC_ALL": "C", "DEBIAN_FRONTEND": "noninteractive"}).stdout
 
 
@@ -59,5 +60,29 @@ def check(expected=""):
         return True, {"installed": expected, "available": "", "restart": True}
     except subprocess.CalledProcessError as error:
         return False, (error.stderr or error.stdout or "The signed Ace archive could not be verified.").strip()[-420:]
+    except (OSError, ValueError, subprocess.TimeoutExpired) as error:
+        return False, str(error)
+
+
+def install_media():
+    """Download Media from the signed Ace archive and resolve Debian dependencies."""
+    if not SOURCE.is_file():
+        return False, "This image has no Ace release channel configured."
+    try:
+        LISTS.mkdir(parents=True, exist_ok=True)
+        command("apt-get", *APT, "update", timeout=65)
+        with tempfile.TemporaryDirectory(prefix="ace-media-") as directory:
+            command("apt-get", *APT, "download", "ace-os-media", cwd=directory, timeout=65)
+            package, = Path(directory).glob("ace-os-media_*.deb")
+            if command("dpkg-deb", "-f", str(package), "Package").strip() != "ace-os-media":
+                raise ValueError("The signed package is not Ace Media.")
+            command("apt-get", "-o", "APT::Update::Error-Mode=any", "update", timeout=175)
+            command("apt-get", "-y", "--no-remove", "--no-install-recommends",
+                    "install", "--", str(package), timeout=310)
+        status = command("dpkg-query", "-W", "-f=${db:Status-Status}", "ace-os-media")
+        return (True, "Ace Media Player installed.") if status == "installed" else (
+            False, "Ace Media Player was not fully installed.")
+    except subprocess.CalledProcessError as error:
+        return False, (error.stderr or error.stdout or "Ace Media could not be installed.").strip()[-600:]
     except (OSError, ValueError, subprocess.TimeoutExpired) as error:
         return False, str(error)

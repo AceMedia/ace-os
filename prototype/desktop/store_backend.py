@@ -66,11 +66,12 @@ def main():
     action, key = json.loads(request)
     update_action = action in ("refresh", "upgrade") and key == ""
     app_action = action in ("install", "remove") and isinstance(key, str) and PACKAGE_NAME.fullmatch(key) and not key.startswith("ace-")
+    media_action = action == "install-media" and key == "ace-os-media"
     module_action = action == "remove-module" and isinstance(key, str) and key in MODULES
     release_action = action == "check-ace" and key == "" or (
         action == "install-ace" and isinstance(key, str) and release_channel.VERSION.fullmatch(key)
     )
-    if not (update_action or app_action or module_action or release_action):
+    if not (update_action or app_action or module_action or release_action or media_action):
         return reply(False, "Unknown Ace package request.")
     installed = Path("/etc/ace-os/installed-vm").is_file()
     persistent = ("persistence-label=ACE_DESKTOP_RW" in Path("/proc/cmdline").read_text().split()
@@ -79,6 +80,8 @@ def main():
         return reply(False, "Start the persistent desktop or installed VM to manage apps.")
     if release_action:
         return reply(*release_channel.check(key))
+    if media_action:
+        return reply(*release_channel.install_media())
     if update_action:
         return update_packages(action)
     if action in ("remove", "remove-module"):

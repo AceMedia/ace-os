@@ -3,7 +3,6 @@ import os
 from pathlib import Path
 from subprocess import CalledProcessError
 import sys
-import tempfile
 from urllib.request import urlopen
 
 ORIGIN = "http://10.0.2.2:8088"
@@ -38,16 +37,12 @@ def run():
     from desktop import release_channel
 
     if mode == ["media"]:
-        with tempfile.TemporaryDirectory() as folder:
-            previous = Path.cwd()
-            try:
-                os.chdir(folder)
-                release_channel.command("apt-get", *release_channel.APT, "download", "ace-os-media=0.1.0")
-                package = next(Path(folder).glob("ace-os-media_*.deb"))
-                release_channel.command("apt-get", "-y", "--no-remove", "--no-install-recommends",
-                                        "install", str(package), timeout=310)
-            finally:
-                os.chdir(previous)
+        ok, details = release_channel.install_media()
+        if not ok:
+            raise RuntimeError(details)
+        version = release_channel.command("dpkg-query", "-W", "-f=${Version}", "ace-os-media")
+        if version != "0.1.0":
+            raise RuntimeError(f"Expected Ace Media 0.1.0, got {version!r}")
         report("ACE-MEDIA-PACKAGE-READY")
         return
 
