@@ -48,14 +48,13 @@ sudo tee guest-root/etc/systemd/system/ace-qa-uart.service >/dev/null <<'UNIT'
 [Unit]
 Description=Serial password login on the disposable Ace Pi VM
 After=local-fs.target
-ConditionPathIsCharacterDevice=/dev/ttyAMA1
 
 [Service]
 ExecStart=/sbin/agetty --local-line --wait-cr - 115200 vt100
-TTYPath=/dev/ttyAMA1
+TTYPath=/dev/console
 StandardInput=tty
 StandardOutput=tty
-StandardError=journal
+StandardError=journal+console
 Restart=on-failure
 UNIT
 sudo ln -s ../ace-qa-uart.service guest-root/etc/systemd/system/getty.target.wants/ace-qa-uart.service
