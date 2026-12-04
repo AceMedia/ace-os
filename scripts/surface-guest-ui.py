@@ -88,11 +88,15 @@ def advance(_=None):
     root.update()
     assert window.winfo_viewable()
     if app == "Monitor":
+        graph = next(controls(window, tk.Canvas))
         deadline = time.monotonic() + 10
-        while not table.get_children() and time.monotonic() < deadline:
+        while time.monotonic() < deadline:
             root.update()
+            if table.get_children() and graph.find_withtag("cpu"):
+                break
             time.sleep(0.05)
         assert table.get_children(), "System Monitor did not show any processes"
+        assert graph.find_withtag("cpu"), "System Monitor did not draw a CPU sample"
     if (app, mode) == ("Capabilities", "dark"):
         button = next(widget for widget in controls(window, ttk.Button)
                       if widget["text"] == "TEST VULKAN PRESENTATION")
