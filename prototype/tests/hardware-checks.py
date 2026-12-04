@@ -112,5 +112,46 @@ class HardwareChecks(unittest.TestCase):
         self.assertEqual(run.call_args.args[0], ["/usr/bin/vkcube", "--c", "60"])
 
 
+def check_graphics_clipboard():
+    import tkinter as tk
+    from tkinter import ttk
+    from desktop import capabilities
+
+    def buttons(parent):
+        for child in parent.winfo_children():
+            if isinstance(child, ttk.Button):
+                yield child
+            yield from buttons(child)
+
+    def result(label, _window, probe, button=None):
+        label.configure(text=probe())
+        if button is not None:
+            button.configure(state="normal")
+
+    root = tk.Tk()
+    try:
+        with (patch.object(capabilities, "display_result", side_effect=result),
+              patch.object(capabilities, "vulkan_status", return_value="Vulkan fixture"),
+              patch.object(capabilities, "opengl_status", return_value="OpenGL fixture"),
+              patch.object(capabilities, "presentation_status", return_value="Rendered 60 frames")):
+            capabilities.open_status(root)
+            controls = {button["text"].casefold(): button for button in buttons(root)}
+            copy = controls["copy graphics report"]
+            copy.invoke()
+            assert "Vulkan presentation: Not run" in root.clipboard_get()
+            controls["test vulkan presentation"].invoke()
+            copy.invoke()
+            report = root.clipboard_get()
+            assert "Vulkan devices: Vulkan fixture" in report
+            assert "X11 OpenGL: OpenGL fixture" in report
+            assert "Vulkan presentation: Rendered 60 frames" in report
+    finally:
+        root.destroy()
+    print("Graphics report clipboard and latest presentation result passed.")
+
+
 if __name__ == "__main__":
-    unittest.main()
+    if sys.argv[1:] == ["--ui"]:
+        check_graphics_clipboard()
+    else:
+        unittest.main()
