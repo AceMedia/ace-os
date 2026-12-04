@@ -375,7 +375,12 @@ with tempfile.TemporaryDirectory(prefix="ace-install-qa-") as tmp:
             live.type(field)
             if field != "ERASE":
                 live.key("tab")
-        live.click_text("Erase and install")
+        # The pixel button is visible but its lettering is unreliable under OCR.
+        # This fixture boots at 1280x800 with a blank disk and the review centred.
+        live.wait_screen("Type ERASE to confirm this drive", 30)
+        if live.snap() != (1280, 800):
+            raise RuntimeError("Installer review moved outside the expected VM frame")
+        live.click(785, 695)
         live.wait_screen("stage", 75)
         live.wait_screen("installation complete", 1200)
         live.click(380, 770)
