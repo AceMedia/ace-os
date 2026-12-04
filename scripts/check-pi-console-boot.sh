@@ -1,0 +1,40 @@
+#!/bin/bash
+# Start the installed Pi 4 console under the emulated board from a disposable overlay.
+set -euo pipefail
+image=$(realpath -e "$1")
+evidence=$(realpath -m "$2")
+mkdir -p "$evidence"
+work=$(mktemp -d)
+guest=
+cleanup() {
+    if [[ -n "$guest" ]]; then kill "$guest" 2>/dev/null || :; wait "$guest" 2>/dev/null || :; fi
+    rm -rf -- "$work"
+}
+trap cleanup EXIT
+qemu-system-aarch64 -machine help | grep -q '^raspi4b[[:space:]]'
+offset=$(sfdisk --json "$image" | python3 -c 'import json,sys; p=json.load(sys.stdin)["partitiontable"]; print(p["sectorsize"] * p["partitions"][0]["start"])')
+fat="$image@@$offset"
+cd "$work"
+mcopy -i "$fat" ::/kernel8.img ::/bcm2711-rpi-4-b.dtb ::/initramfs8 ::/cmdline.txt .
+if gzip -t kernel8.img 2>/dev/null; then gzip -dc kernel8.img >kernel; else mv kernel8.img kernel; fi
+root=$(tr ' ' '\n' <cmdline.txt | sed -n 's/^root=//p')
+[[ "$root" =~ ^PARTUUID=[[:xdigit:]]{8}-02$ ]]
+qemu-img create -q -f qcow2 -F raw -b "$image" sd.qcow2
+qemu-img resize -q sd.qcow2 4G
+qemu-system-aarch64 -M raspi4b -display none -monitor none -nic none -no-reboot \
+    -serial "file:$evidence/boot.serial" -kernel kernel -dtb bcm2711-rpi-4-b.dtb -initrd initramfs8 \
+    -append "console=ttyAMA0,115200 root=$root rootfstype=ext4 rootwait rw" \
+    -drive if=sd,format=qcow2,file=sd.qcow2 >"$evidence/qemu.log" 2>&1 &
+guest=$!
+for _ in {1..120}; do
+    if [[ -f "$evidence/boot.serial" ]] &&
+       grep -aFq 'ACE AIO OS  /  COMMAND LINE' "$evidence/boot.serial" &&
+       grep -aq 'login:' "$evidence/boot.serial"; then
+        echo 'Pi 4 direct kernel boot reached the Ace Console sign-in prompt.'
+        exit 0
+    fi
+    if ! kill -0 "$guest" 2>/dev/null; then break; fi
+    sleep 2
+done
+tail -80 "$evidence/boot.serial" "$evidence/qemu.log" 2>/dev/null || :
+exit 1
