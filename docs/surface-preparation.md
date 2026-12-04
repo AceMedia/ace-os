@@ -27,7 +27,7 @@ click registers.
 
 I take a first reading with the existing settings, then try **Steady tap
 preset** and apply it. If movement is worse, I restore the driver defaults or
-reapply my saved settings. I record the Surface model, Ace version, device name,
+restore the previous values from the device settings I copied. I record the Surface model, Ace version, device name,
 click method and distances with [issue #50](https://github.com/AceMedia/ace-os/issues/50).
 The private X11 fixture verifies the distances displayed by the test. The
 Type Cover still needs a physical test.
