@@ -341,6 +341,13 @@ with tempfile.TemporaryDirectory(prefix="ace-install-qa-") as tmp:
             optical.click(400, 475)
             optical.wait_screen("storage", 90)
             shutil.copyfile(optical.screenshot, trace / "live-full.png")
+            # Power down through ACPI so the optical log includes systemd shutdown.
+            optical.send("system_powerdown")
+            optical.proc.wait(120)
+            shutdown = optical.serial.read_text(errors="replace")
+            if "reboot: Power down" not in shutdown:
+                raise RuntimeError("Optical live guest exited without the kernel power-down marker")
+            print("Optical live guest shut down normally after cancelling review.", flush=True)
         finally:
             optical.done()
         subprocess.run(["qemu-img", "compare", str(disk), str(reference)], check=True)
