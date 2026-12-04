@@ -472,7 +472,7 @@ with tempfile.TemporaryDirectory(prefix="ace-install-qa-") as tmp:
             time.sleep(3)
             updated.key("ctrl+alt+f7")
             for mode, colour in (("dark", "#1c1a20"), ("light", "#f3f0f4")):
-                for app in ("files", "settings", "capabilities", "monitor"):
+                for app in ("files", "settings", "capabilities", "monitor", "store"):
                     updated.wait_ui(f"{app}-{mode}")
                     # The guest can map the window before X finishes switching
                     # back from its console VT. Wait for the rendered palette.
@@ -488,7 +488,7 @@ with tempfile.TemporaryDirectory(prefix="ace-install-qa-") as tmp:
                     else:
                         raise RuntimeError(f"{app} {mode}: expected background {colour}, saw {coverage.strip()} coverage")
                     shutil.copyfile(updated.screenshot, trace / f"{app}-{mode}.png")
-                    if (app, mode) != ("monitor", "light"):
+                    if (app, mode) != ("store", "light"):
                         updated.key("f8")
 
             updated.wait_desktop_palette("#24212a", "#1c1a20")

@@ -8,7 +8,7 @@ from tkinter import ttk
 from urllib.request import urlopen
 
 sys.path.insert(0, "/opt/ace-os")
-from desktop import accounts, appearance, capabilities, desktop_widgets, files, monitor, settings, theme
+from desktop import accounts, appearance, capabilities, desktop_widgets, files, monitor, settings, store, theme
 
 root = tk.Tk()
 if sys.argv[1:] == ["accounts"]:
@@ -23,7 +23,7 @@ root.withdraw()
 root.ace_appearance = appearance.Appearance()
 root.ace_widgets = desktop_widgets.DesktopWidgets(tk.Frame(root), root.ace_appearance)
 window = None
-screens = [(mode, app) for mode in ("dark", "light") for app in ("Files", "Settings", "Capabilities", "Monitor")]
+screens = [(mode, app) for mode in ("dark", "light") for app in ("Files", "Settings", "Capabilities", "Monitor", "Store")]
 samples = tempfile.TemporaryDirectory()
 folder = Path(samples.name)
 (folder / "Documents").mkdir()
@@ -57,6 +57,16 @@ def advance(_=None):
         assert [listing.item(row, "text") for row in listing.get_children()] == ["Sample.txt"]
         field.delete(0, "end")
         assert len(listing.get_children()) == 3
+    elif app == "Store":
+        store.open_store(root)
+        window = root._ace_store
+        search = next(controls(window, tk.Entry))
+        search.insert(0, "blender")
+        window.update_idletasks()
+        labels = {widget["text"] for widget in controls(window, tk.Label) if widget.winfo_ismapped()}
+        assert {"BUILT FOR ACE", "Blender"} <= labels and "VLC" not in labels, labels
+        category = next(controls(window, ttk.Combobox))
+        assert {"All apps", "Installed apps", "Games"} <= set(category["values"])
     elif app == "Monitor":
         window = theme.app_window(root)
         monitor.open_monitor(window)

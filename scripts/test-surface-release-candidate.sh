@@ -133,7 +133,7 @@ install -m644 "$repo/scripts/surface-guest-update.py" "$work/channel/guest-updat
 install -m644 "$repo/scripts/surface-guest-ui.py" "$work/channel/guest-ui.py"
 mkdir "$work/channel/ui-ready"
 touch "$work/channel/ui-ready/terminal"
-for app in files settings capabilities monitor; do
+for app in files settings capabilities monitor store; do
     for mode in dark light; do
         touch "$work/channel/ui-ready/$app-$mode"
     done
