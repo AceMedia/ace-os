@@ -136,6 +136,7 @@ def open_status(parent):
          else "Unavailable for this OS, architecture or Python version"),
         (software, "Steam", "Client found" if shutil.which("steam") else "Steam client is not installed"),
     ]
+    graphics_rows = {}
     for details, title, detail in rows:
         row = details.grid_size()[1]
         t.section_label(details, title).grid(row=row, column=0, sticky="nw", padx=(0, 16), pady=(9, 7))
@@ -145,6 +146,8 @@ def open_status(parent):
         detail_label.bind("<Configure>", lambda event: event.widget.configure(
             wraplength=max(1, event.width - 4)))
         tk.Frame(details, bg=t.LINE, height=1).grid(row=row + 1, column=0, columnspan=2, sticky="ew")
+        if details is graphics:
+            graphics_rows[title] = detail_label
         if title == "Vulkan devices":
             display_result(detail_label, window, vulkan_status)
         elif title == "X11 OpenGL":
@@ -174,6 +177,17 @@ def open_status(parent):
         web.grid_configure(row=0 if side_by_side else 1, column=1 if side_by_side else 0)
 
     actions.bind("<Configure>", arrange_actions)
+
+    def copy_graphics():
+        values = {"Platform": arch}
+        values.update((name, label.cget("text")) for name, label in graphics_rows.items())
+        values["Vulkan presentation"] = result.cget("text") or "Not run"
+        window.clipboard_clear()
+        window.clipboard_append("\n".join(f"{name}: {value}" for name, value in values.items()))
+        copy.configure(text="Copied graphics report")
+
+    copy = t.secondary_button(graphics, text="Copy graphics report", command=copy_graphics)
+    copy.grid(row=row + 2, column=0, columnspan=2, sticky="w", pady=(4, 3))
 
 
 
