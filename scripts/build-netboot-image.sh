@@ -105,6 +105,11 @@ for file in ace-netboot 9999-ace-netboot ace-firmware prepare-initramfs; do
     install -m755 "$repo/scripts/netboot/$file" "root/usr/lib/ace-netboot/$file"
 done
 if [[ -n ${ACE_NETBOOT_EXITRD_BUSYBOX:-} ]]; then
+    headers=$(LC_ALL=C readelf --file-header --program-headers "$ACE_NETBOOT_EXITRD_BUSYBOX")
+    if [[ "$headers" != *'Advanced Micro Devices X86-64'* || "$headers" == *INTERP* ]]; then
+        echo 'Ace Mini shutdown requires an x86-64 BusyBox without an ELF interpreter.' >&2
+        exit 2
+    fi
     install -Dm755 "$ACE_NETBOOT_EXITRD_BUSYBOX" root/usr/lib/ace-netboot/exitrd/busybox
     install -m755 "$repo/scripts/netboot/stage-exitrd" root/usr/lib/ace-netboot/exitrd/stage
     install -m755 "$repo/scripts/netboot/exitrd-shutdown" root/usr/lib/ace-netboot/exitrd/shutdown
