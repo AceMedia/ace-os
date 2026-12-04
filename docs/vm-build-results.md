@@ -77,3 +77,9 @@ Label these as VM captures. The read-only NTFS recovery fixture, virtual disk, e
 ### Windows live check for 0.1.22
 
 I downloaded the offline ISO from the successful 0.1.22 release run and checked its SHA-256 on the Windows host. I booted that ISO in native QEMU using UEFI, with no target disk attached. I saw the branded boot menu and matrix splash, switched to the working text console, then returned to the graphical chooser. I selected Try Ace Full with Enter and reached the live desktop at 1280 × 800. The panel, clock and widgets were visible. The console switch was part of this Windows run, so this result does not establish an uninterrupted graphical hand-off on that host.
+
+### Live media shutdown trial
+
+I tested the experimental shutdown helper on an x86-64 UEFI VM with the installer ISO attached as a read-only optical drive. After cancelling installer review and opening Ace Full, I powered off through ACPI. The guest released the live root, ISO mount and backing loop before kernel power-off. The disposable installation target still matched its blank reference. The same run verified Recovery against an unchanged NTFS source and confirmed the signed desktop update after reboot. [Optical VM logs and evidence](https://github.com/AceMedia/ace-os/actions/runs/47300730717)
+
+I also ran the separate Ace Mini VM suite after changing the shared SquashFS cleanup order. The Full, Lite and Console selections passed. A hybrid ISO attached as USB storage and a physical Surface are separate test cases. [Ace Mini VM results](https://github.com/AceMedia/ace-os/actions/runs/47300520557)
