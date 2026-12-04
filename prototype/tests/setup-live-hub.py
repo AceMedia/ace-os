@@ -1,4 +1,4 @@
-import os,runpy,sys,tempfile,tkinter as tk
+import os,runpy,subprocess,sys,tempfile,tkinter as tk
 from pathlib import Path
 from tkinter import font, ttk
 from unittest.mock import patch
@@ -26,6 +26,11 @@ for which,script in [('INSTALL ACE OS','installer.py'),('TRY ACE FULL','shell.py
         # A tablet may report ordinary desktop DPI despite a dense panel.
         # Exercise landscape, portrait and the compact one-column layout.
         if which == 'INSTALL ACE OS':
+            menu = next(w for w in traverse(r) if isinstance(w, tk.Menu))
+            with patch.object(subprocess, "Popen") as spawn:
+                assert menu.entrycget(2, "label") == "Terminal"
+                menu.invoke(2)
+                spawn.assert_called_once_with(("/usr/bin/ace-terminal",), cwd=base)
             r.attributes('-fullscreen', False)
             r.overrideredirect(True)
             for width, height in [(2736,1824), (1824,2736), (1280,800),
