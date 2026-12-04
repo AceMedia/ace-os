@@ -567,7 +567,10 @@ with tempfile.TemporaryDirectory(prefix="ace-install-qa-") as tmp:
                 updated.wait_serial(f"ACE QA {iga_marker} VERIFIED: {iga_version}", 675)
                 updated.type("DISPLAY=:0 LIBGL_DEBUG=verbose glxinfo -B >/tmp/ace-iga-glx.log 2>&1")
                 updated.key("ret")
-                graphics = "QT_XCB_GL_INTEGRATION=xcb_egl " if os.environ.get("ACE_QA_IGA_EGL") == "true" else ""
+                graphics = {
+                    "egl": "QT_XCB_GL_INTEGRATION=xcb_egl ",
+                    "software": "QT_XCB_GL_INTEGRATION=none QTWEBENGINE_CHROMIUM_FLAGS=--disable-gpu ",
+                }.get(os.environ.get("ACE_QA_IGA_RENDERING"), "")
                 updated.type(f"DISPLAY=:0 LIBGL_DEBUG=verbose {graphics}"
                              "/opt/ace-os/iga/IGA/IGA http://10.0.2.2:8088/iga-check.html "
                              ">/tmp/ace-iga-qa.log 2>&1 &")

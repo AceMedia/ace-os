@@ -26,10 +26,14 @@ on:
         description: Try VirtIO VGA on the installed IGA guest
         type: boolean
         default: false
-      iga_egl:
-        description: Compare IGA with Qt's X11 EGL integration in the installed guest
-        type: boolean
-        default: false
+      iga_rendering:
+        description: Qt rendering mode for the IGA guest comparison
+        type: choice
+        default: default
+        options:
+          - default
+          - egl
+          - software
       iga_tag:
         description: Optional published IGA tag for reproducing a particular guest result
         type: string
@@ -80,7 +84,7 @@ jobs:
           ACE_QA_IGA: ${{ inputs.iga || inputs.iga_offline }}
           ACE_IGA_TAG: ${{ inputs.iga_tag }}
           ACE_QA_IGA_VIRTIO: ${{ inputs.iga_virtio_display }}
-          ACE_QA_IGA_EGL: ${{ inputs.iga_egl }}
+          ACE_QA_IGA_RENDERING: ${{ inputs.iga_rendering }}
           ACE_QA_IGA_OFFLINE: ${{ inputs.iga_offline }}
           ACE_QA_MEDIA: ${{ inputs.media }}
           ACE_QA_STORE_LIFECYCLE: ${{ inputs.store_lifecycle }}
