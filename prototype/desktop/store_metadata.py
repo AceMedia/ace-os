@@ -191,6 +191,10 @@ def parse_download_plan(output):
     return DownloadPlan(sum(sizes), len(sizes), installs, upgrades)
 
 
+class CatalogueMissing(ValueError):
+    """A package is absent from the current local APT indexes."""
+
+
 def download_plan(key):
     if not PACKAGE_NAME.fullmatch(key):
         raise ValueError("Invalid package name.")
@@ -202,6 +206,9 @@ def download_plan(key):
     )
     if result.returncode:
         messages = (result.stderr.strip() or result.stdout.strip()).splitlines()
+        if any("Unable to locate package" in line or "has no installation candidate" in line
+               for line in messages):
+            raise CatalogueMissing(messages[-1])
         raise ValueError(messages[-1] if messages else "APT could not plan this installation.")
     return parse_download_plan(result.stdout)
 

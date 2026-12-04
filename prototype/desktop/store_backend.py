@@ -22,6 +22,8 @@ def update_packages(action):
                              capture_output=True, text=True, timeout=200, env=environment)
     if updated.returncode:
         return reply(False, (updated.stderr or updated.stdout).strip()[-500:])
+    if action == "refresh-catalogue":
+        return reply(True, "The signed APT catalogue is up to date.")
     upgrade = ["apt-get", "--with-new-pkgs", "--no-remove", "upgrade"]
     preview = subprocess.run([*upgrade[:1], "-s", *upgrade[1:]], capture_output=True,
                              text=True, timeout=100, env=environment)
@@ -64,7 +66,7 @@ def main():
     if not package_admin(uid):
         return reply(False, "Package changes and update checks require an Ace administrator account.")
     action, key = json.loads(request)
-    update_action = action in ("refresh", "upgrade") and key == ""
+    update_action = action in ("refresh", "upgrade", "refresh-catalogue") and key == ""
     app_action = action in ("install", "remove") and isinstance(key, str) and PACKAGE_NAME.fullmatch(key) and not key.startswith("ace-")
     media_action = action in ("preview-media", "install-media") and key == "ace-os-media"
     module_action = action == "remove-module" and isinstance(key, str) and key in MODULES

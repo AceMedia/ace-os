@@ -12,7 +12,7 @@ from tkinter import filedialog, ttk
 import webbrowser
 from . import capabilities, dialog, files, theme as t, xdg_apps
 from .catalogue import APPS, GAMES, search_apt
-from .store_metadata import App, BROWSE, DownloadPlan, app_details, browse_apps, download_plan, installed_apps, size_label
+from .store_metadata import App, BROWSE, CatalogueMissing, DownloadPlan, app_details, browse_apps, download_plan, installed_apps, size_label
 
 
 def request(action, key):
@@ -157,7 +157,13 @@ def open_store(parent):
                         raise ValueError(details)
                     plan = DownloadPlan(**details)
                 else:
-                    plan = download_plan(key)
+                    try:
+                        plan = download_plan(key)
+                    except CatalogueMissing:
+                        ok, message = request("refresh-catalogue", "")
+                        if not ok:
+                            raise ValueError(message)
+                        plan = download_plan(key)
             except (OSError, ValueError, subprocess.SubprocessError) as error:
                 responses.put(("done", (str(error), None)))
                 return
