@@ -74,10 +74,14 @@ with tempfile.TemporaryDirectory() as temp, patch.object(Path, "home", return_va
     assert prefs.pointers()[xid][1]["tap"]==1
     assert prefs.pointers()[xid][1]["tap_drag"] == prefs.pointers()[xid][1]["typing_guard"] == 1
     def button(label):
-        return next(w for w in ws if isinstance(w, ttk.Button) and w["text"] == label)
+        return next(w for w in walk(root) if isinstance(w, ttk.Button) and w["text"] == label)
 
     button("STEADY TAP PRESET").invoke()
     submit.invoke()
+    assert prefs.pointers()[xid][1]["speed"] == -.35
+    prefs.set_pointer(xid, prefs.pointers()[xid][1], {"speed": 0})
+    button("REFRESH DEVICES").invoke()
+    button("REAPPLY SAVED SETTINGS").invoke()
     assert prefs.pointers()[xid][1]["speed"] == -.35
     button("DRIVER DEFAULTS").invoke()
     submit.invoke()
@@ -85,7 +89,7 @@ with tempfile.TemporaryDirectory() as temp, patch.object(Path, "home", return_va
     prefs.set_pointer(xid, live, {"click": "Finger count", "scroll": "Off"})
     assert prefs.pointers()[xid][1]["click"] == "Finger count"
     assert prefs.pointers()[xid][1]["scroll"] == "Off"
-    target = next(w for w in ws if isinstance(w, tk.Canvas)
+    target = next(w for w in walk(root) if isinstance(w, tk.Canvas)
                                       and getattr(w.master, "ace_title", "") == "Pointer click test")
     target.event_generate("<ButtonPress-1>", x=20, y=20)
     target.event_generate("<ButtonRelease-1>", x=24, y=18)

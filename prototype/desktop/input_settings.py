@@ -452,6 +452,28 @@ def populate(parent, tab):
     actions.pack(fill="x")
     apply = theme.primary_button(actions, text="Apply input settings", command=apply_changes)
     refresh_button = theme.secondary_button(actions, text="Refresh devices", command=refresh)
+
+    def reapply_saved():
+        try:
+            label = device.get()
+            if label not in populated:
+                raise ValueError("Refresh devices and select a connected device.")
+            xid, name, _ = populated[label]
+            live = pointers().get(xid)
+            if not live or live[0] != name:
+                raise ValueError("The device changed. Refresh the device list.")
+            saved = read().get("devices", {}).get(name)
+            values = {key: value for key, value in saved.items() if key in live[1]} if isinstance(saved, dict) else {}
+            if not values:
+                raise ValueError("There are no saved settings for this device.")
+            set_pointer(xid, live[1], values)
+            refresh()
+            message.set("Saved settings reapplied to " + name + ".")
+        except (OSError, ValueError, subprocess.SubprocessError) as exc:
+            message.set(str(exc))
+
+    restore_button = theme.secondary_button(actions, text="Reapply saved settings", command=reapply_saved)
+    restore_button.grid(row=2, column=0, sticky="w", pady=3)
     apply.grid(row=0, column=0, sticky="w", padx=(0, 5))
     refresh_button.grid(row=0, column=1, sticky="w", pady=3)
 
