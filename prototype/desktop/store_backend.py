@@ -71,7 +71,8 @@ def main():
     release_action = action == "check-ace" and key == "" or (
         action == "install-ace" and isinstance(key, str) and release_channel.VERSION.fullmatch(key)
     )
-    if not (update_action or app_action or module_action or release_action or media_action):
+    iga_action = action == "install-iga-update" and isinstance(key, str) and release_channel.VERSION.fullmatch(key)
+    if not (update_action or app_action or module_action or release_action or media_action or iga_action):
         return reply(False, "Unknown Ace package request.")
     installed = Path("/etc/ace-os/installed-vm").is_file()
     persistent = ("persistence-label=ACE_DESKTOP_RW" in Path("/proc/cmdline").read_text().split()
@@ -80,6 +81,8 @@ def main():
         return reply(False, "Start the persistent desktop or installed VM to manage apps.")
     if release_action:
         return reply(*release_channel.check(key))
+    if iga_action:
+        return reply(*release_channel.update_iga(key))
     if media_action:
         return reply(*release_channel.manage_media(install=action == "install-media"))
     if update_action:

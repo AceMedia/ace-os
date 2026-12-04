@@ -38,6 +38,25 @@ def installed(*, allow_baseline=False):
     raise ValueError("The Ace desktop package is missing or only partially installed.")
 
 
+def available_version(package, current):
+    policy = command("apt-cache", *APT, "policy", package)
+    match = re.search(r"^\s*Candidate:\s*(\S+)", policy, re.MULTILINE)
+    if match and VERSION.fullmatch(match[1]):
+        if subprocess.run(["dpkg", "--compare-versions", match[1], "gt", current]).returncode == 0:
+            return match[1]
+    return ""
+
+
+def installed_iga():
+    try:
+        status = command("dpkg-query", "-W", "-f=${db:Status-Status} ${Version}", "ace-iga").split()
+    except subprocess.CalledProcessError as error:
+        if error.returncode == 1:
+            return ""
+        raise
+    return status[1] if len(status) == 2 and status[0] == "installed" and VERSION.fullmatch(status[1]) else ""
+
+
 def check(expected=""):
     if not SOURCE.is_file():
         return False, "This image has no Ace release channel configured."
@@ -45,13 +64,12 @@ def check(expected=""):
         current = installed(allow_baseline=True)
         LISTS.mkdir(parents=True, exist_ok=True)
         command("apt-get", *APT, "update")
-        policy = command("apt-cache", *APT, "policy", PACKAGE)
-        match = re.search(r"^\s*Candidate:\s*(\S+)", policy, re.MULTILINE)
-        candidate = match[1] if match and VERSION.fullmatch(match[1]) else current
-        newer = subprocess.run(["dpkg", "--compare-versions", candidate, "gt", current]).returncode == 0
+        candidate = available_version(PACKAGE, current)
         if not expected:
-            return True, {"installed": current, "available": candidate if newer else ""}
-        if not newer or expected != candidate:
+            iga = installed_iga()
+            return True, {"installed": current, "available": candidate,
+                          "iga_installed": iga, "iga_available": available_version("ace-iga", iga) if iga else ""}
+        if not candidate or expected != candidate:
             return False, "The available Ace release changed. Check again before installing."
         command("apt-get", *APT, "-y", "--no-remove", "--no-install-recommends",
                 "install", f"{PACKAGE}={expected}", timeout=350)
@@ -60,6 +78,34 @@ def check(expected=""):
         return True, {"installed": expected, "available": "", "restart": True}
     except subprocess.CalledProcessError as error:
         return False, (error.stderr or error.stdout or "The signed Ace archive could not be verified.").strip()[-420:]
+    except (OSError, ValueError, subprocess.TimeoutExpired) as error:
+        return False, str(error)
+
+
+def update_iga(expected):
+    if not SOURCE.is_file():
+        return False, "This image has no Ace release channel configured."
+    try:
+        current = installed_iga()
+        if not current:
+            return False, "IGA is not installed."
+        LISTS.mkdir(parents=True, exist_ok=True)
+        command("apt-get", *APT, "update")
+        if not expected or available_version("ace-iga", current) != expected:
+            return False, "The available IGA release changed. Check again before installing."
+        with tempfile.TemporaryDirectory(prefix="ace-iga-") as directory:
+            command("apt-get", *APT, "download", f"ace-iga={expected}", cwd=directory, timeout=350)
+            package, = Path(directory).glob("ace-iga_*.deb")
+            metadata = command("dpkg-deb", "-f", str(package), "Package", "Version")
+            if metadata.splitlines() != ["Package: ace-iga", f"Version: {expected}"]:
+                raise ValueError("The signed IGA package does not match the requested version.")
+            command("apt-get", "-y", "--no-remove", "--no-install-recommends",
+                    "install", "--", str(package), timeout=350)
+        if installed_iga() != expected:
+            return False, "The installed IGA version could not be verified."
+        return True, {"iga_installed": expected, "iga_available": ""}
+    except subprocess.CalledProcessError as error:
+        return False, (error.stderr or error.stdout or "The signed IGA package could not be installed.").strip()[-600:]
     except (OSError, ValueError, subprocess.TimeoutExpired) as error:
         return False, str(error)
 
