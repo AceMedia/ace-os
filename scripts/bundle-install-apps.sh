@@ -7,11 +7,16 @@ mkdir -p "$out/iga"
 scripts=$(cd "$(dirname "$0")" && pwd)
 scratch=$(mktemp -d)
 trap 'rm -rf -- "$scratch"' EXIT
-iga_options=()
-if [[ -n ${ACE_IGA_TAG:-} ]]; then iga_options=(--tag "$ACE_IGA_TAG"); fi
-python3 "$scripts/fetch-iga-release.py" "$scratch" "${iga_options[@]}"
-bash "$scripts/package-iga-release.sh" "$scratch" "$out/iga/ace-iga.deb"
-install -m644 "$scratch/iga-release.json" "$out/iga/"
+iga_release=$scratch
+if [[ -n ${ACE_IGA_RELEASE_DIR:-} ]]; then
+    iga_release=$(realpath -e "$ACE_IGA_RELEASE_DIR")
+else
+    iga_options=()
+    if [[ -n ${ACE_IGA_TAG:-} ]]; then iga_options=(--tag "$ACE_IGA_TAG"); fi
+    python3 "$scripts/fetch-iga-release.py" "$iga_release" "${iga_options[@]}"
+fi
+bash "$scripts/package-iga-release.sh" "$iga_release" "$out/iga/ace-iga.deb"
+install -m644 "$iga_release/iga-release.json" "$out/iga/"
 for app in galculator mousepad ristretto firefox-esr iga nexus blender freecad kdenlive audacity vlc mpv; do
     packages_requested=("$app")
     if [[ $app == iga ]]; then
