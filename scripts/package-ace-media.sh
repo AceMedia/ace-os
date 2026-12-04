@@ -27,7 +27,7 @@ Package: ace-os-media
 Version: $version
 Architecture: all
 Maintainer: AceMedia
-Depends: python3, python3-pyqt6, python3-pyqt6.qtmultimedia
+Depends: python3, python3-pyqt6, python3-pyqt6.qtmultimedia, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good
 Recommends: python3-mutagen, python3-numpy
 Description: Ace OS local music and video player
  Play local files with the uConsole media library and visualisers.
