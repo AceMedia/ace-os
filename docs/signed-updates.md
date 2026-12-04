@@ -51,6 +51,14 @@ On the origin I create the replacement symlink beside the current one and give i
 
 I keep package versions immutable. The archive builder refuses to sign different bytes for a version already present in the previous channel, or to accept two different packages with the same name, version and architecture in one build. I use a new version when the package changes.
 
+I verify the hosted bytes using the keyring provisioned before the release and the hash recorded by the VM run.
+
+```sh
+scripts/verify-ace-channel.sh "$ACE_CHANNEL_URL" "$ACE_TRUSTED_KEYRING" "$ACE_VERSION" "$ACE_TESTED_SHA256"
+```
+
+The verifier checks the HTTPS signature, the signed by-hash index, the indexed package digest and the downloaded package. I also check the proposed version with an isolated APT client.
+
 The hosted archive advertises APT by-hash indexes. I publish the compressed and uncompressed package indexes under their signed SHA-256 and SHA-512 paths so a cached fixed-path index cannot be confused with the new release.
 
 
