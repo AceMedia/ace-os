@@ -23,7 +23,7 @@ qemu-img create -q -f qcow2 -F raw -b "$image" sd.qcow2
 qemu-img resize -q sd.qcow2 4G
 qemu-system-aarch64 -M raspi4b -display none -monitor none -nic none -no-reboot \
     -serial "file:$evidence/boot.serial" -serial "file:$evidence/aux.serial" -kernel kernel -dtb bcm2711-rpi-4-b.dtb -initrd initramfs8 \
-    -append "earlycon=pl011,mmio32,0xfe201000 console=ttyAMA0,115200 root=$root rootfstype=ext4 rootwait rw" \
+    -append "earlycon=pl011,mmio32,0xfe201000 console=ttyAMA1,115200 root=$root rootfstype=ext4 rootwait rw" \
     -drive if=sd,format=qcow2,file=sd.qcow2 >"$evidence/qemu.log" 2>&1 &
 guest=$!
 for _ in {1..120}; do
@@ -33,9 +33,10 @@ for _ in {1..120}; do
         echo 'Pi 4 direct kernel boot reached the Ace Console sign-in prompt.'
         exit 0
     fi
+    if grep -aFq "Kernel panic - not syncing" "$evidence/boot.serial" 2>/dev/null; then break; fi
     if ! kill -0 "$guest" 2>/dev/null; then break; fi
     sleep 2
 done
 wc -c "$evidence/"*.serial "$evidence/qemu.log" 2>/dev/null || :
-tail -80 "$evidence/boot.serial" "$evidence/aux.serial" "$evidence/qemu.log" 2>/dev/null || :
+tail -n 80 "$evidence/boot.serial" "$evidence/aux.serial" "$evidence/qemu.log" 2>/dev/null || :
 exit 1
