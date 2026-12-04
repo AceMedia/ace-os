@@ -28,13 +28,13 @@ import signal
 import sys
 
 tool, source, destination = sys.argv[1:]
-copy2 = shutil.copy2
+copystat = shutil.copystat
 
 def copy_then_interrupt(*args, **kwargs):
-    copy2(*args, **kwargs)
+    copystat(*args, **kwargs)
     os.kill(os.getpid(), signal.SIGTERM)
 
-shutil.copy2 = copy_then_interrupt
+shutil.copystat = copy_then_interrupt
 sys.argv = [tool, "backup", "--source", source, "--destination", destination]
 runpy.run_path(tool, run_name="__main__")
 PYTEST

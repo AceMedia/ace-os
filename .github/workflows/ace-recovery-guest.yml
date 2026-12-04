@@ -1,0 +1,68 @@
+name: Ace Recovery disposable-drive QA
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  recovery:
+    strategy:
+      fail-fast: false
+      matrix:
+        filesystem: [ntfs, ext4]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      SOURCE_FS: ${{ matrix.filesystem }}
+    steps:
+      - name: Check out the requested revision
+        run: |
+          git init
+          git fetch --no-tags --depth=1 "https://github.com/$GITHUB_REPOSITORY.git" "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+      - name: Install Linux runner tools
+        run: |
+          apt_opts=(-o Acquire::Retries=2 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20)
+          sudo timeout 150s apt-get "${apt_opts[@]}" update
+          sudo timeout 180s apt-get "${apt_opts[@]}" install -y --no-install-recommends qemu-system-x86 ovmf xorriso squashfs-tools ntfs-3g e2fsprogs
+      - name: Build an isolated recovery guest
+        run: |
+          curl --fail --location --retry 3 --max-time 180 -o installer.iso https://github.com/AceMedia/ace-os/releases/download/network-installer-preview-3/Ace-installer-preview.iso
+          echo '8c493ec2d196ab75585487599c342f0e8569afa913b68cb6799146967453fd55  installer.iso' | sha256sum -c
+          mkdir images evidence
+          sudo bash scripts/build-quick-tools-vm.sh installer.iso images "$SOURCE_FS"
+      - name: Test browse, copy, verify and interrupt
+        run: |
+          firmware=/usr/share/OVMF
+          cp "$firmware/OVMF_VARS_4M.fd" images/vars.fd
+          accel=tcg
+          if [ -c /dev/kvm ]; then
+            sudo chgrp "$(id -gn)" /dev/kvm
+            sudo chmod g+rw /dev/kvm
+            accel=kvm
+          fi
+          qemu-system-x86_64 -machine "q35,accel=$accel" -display none -m 3072 -smp 2 -nic none \
+            -drive "if=pflash,format=raw,readonly=on,file=$firmware/OVMF_CODE_4M.fd" \
+            -drive if=pflash,format=raw,file=images/vars.fd -cdrom images/quick-tools.iso -boot d \
+            -drive if=virtio,format=raw,readonly=on,file=images/windows.img \
+            -drive if=virtio,format=raw,file=images/backup.img \
+            -fw_cfg name=opt/ace/test,string=disposable -serial file:evidence/serial.log \
+            >evidence/qemu.log 2>&1 &
+          guest=$!
+          trap 'kill "$guest" 2>/dev/null || :; wait "$guest" 2>/dev/null || :' EXIT
+          for _ in {1..120}; do
+            if grep -Fq 'PASS: browsing, copy, verification, corruption detection and unchanged source' evidence/serial.log; then
+              sha256sum -c images/source.sha256
+              exit 0
+            fi
+            kill -0 "$guest"
+            sleep 2
+          done
+          tail -80 evidence/serial.log
+          exit 1
+      - name: Save recovery evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: recovery-${{ matrix.filesystem }}
+          path: evidence/
+          if-no-files-found: ignore
