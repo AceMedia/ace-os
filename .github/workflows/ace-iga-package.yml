@@ -32,6 +32,9 @@ jobs:
         run: |
           sudo apt-get -o Acquire::Retries=2 update -qq
           sudo apt-get install -y --no-install-recommends xvfb xauth xdotool "$RUNNER_TEMP/iga-package/ace-iga.deb"
+          bundle=/opt/ace-os/iga/IGA/_internal
+          LD_LIBRARY_PATH="$bundle:$bundle/PyQt6/Qt6/lib" ldd "$bundle/PyQt6/Qt6/plugins/platforms/libqxcb.so"
+          export QT_DEBUG_PLUGINS=1
           export HOME=$(mktemp -d)
           printf '<title>Ace IGA package smoke</title><h1>IGA opened a local page</h1>' >"$HOME/check.html"
           python3 -m http.server 8177 --bind 127.0.0.1 --directory "$HOME" >"$RUNNER_TEMP/iga-http.log" 2>&1 &

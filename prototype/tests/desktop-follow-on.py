@@ -122,6 +122,9 @@ engine.responses = queue.SimpleQueue()
 engine.release_text = tk.StringVar(root)
 engine.release_available = tk.StringVar(root)
 engine.announced_release = ""
+engine.iga_text = tk.StringVar(root)
+engine.iga_available = ""
+engine.announced_iga = ""
 engine.update_actions = lambda: None
 for _ in range(2):
     engine.responses.put(("check-ace", None, None, (True, {"installed": "0.1.12", "available": "0.1.13"})))
