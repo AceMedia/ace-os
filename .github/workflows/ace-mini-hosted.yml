@@ -15,6 +15,10 @@ permissions:
   contents: read
 jobs:
   boot:
+    strategy:
+      fail-fast: false
+      matrix:
+        edition: [full, light, console]
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -37,6 +41,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           STAGING_RUN: ${{ inputs.staging_run }}
           RELEASE_TAG: ${{ inputs.release_tag }}
+          ACE_EDITION: ${{ matrix.edition }}
         run: |
           [[ "$STAGING_RUN" =~ ^[0-9]+$ && "$RELEASE_TAG" =~ ^[A-Za-z0-9][A-Za-z0-9._-]+$ ]]
           [[ "$(gh run view "$STAGING_RUN" --repo "$GITHUB_REPOSITORY" --json conclusion --jq .conclusion)" == success ]]
@@ -50,12 +55,12 @@ jobs:
             --max-time 180 --output "$work/mini.img" "$release/Ace-Network-Installer.img"
           expected=$(awk '$2 == "Ace-Network-Installer.img" {print $1}' manifest/SHA256SUMS)
           printf '%s  %s\n' "$expected" "$work/mini.img" | sha256sum -c -
-          python3 scripts/check-mini-boot.py "$work" "$PWD/hosted-mini-evidence/lite" light
+          python3 scripts/check-mini-boot.py "$work" "$PWD/hosted-mini-evidence/$ACE_EDITION" "$ACE_EDITION"
       - name: Save hosted boot evidence
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
-          name: ace-mini-hosted-evidence
+          name: ace-mini-hosted-evidence-${{ matrix.edition }}
           path: hosted-mini-evidence/
           if-no-files-found: ignore
           retention-days: 7
