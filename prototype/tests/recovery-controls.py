@@ -2,11 +2,18 @@
 import runpy
 from pathlib import Path
 import sys
+import time
 import tkinter as tk
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 tested = False
+
+
+def descendants(parent):
+    for child in parent.winfo_children():
+        yield child
+        yield from descendants(child)
 
 
 def fake_loop(root):
@@ -68,9 +75,19 @@ def fake_loop(root):
     update()
     assert not fields["source"]["values"]
     assert str(buttons["browse"]["state"]) == str(buttons["verify"]["state"]) == "disabled"
-    with patch.object(scope["diagnostics"], "open_diagnostics") as diagnostics_action:
-        scope["system_checks"].invoke()
-        diagnostics_action.assert_called_once_with(root)
+    scope["system_checks"].invoke()
+    diagnostics = next(widget for widget in root.winfo_children() if isinstance(widget, tk.Toplevel))
+    panel = next(widget for widget in descendants(diagnostics) if isinstance(widget, tk.Text))
+    deadline = time.monotonic() + 8
+    report = ""
+    while not report.strip() and time.monotonic() < deadline:
+        root.update()
+        report = panel.get("1.0", "end")
+        time.sleep(.05)
+    assert "Failed services" in report and "Detected drives" in report, report
+    assert panel.cget("state") == "disabled"
+    diagnostics.destroy()
+    assert root.winfo_exists()
     desktop = scope["desktop"]
     scope["busy"] = True
     scope["update_actions"]()
