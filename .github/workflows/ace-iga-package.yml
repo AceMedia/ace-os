@@ -20,8 +20,9 @@ on:
       native_gl_runtime:
         description: Compare the official bundle using selected runner runtime libraries
         type: choice
-        default: bundled
+        default: packaged
         options:
+          - packaged
           - bundled
           - cxx
           - gbm
@@ -73,7 +74,10 @@ jobs:
             done
             export LD_PRELOAD="$libdir/libX11.so.6:$libdir/libX11-xcb.so.1:$libdir/libxcb-glx.so.0"
           fi
-          if [[ "$ACE_IGA_NATIVE_GL_RUNTIME" != bundled ]]; then
+          export IGA_ENTRYPOINT=/opt/ace-os/iga/IGA/IGA
+          if [[ "$ACE_IGA_NATIVE_GL_RUNTIME" == packaged ]]; then
+            IGA_ENTRYPOINT=/opt/ace-os/iga/launch-iga
+          elif [[ "$ACE_IGA_NATIVE_GL_RUNTIME" != bundled ]]; then
             libdir=/usr/lib/x86_64-linux-gnu
             libraries=(libstdc++.so.6 libgcc_s.so.1)
             case "$ACE_IGA_NATIVE_GL_RUNTIME" in
@@ -100,7 +104,7 @@ jobs:
             echo "Untouched upstream Linux bundle failed its renderer check (exit $?)."
           fi
           smoke_status=0
-          timeout 45s env QT_QPA_PLATFORM=offscreen /opt/ace-os/iga/IGA/IGA --smoke-test || smoke_status=$?
+          timeout 45s env QT_QPA_PLATFORM=offscreen "$IGA_ENTRYPOINT" --smoke-test || smoke_status=$?
           echo "Packaged upstream renderer check exit: $smoke_status"
           printf '<title>Ace IGA package smoke</title><h1>IGA opened a local page</h1>' >"$HOME/check.html"
           python3 -m http.server 8177 --bind 127.0.0.1 --directory "$HOME" >"$RUNNER_TEMP/iga-http.log" 2>&1 &
@@ -111,7 +115,7 @@ jobs:
             openbox >"$RUNNER_TEMP/iga-window-manager.log" 2>&1 &
             wm=$!
             sleep 1
-            /opt/ace-os/iga/IGA/IGA "http://127.0.0.1:8177/check.html" >"$RUNNER_TEMP/iga-browser.log" 2>&1 &
+            "$IGA_ENTRYPOINT" "http://127.0.0.1:8177/check.html" >"$RUNNER_TEMP/iga-browser.log" 2>&1 &
             browser=$!
             trap "kill $browser $wm 2>/dev/null || true" EXIT
             window=$(timeout 45s xdotool search --sync --onlyvisible --name "^IGA Browser$" | head -1)

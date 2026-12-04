@@ -61,7 +61,8 @@ cat >"$scratch/opt/ace-os/iga/launch-iga" <<'LAUNCH'
 #!/bin/sh
 # Keep the official bundle intact while using the distro libraries Mesa loads.
 lib=/usr/lib/x86_64-linux-gnu
-exec env LD_PRELOAD="$lib/libstdc++.so.6:$lib/libgcc_s.so.1:$lib/libgbm.so.1:$lib/libffi.so.8:$lib/libzstd.so.1"     /opt/ace-os/iga/IGA/IGA "$@"
+runtime="$lib/libstdc++.so.6:$lib/libgcc_s.so.1:$lib/libgbm.so.1:$lib/libffi.so.8:$lib/libzstd.so.1"
+exec env LD_PRELOAD="$runtime" /opt/ace-os/iga/IGA/IGA "$@"
 LAUNCH
 chmod 755 "$scratch/opt/ace-os/iga/launch-iga"
 sed -e 's|^Exec=.*|Exec=/opt/ace-os/iga/launch-iga %u|' \
