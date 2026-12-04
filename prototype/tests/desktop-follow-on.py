@@ -69,6 +69,9 @@ assert '"0"' in configured and '"proton_experimental"' in configured
 assert '"123" { "name" "custom" }' in configured
 assert steam_setup.valve_default_config(configured) == configured
 assert steam_setup.valve_default_config(source[:-1]) == source[:-1]
+for unsupported in (source + '\n"unterminated', '#base "shared.vdf"\n' + source):
+    assert steam_setup.valve_default_config(unsupported) == unsupported
+
 no_mapping = '"InstallConfigStore" { "Software" { "Valve" { "Steam" { } } } }'
 assert '"CompatToolMapping"' in steam_setup.valve_default_config(no_mapping)
 with tempfile.TemporaryDirectory() as temp:

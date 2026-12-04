@@ -37,7 +37,16 @@ VALVE_DEFAULT = '\n\t"0"\n\t{\n\t\t"name" "proton_experimental"\n\t\t"config" ""
 
 def valve_default_config(source):
     """Add a global default in an existing Steam config without rewriting other keys."""
-    tokens = [token for token in VDF_TOKEN.finditer(source) if not token[0].startswith("//")]
+    tokens = []
+    cursor = 0
+    for token in VDF_TOKEN.finditer(source):
+        if source[cursor:token.start()].strip():
+            return source
+        cursor = token.end()
+        if not token[0].startswith("//"):
+            tokens.append(token)
+    if source[cursor:].strip():
+        return source
     stack = []
     steam_end = mapping_end = None
     chosen = False
