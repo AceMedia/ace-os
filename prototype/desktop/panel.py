@@ -113,13 +113,27 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
         menu.add_checkbutton(label="Auto-hide taskbar", variable=auto_hide,
                              command=lambda: preferences.update("autohide", auto_hide.get()))
         auto_hide.set(preferences.values["autohide"])
-        menu.tk_popup(event.x_root, event.y_root)
+        if event.type == tk.EventType.KeyPress:
+            control = event.widget
+            menu.update_idletasks()
+            x = min(control.winfo_rootx(), bar.winfo_screenwidth() - menu.winfo_reqwidth())
+            y = control.winfo_rooty() - menu.winfo_reqheight()
+            if y < 0:
+                y = control.winfo_rooty() + control.winfo_height()
+            menu.tk_popup(max(0, x), max(0, y))
+        else:
+            menu.tk_popup(event.x_root, event.y_root)
+        return "break"
+
+    def bind_context(control):
+        for sequence in ("<ButtonRelease-3>", "<Shift-F10>", "<Menu>"):
+            control.bind(sequence, context)
 
     auto_hide = tk.BooleanVar(master=bar)
     if preferences is not None:
-        bar.bind("<ButtonRelease-3>", context)
-        pixels.bind("<ButtonRelease-3>", context)
-        start.bind("<ButtonRelease-3>", context)
+        bind_context(bar)
+        bind_context(pixels)
+        bind_context(start)
     clock_group = tk.Frame(bar, bg=t.PANEL)
     clock_font = tkfont.Font(root=clock_group, family=t.BODY, size=-23)
     date_font = tkfont.Font(root=clock_group, family=t.PIXEL, size=-8)
@@ -169,9 +183,9 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
     if preferences is not None:
         grip = tk.Label(bar, text="⣿", font=(t.BODY, 12), bg=t.PANEL, fg=t.MUTED,
                         cursor="fleur", padx=9, pady=0)
-        grip.bind("<ButtonRelease-3>", context)
-        clock_group.bind("<ButtonRelease-3>", context)
-        clock.bind("<ButtonRelease-3>", context)
+        bind_context(grip)
+        bind_context(clock_group)
+        bind_context(clock)
         bar.ace_grip = grip
 
         def button(label, action=None):
@@ -186,7 +200,7 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
                     if pixel == "#":
                         image.put(t.INK, to=(3 * x + 2, 3 * y + 2, 3 * x + 5, 3 * y + 5))
             control.configure(image=image, width=36)
-            control.bind("<ButtonRelease-3>", context)
+            bind_context(control)
             control.image = image
             return control
 
@@ -203,7 +217,7 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
         switcher(root, windows, desktop)
         tasks = tk.Frame(bar, bg=t.PANEL)
         taskbar(tasks, context, preferences, desktop.ace_status)
-        tasks.bind("<ButtonRelease-3>", context)
+        bind_context(tasks)
 
         notice = shortcut("Notices", (
             "...##...", "..#..#..", "..#..#..", "..#..#..",
@@ -222,13 +236,13 @@ def build(root, toggle, show_desktop, desktop, open_task_manager=None):
         theme_icon = ThemeIcon(theme_button, t.mode)
         theme_button.configure(image=theme_icon.image, width=36,
                                command=lambda: preferences.switch_theme(theme_button))
-        theme_button.bind("<ButtonRelease-3>", context)
+        bind_context(theme_button)
         desktop.ace_status.trace_add("write", lambda *_: notes.appendleft(desktop.ace_status.get()))
 
     dividers = [tk.Frame(bar, bd=0, highlightthickness=0) for _ in actions]
     if preferences is not None:
         for divider in dividers:
-            divider.bind("<ButtonRelease-3>", context)
+            bind_context(divider)
     previous = None
 
     def arrange(edge):
