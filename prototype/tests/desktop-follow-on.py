@@ -62,10 +62,19 @@ with tempfile.TemporaryDirectory() as temp:
     with patch.object(steam_setup, "client_root", return_value=steam), \
             patch.dict(ge.__globals__, {"download": supply}), \
             patch.object(gaming["platform"], "machine", return_value="x86_64"):
-        ge()
-        ge()
-    assert len(transfers) == 1
-    assert (steam / "compatibilitytools.d" / gaming["GE"] / "compatibilitytool.vdf").is_file()
+        if hasattr(tarfile, "data_filter"):
+            ge()
+            ge()
+            assert len(transfers) == 1
+            assert (steam / "compatibilitytools.d" / gaming["GE"] / "compatibilitytool.vdf").is_file()
+        else:
+            try:
+                ge()
+            except ValueError as error:
+                assert "filtered archive extraction" in str(error)
+            else:
+                raise AssertionError("GE-Proton setup must require filtered archive extraction")
+            assert not transfers and not steam.exists()
 
 source = '''"InstallConfigStore" { "Software" { "Valve" { "Steam" {
     "CompatToolMapping" { "123" { "name" "custom" } }

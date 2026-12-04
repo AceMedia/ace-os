@@ -38,10 +38,12 @@ def install_ge():
         raise ValueError("This GE-Proton download targets x86-64.")
     steam = client_root()
     tools = steam / "compatibilitytools.d"
-    tools.mkdir(parents=True, exist_ok=True)
     target = tools / GE
     if (target / "compatibilitytool.vdf").is_file():
         return
+    if not hasattr(tarfile, "data_filter"):
+        raise ValueError("GE-Proton setup needs a Python security update that adds filtered archive extraction.")
+    tools.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=tools) as folder:
         scratch = Path(folder)
         archive = scratch / "download.tar.gz"
