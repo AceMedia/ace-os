@@ -574,8 +574,9 @@ with tempfile.TemporaryDirectory(prefix="ace-install-qa-") as tmp:
                         "/usr/lib/x86_64-linux-gnu/" + library for library in
                         ("libstdc++.so.6", "libgcc_s.so.1", "libgbm.so.1", "libffi.so.8", "libzstd.so.1")) + " ",
                 }.get(os.environ.get("ACE_QA_IGA_RENDERING"), "")
+                command = "/opt/ace-os/iga/IGA/IGA" if graphics else "gio launch /usr/share/applications/ninja.acemedia.iga.desktop"
                 updated.type(f"DISPLAY=:0 LIBGL_DEBUG=verbose {graphics}"
-                             "/opt/ace-os/iga/IGA/IGA http://10.0.2.2:8088/iga-check.html "
+                             f"{command} http://10.0.2.2:8088/iga-check.html "
                              ">/tmp/ace-iga-qa.log 2>&1 &")
                 updated.key("ret")
                 updated.key("ctrl+alt+f7")
