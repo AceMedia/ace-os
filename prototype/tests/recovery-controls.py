@@ -43,6 +43,17 @@ def fake_loop(root):
     fields["source"].current(0)
     scope["select_drive"](type("Event", (), {"widget": fields["source"]})())
     assert str(buttons["browse"]["state"]) == str(buttons["backup"]["state"]) == "normal"
+    queue.put(("browse", "/dev/fixture1", True,
+               '"Photos/Family 2024.jpg"\n"Notes/Repairs.txt"'))
+    update()
+    assert scope["listing"].get(0, "end") == ("Photos/Family 2024.jpg", "Notes/Repairs.txt")
+    scope["query"].set("PHOTOS 2024")
+    assert scope["listing"].get(0, "end") == ("Photos/Family 2024.jpg",)
+    assert scope["count"].get() == "1 of 2 files"
+    scope["query"].set("unknown")
+    assert scope["listing"].size() == 0
+    scope["select_drive"](type("Event", (), {"widget": fields["source"]})())
+    assert not scope["paths"]
     same_disk = dict(path="/dev/fixture", fstype=None, ro=False, type="disk", mountpoints=[],
                      children=[disk("/dev/fixture1", "ntfs", True), disk("/dev/fixture2", "ext4")])
     reply([same_disk])

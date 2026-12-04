@@ -43,9 +43,18 @@ status = tk.StringVar(value="Detecting drives…")
 status_label = tk.Label(frame, textvariable=status, bg=BG, fg=ORANGE,
                         font=(FONT, 14), justify="left")
 status_label.pack(anchor="w")
+filter_row = tk.Frame(frame, bg=BG)
+tk.Label(filter_row, text="Filter paths", bg=BG, fg=INK).pack(side="left", padx=(0, 8))
+count = tk.StringVar()
+tk.Label(filter_row, textvariable=count, bg=BG, fg=t.MUTED).pack(side="right", padx=(12, 0))
+query = tk.StringVar()
+search = ttk.Entry(filter_row, textvariable=query)
+search.pack(side="left", fill="x", expand=True)
+paths = ()
 list_area = tk.Frame(frame, bg=BG)
 list_area.pack(fill="both", expand=True, pady=(8, 0))
-listing = tk.Listbox(list_area, bg=PANEL, fg=INK, font=("DejaVu Sans Mono", 12),
+listed_paths = tk.Variable(value=())
+listing = tk.Listbox(list_area, listvariable=listed_paths, bg=PANEL, fg=INK, font=("DejaVu Sans Mono", 12),
                      height=3, width=1, relief="flat", borderwidth=0, exportselection=False)
 vertical = ttk.Scrollbar(list_area, command=listing.yview)
 vertical.pack(side="right", fill="y")
@@ -56,6 +65,23 @@ listing.pack(fill="both", expand=True)
 responses = queue.Queue()
 buttons = {}
 busy = False
+
+
+def filter_paths(*_):
+    terms = query.get().casefold().split()
+    matches = tuple(path for path, folded in paths if all(term in folded for term in terms))
+    listed_paths.set(matches)
+    count.set(f"{len(matches):,} of {len(paths):,} files")
+
+
+def clear_paths():
+    global paths
+    paths = ()
+    filter_row.pack_forget()
+    listed_paths.set(())
+
+
+query.trace_add("write", filter_paths)
 
 
 def update_actions():
@@ -92,8 +118,8 @@ def execute(action):
     if action in ("browse", "backup") and source_type.lower() == "bitlocker":
         status.set("Blocked: locked BitLocker volume. Files are unavailable.")
         return
-    if action == "check":
-        listing.delete(0, "end")
+    if action in {"devices", "check", "browse"}:
+        clear_paths()
     busy = True
     update_actions()
     status.set({"browse": "Reading source…", "backup": "Copying and checking files…",
@@ -123,7 +149,7 @@ def flatten(devices, owner=None):
 
 
 def receive():
-    global busy
+    global busy, paths
     if not responses.empty():
         action, requested_source, ok, output = responses.get()
         busy = False
@@ -174,10 +200,11 @@ def receive():
             else:
                 status.set("Read-only filesystem check passed." if ok else "The check reported an issue. See the output below.")
         elif ok and action == "browse":
-            listing.delete(0, "end")
-            for line in output.splitlines():
-                listing.insert("end", json.loads(line))
-            status.set(f"{listing.size()} files · source mounted read-only for browsing")
+            files = tuple(json.loads(line) for line in output.splitlines())
+            paths = tuple((path, path.casefold()) for path in files)
+            filter_row.pack(fill="x", before=list_area, pady=(8, 0))
+            query.set("")
+            status.set("Browse finished. The source was mounted read-only.")
         else:
             status.set(output.strip() or "Operation failed.")
         update_actions()
@@ -256,7 +283,7 @@ def show_drive_help():
 
 def select_drive(event):
     if event.widget is fields["source"]:
-        listing.delete(0, "end")
+        clear_paths()
     show_drive_help()
     update_actions()
 
