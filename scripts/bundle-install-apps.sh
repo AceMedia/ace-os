@@ -18,14 +18,14 @@ fi
 bash "$scripts/package-iga-release.sh" "$iga_release" "$out/iga/ace-iga.deb"
 install -m644 "$iga_release/iga-release.json" "$out/iga/"
 for app in galculator mousepad ristretto firefox-esr iga nexus blender freecad kdenlive audacity vlc mpv; do
-    packages_requested=("$app")
+    request=(install "$app")
     if [[ $app == iga ]]; then
-        read -ra packages_requested <<<"$(dpkg-deb -f "$out/iga/ace-iga.deb" Depends | tr -d ,)"
+        request=(satisfy "$(dpkg-deb -f "$out/iga/ace-iga.deb" Depends)")
     elif [[ $app == nexus ]]; then
-        packages_requested=(libnss3)
+        request=(install libnss3)
     fi
     chroot "$root" apt-get clean
-    chroot "$root" apt-get -y --download-only --no-install-recommends install "${packages_requested[@]}"
+    chroot "$root" apt-get -y --download-only --no-install-recommends "${request[@]}"
     mkdir -p "$out/$app"
     packages=("$root"/var/cache/apt/archives/*.deb)
     if [[ -f "${packages[0]}" ]]; then

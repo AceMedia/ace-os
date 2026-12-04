@@ -83,7 +83,8 @@ if [[ ${ACE_QA_IGA_OFFLINE:-false} == true ]]; then
     sudo cp -L /etc/resolv.conf root/etc/resolv.conf
     sudo chroot root apt-get -o APT::Update::Error-Mode=any update
     sudo chroot root apt-get -y clean
-    sudo chroot root apt-get -y --download-only --no-install-recommends install /opt/ace-os/install/apps/iga/ace-iga.deb
+    iga_dependencies=$(dpkg-deb -f "$work/iga.deb" Depends)
+    sudo chroot root apt-get -y --download-only --no-install-recommends satisfy "$iga_dependencies"
     for package_file in root/var/cache/apt/archives/*.deb; do
         [[ ! -f "$package_file" ]] || sudo cp "$package_file" "$bundle/"
     done
