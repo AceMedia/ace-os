@@ -32,19 +32,10 @@ truncate -s 4G sd.img
 password=$(openssl rand -hex 8)
 printf 'aceqa:%s\n' "$(printf '%s\n' "$password" | openssl passwd -6 -stdin)" >userconf.txt
 mcopy -i "sd.img@@$offset" userconf.txt ::/userconf.txt
-touch ssh
-mcopy -i "sd.img@@$offset" ssh ::/ssh
-port=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])')
-cat >askpass <<'ASKPASS'
-#!/bin/sh
-printf '%s\n' "$ACE_QA_PASSWORD"
-ASKPASS
-chmod 700 askpass
-# The guest uses a restricted USB network for host-loopback login only. Skip
-# unrelated online and EEPROM waits without disabling normal first-boot setup.
+# Use the emulated UART for login so an emulated network is unnecessary.
 offline="systemd.mask=NetworkManager-wait-online.service systemd.mask=systemd-networkd-wait-online.service systemd.mask=rpi-eeprom-update.service"
-qemu-system-aarch64 -M raspi4b -display none -monitor none -qmp "unix:$work/display-monitor,server=on,wait=off" -nic none -usb -device usb-net,netdev=qa -netdev "user,id=qa,restrict=on,hostfwd=tcp:127.0.0.1:$port-:22" -d cpu_reset -D "$evidence/reset.log" \
-    -serial "file:$evidence/boot.serial" -serial "file:$evidence/aux.serial" -kernel kernel -dtb bcm2711-rpi-4-b.dtb -initrd initramfs8 \
+qemu-system-aarch64 -M raspi4b -display none -monitor none -qmp "unix:$work/display-monitor,server=on,wait=off" -nic none -d cpu_reset -D "$evidence/reset.log" \
+    -chardev "socket,id=uart,path=$work/login-uart,server=on,wait=off,logfile=$evidence/boot.serial" -serial chardev:uart -serial "file:$evidence/aux.serial" -kernel kernel -dtb bcm2711-rpi-4-b.dtb -initrd initramfs8 \
     -append "earlycon=pl011,mmio32,0xfe201000 console=tty1 console=ttyAMA1,115200 root=$root rootfstype=ext4 rootwait rw $offline" \
     -drive if=sd,format=raw,file=sd.img >"$evidence/qemu.log" 2>&1 &
 guest=$!
@@ -88,17 +79,46 @@ for attempt in {1..120}; do
                grep -aEq 'Finished .*userconfig[.]service' "$evidence/boot.serial"; then
                 cp "$evidence/console.ppm" "$evidence/login.ppm"
                 echo 'Pi 4 direct kernel boot reached the Ace framebuffer sign-in prompt.'
-                phase=ssh
+                phase=uart
             fi
-            if [[ "$phase" == ssh ]] &&
-               ACE_QA_PASSWORD="$password" SSH_ASKPASS="$work/askpass" SSH_ASKPASS_REQUIRE=force \
-               timeout 12 ssh -F /dev/null -p "$port" -o ConnectTimeout=4 -o NumberOfPasswordPrompts=1 \
-                   -o UserKnownHostsFile="$work/known_hosts" -o StrictHostKeyChecking=accept-new \
-                   -o PreferredAuthentications=password -o PubkeyAuthentication=no \
-                   aceqa@127.0.0.1 'id -un; id -u' </dev/null >"$evidence/account.txt" 2>"$evidence/ssh.log" &&
-               grep -Fxq aceqa "$evidence/account.txt" && grep -Fxq 1000 "$evidence/account.txt"; then
+            if [[ "$phase" == uart ]] &&
+               ACE_QA_PASSWORD="$password" python3 - "$work/login-uart" >"$evidence/account.txt" <<'LOGIN'
+import os
+import socket
+import sys
+import time
+
+with socket.socket(socket.AF_UNIX) as uart:
+    uart.connect(sys.argv[1])
+
+    def wait_for(marker, seconds):
+        deadline = time.monotonic() + seconds
+        received = b""
+        while remaining := deadline - time.monotonic():
+            if remaining <= 0:
+                break
+            uart.settimeout(remaining)
+            chunk = uart.recv(4096)
+            if not chunk:
+                break
+            received = (received + chunk)[-16384:]
+            if marker in received:
+                return
+        raise TimeoutError(f"Missing serial marker {marker!r}")
+
+    uart.sendall(b"\r")
+    wait_for(b"login:", 15)
+    uart.sendall(b"aceqa\r")
+    wait_for(b"Password:", 15)
+    uart.sendall(os.environ["ACE_QA_PASSWORD"].encode() + b"\r")
+    time.sleep(4)
+    uart.sendall(b'test "$(id -un):$(id -u)" = aceqa:1000 && printf "ACE-QA-%s\\n" VERIFIED\r')
+    wait_for(b"ACE-QA-VERIFIED", 20)
+    print("aceqa:1000")
+LOGIN
+            then
                 unset password
-                echo 'Pi 4 first-boot standard account authenticated over VM-only SSH.'
+                echo 'Pi 4 first-boot standard account authenticated over the emulated UART.'
                 exit 0
             fi
         fi
