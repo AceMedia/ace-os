@@ -19,11 +19,11 @@ CHECKS = (
 
 def report():
     checks = CHECKS
-    if Path("/run/live/medium").is_mount():
+    live_media = Path("/run/live/medium").is_mount()
+    if live_media:
         checks += (
             ("Live root and backing mounts", ("findmnt", "-t", "overlay,squashfs,iso9660,udf",
                                              "-o", "TARGET,SOURCE,FSTYPE,OPTIONS")),
-            ("Loop backing files", ("losetup", "--list", "--output", "NAME,BACK-FILE")),
         )
     lines = []
     for title, command in checks:
@@ -40,6 +40,15 @@ def report():
         except (OSError, subprocess.TimeoutExpired) as error:
             lines.append(f"Unavailable: {error}")
         lines.append("")
+    if live_media:
+        lines.append("Loop backing files")
+        backing_files = []
+        for path in sorted(Path("/sys/block").glob("loop*/loop/backing_file")):
+            try:
+                backing_files.append(f"{path.parents[1].name}: {path.read_text().strip()}")
+            except OSError:
+                continue
+        lines.extend(backing_files or ["No readable loop backing files."])
     return "\n".join(lines)
 
 
