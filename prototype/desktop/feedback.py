@@ -81,9 +81,15 @@ def issue_body(attempt, expected, actual, details="", game_log="", game_context=
 def log_tail(path):
     with path.open("rb") as stream:
         size = stream.seek(0, os.SEEK_END)
-        stream.seek(max(0, size - LOG_BYTES))
+        offset = max(0, size - LOG_BYTES)
+        if offset:
+            stream.seek(offset - 1)
+            starts_midline = stream.read(1) != b"\n"
+        else:
+            starts_midline = False
+            stream.seek(0)
         text = stream.read(LOG_BYTES).decode("utf-8", errors="replace")
-    if size > LOG_BYTES and "\n" in text:
+    if starts_midline:
         text = text.partition("\n")[2]
     return "".join(char for char in text if char.isprintable() or char in "\n\t")
 
