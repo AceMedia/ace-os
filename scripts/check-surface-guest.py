@@ -456,6 +456,22 @@ with tempfile.TemporaryDirectory(prefix="ace-install-qa-") as tmp:
                 shutil.copyfile(updated.screenshot, trace / f"desktop-switch-{mode}.png")
                 print(f"Taskbar click switched native title bar and panel to {mode}.", flush=True)
 
+            if os.environ.get("ACE_QA_MEDIA") == "true":
+                updated.console_sign_in()
+                updated.type("sudo -n apt-get install -y --no-install-recommends ace-os-media && "
+                             "sudo -n sh -c 'echo ACE-MEDIA-PACKAGE-READY >/dev/ttyS0'")
+                updated.key("ret")
+                updated.wait_serial("ACE-MEDIA-PACKAGE-READY", 360)
+                for mode in ("dark", "light"):
+                    updated.type(f"DISPLAY=:0 /usr/bin/ace-media --theme {mode} &")
+                    updated.key("ret")
+                    updated.key("ctrl+alt+f7")
+                    updated.wait_screen("Ace Media Player", 75)
+                    shutil.copyfile(updated.screenshot, trace / f"media-{mode}.png")
+                    updated.key("alt+f4")
+                    if mode == "dark":
+                        updated.key("ctrl+alt+f3")
+
         finally:
             updated.done()
 

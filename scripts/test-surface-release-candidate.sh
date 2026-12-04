@@ -59,7 +59,12 @@ test "$(dpkg-deb -f "$work/baseline.deb" Version)" = "$baseline"
 bash "$repo/scripts/package-ace-desktop.sh" "$candidate" "$work/desktop.deb"
 mkdir "$work/channel"
 bash "$repo/scripts/publish-ace-channel.sh" "$work/channel/baseline" "$key" "$work/baseline.deb"
-bash "$repo/scripts/publish-ace-channel.sh" "$work/channel/candidate" "$key" "$work/desktop.deb"
+extras=()
+if [[ ${ACE_QA_MEDIA:-false} == true ]]; then
+    bash "$repo/scripts/package-ace-media.sh" 0.1.0 "$work/media.deb"
+    extras+=("$work/media.deb")
+fi
+bash "$repo/scripts/publish-ace-channel.sh" "$work/channel/candidate" "$key" "$work/desktop.deb" "${extras[@]}"
 # Serve the same candidate with damaged signed metadata from its own URL.
 cp -al "$work/channel/candidate" "$work/channel/tampered"
 tampered="$work/channel/tampered/dists/preview"
