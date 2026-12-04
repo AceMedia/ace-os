@@ -35,8 +35,16 @@ def physical_confirmation(parent, disk, profile, apps):
     line(f"{disk['path']} · {disk['identity']}")
     partitions = disk.get("partitions", [])
     if partitions:
-        listing = tk.Text(body, width=40, height=min(3, len(partitions)), wrap="word")
-        listing.pack(fill="x")
+        line(f"Existing partitions ({len(partitions)})")
+        review = tk.Frame(body, bg=t.LINE, padx=1, pady=1)
+        review.pack(fill="x", pady=(3, 6))
+        listing = tk.Text(review, width=40, height=min(3, len(partitions)), wrap="word",
+                          bg=t.BG, fg=t.INK, relief="flat", borderwidth=0,
+                          highlightthickness=0, padx=8, pady=4, takefocus=True)
+        scroll = ttk.Scrollbar(review, orient="vertical", command=listing.yview)
+        listing.configure(yscrollcommand=scroll.set)
+        scroll.pack(side="right", fill="y")
+        listing.pack(side="left", fill="both", expand=True)
         for part in partitions:
             listing.insert("end", f"{part['device']}  {part['size_bytes']/1024**3:,.2f} GiB  "
                            f"{part.get('fstype') or 'unknown filesystem'}  {part.get('label') or ''}\n")
