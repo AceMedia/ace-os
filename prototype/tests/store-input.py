@@ -143,6 +143,14 @@ with patch.object(store.Path, "is_socket", return_value=True), \
     request.assert_called_once_with("refresh-catalogue", "")
     assert refresh.instate(["!disabled"])
     assert plan.call_count == 2
+    view.geometry("350x500")
+    wait_ms(200)
+    search = next(w for w in descend(view) if isinstance(w, ttk.Entry))
+    assert search.winfo_width() >= 150
+    for title in ("REFRESH CATALOGUE", "VIVALDI DOWNLOAD"):
+        control = next(w for w in descend(view) if isinstance(w, ttk.Button) and w["text"] == title)
+        assert control.winfo_ismapped()
+        assert control.winfo_rootx() + control.winfo_width() <= view.winfo_rootx() + view.winfo_width()
     view.destroy()
     wait_ms(450)
 root.destroy()

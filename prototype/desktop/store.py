@@ -70,11 +70,14 @@ def open_store(parent):
     filters.pack(fill="x")
     query = tk.StringVar()
     category = tk.StringVar(value="All apps")
-    tk.Label(filters, text="Search apps", bg=t.BG, fg=t.INK).pack(side="left", padx=(8, 6))
+    filters.columnconfigure(1, weight=1)
+    search_label = tk.Label(filters, text="Search apps", bg=t.BG, fg=t.INK)
+    search_label.grid(row=0, column=0, padx=(8, 6))
     search = ttk.Entry(filters, textvariable=query)
-    search.pack(side="left", fill="x", expand=True)
-    ttk.Combobox(filters, textvariable=category, values=("All apps", "Installed apps", *BROWSE),
-                 state="readonly", width=15).pack(side="left", padx=8)
+    search.grid(row=0, column=1, sticky="ew")
+    category_picker = ttk.Combobox(filters, textvariable=category,
+                                   values=("All apps", "Installed apps", *BROWSE),
+                                   state="readonly", width=15)
     package_service = Path("/run/ace-store.sock").is_socket()
     status = tk.StringVar(value="" if package_service else
                           "Start the persistent desktop or installed VM to manage apps.")
@@ -208,9 +211,16 @@ def open_store(parent):
     catalogue_actions = tk.Frame(frame, bg=t.BG, padx=8)
     catalogue_actions.pack(fill="x", pady=(0, 6))
     catalogue_button = t.secondary_button(catalogue_actions, text="Refresh catalogue", command=refresh_catalogue)
-    catalogue_button.pack(side="left", padx=(0, 8))
-    t.secondary_button(catalogue_actions, text="Vivaldi Browser · Official download",
-                       command=open_vivaldi).pack(side="left")
+    catalogue_button.grid(row=0, column=0, sticky="w", padx=(0, 8))
+    vivaldi = t.secondary_button(catalogue_actions, text="Vivaldi download", command=open_vivaldi)
+    vivaldi.grid(row=0, column=1, sticky="w")
+
+    def arrange_catalogue(event):
+        together = event.width >= catalogue_button.winfo_reqwidth() + vivaldi.winfo_reqwidth() + 24
+        vivaldi.grid_configure(row=0 if together else 1, column=1 if together else 0,
+                               pady=(0 if together else 4, 0))
+
+    catalogue_actions.bind("<Configure>", arrange_catalogue)
     viewport = tk.Frame(frame, bg=t.BG)
     viewport.pack(fill="both", expand=True)
     canvas = tk.Canvas(viewport, bg=t.BG, highlightthickness=0)
@@ -246,7 +256,19 @@ def open_store(parent):
         category.set("All apps")
         clear_search()
 
-    t.secondary_button(filters, text="Reset", command=reset_filters).pack(side="right", padx=(0, 8))
+    reset_button = t.secondary_button(filters, text="Reset", command=reset_filters)
+    category_picker.grid(row=0, column=2, padx=8, sticky="ew")
+    reset_button.grid(row=0, column=3, padx=(0, 8), sticky="e")
+
+    def arrange_filters(event):
+        fixed = sum(widget.winfo_reqwidth() for widget in (search_label, category_picker, reset_button))
+        together = event.width >= fixed + 160
+        search.grid_configure(columnspan=1 if together else 3, padx=(0, 0 if together else 8))
+        category_picker.grid_configure(row=0 if together else 1, column=2 if together else 0,
+                                       columnspan=1 if together else 3, pady=(0 if together else 4, 0))
+        reset_button.grid_configure(row=0 if together else 1, pady=(0 if together else 4, 0))
+
+    filters.bind("<Configure>", arrange_filters)
 
     cards = {}
     card_metadata = {}
