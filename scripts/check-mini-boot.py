@@ -97,8 +97,15 @@ def session(boot_args, phase):
                     result = ""
                     while time.monotonic() < until:
                         call("screendump", filename=str(shot), format="png")
-                        result = subprocess.check_output(["tesseract", str(shot), "stdout", "--psm", layout],
-                                                         text=True, stderr=subprocess.DEVNULL, timeout=15)
+                        try:
+                            result = subprocess.check_output(
+                                ["tesseract", str(shot), "stdout", "--psm", layout],
+                                text=True, stderr=subprocess.DEVNULL,
+                                env={**os.environ, "OMP_THREAD_LIMIT": "1"},
+                                timeout=min(15, max(0.1, until - time.monotonic())),
+                            )
+                        except subprocess.TimeoutExpired:
+                            continue
                         visible_text = " ".join(result.casefold().split())
                         match = next((label for label in labels if label in visible_text), None)
                         if match:
