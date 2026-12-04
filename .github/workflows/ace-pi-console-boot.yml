@@ -17,14 +17,25 @@ jobs:
         run: |
           sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=20 update
           sudo apt-get install -y --no-install-recommends qemu-system-arm qemu-utils mtools fdisk udev xz-utils device-tree-compiler
-      - name: Build and boot the pinned Pi 4 image
+      - name: Download the pinned Pi 4 base
+        timeout-minutes: 6
         run: |
           mkdir evidence
           curl --fail --location --retry 2 --max-time 240 -o base.img.xz https://downloads.raspberrypi.com/raspios_lite_arm64/images/raspios_lite_arm64-2026-12-03/2026-12-03-raspios-trixie-arm64-lite.img.xz
+      - name: Build the pinned Pi 4 image
+        timeout-minutes: 4
+        run: |
           sudo scripts/build-pi-console-preview.sh base.img.xz pi-4b output
           cp output/{manifest.json,SHA256SUMS,build.txt,packages.tsv} evidence/
-          bash scripts/check-pi-console-boot.sh output/Ace-Console-pi-4b.img evidence
-          (cd output && sha256sum -c SHA256SUMS)
+      - name: Boot the Pi 4 Console image
+        timeout-minutes: 6
+        run: bash scripts/check-pi-console-boot.sh output/Ace-Console-pi-4b.img evidence
+      - name: Verify the original image after the VM
+        if: always() && hashFiles('output/SHA256SUMS') != ''
+        timeout-minutes: 3
+        run: |
+          cd output
+          sha256sum -c SHA256SUMS | tee ../evidence/checksum-readback.log
       - name: Save direct kernel boot evidence
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
