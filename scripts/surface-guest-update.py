@@ -37,6 +37,10 @@ def run():
     from desktop import release_channel
 
     if mode == ["media"]:
+        ok, plan = release_channel.manage_media()
+        if not ok or plan["size"] <= 0 or plan["installs"] < 1:
+            raise RuntimeError(f"Invalid Ace Media download plan: {plan!r}")
+        report(f"ACE MEDIA DOWNLOAD PLAN: {plan}")
         ok, details = release_channel.manage_media(install=True)
         if not ok:
             raise RuntimeError(details)
