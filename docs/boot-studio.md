@@ -32,6 +32,18 @@ Use `pi-5b` and a different output directory for a Pi 5B. Keep `manifest.json` b
 
 I keep the Pi preview separate from uConsole and x64. The uConsole needs its own carrier and display overlays. Physical boot and first sign-in on either Pi still need a device test. [Upstream 64-bit Lite download](https://www.raspberrypi.com/software/operating-systems/#raspberry-pi-os-64-bit)
 
+## Raspberry Pi Full and Lite previews
+
+On a native ARM64 build host, start with a Pi Console preview and its SHA-256. The graphical builder expands a disposable image file, installs the Ace desktop and LightDM through the image's Debian and Raspberry Pi repositories, and keeps the Raspberry Pi first-account service.
+
+    sudo scripts/build-pi-graphical-preview.sh \
+        "$PI_OUTPUT/Ace-Console-pi-5b.img" "$(cut -d ' ' -f 1 "$PI_OUTPUT/SHA256SUMS")" \
+        light "$HOME/ace-pi5-lite"
+
+Set `PI_OUTPUT` to the Console build directory. Pass `full` for the full desktop and choose a new output directory. Open the resulting manifest under **Raspberry Pi** in Boot Studio. The package list records which repository versions the build installed.
+
+I verified the Pi 5 Full and Lite checksums and board layouts. I also started the Lite launcher as the first user directly from the built root filesystem with a private X display. The Pi firmware, graphics, sign-in and attached peripherals still need a physical boot.
+
 ## uConsole CM5 build track
 
 I identified the test handheld as a Compute Module 5 Lite running Debian 13 with the ClockworkPi carrier overlay. The Pi 5B Console preview uses Raspberry Pi kernel 6.18.65. For a shared Pi OS base, I am evaluating the pinned [uConsole CM5 overlay and DKMS sources](https://github.com/yota9/uconsole-cm5/tree/bf7a0ab55654c96b74d013520e1196d39f66391a). The maintainer reported a stock Pi OS test on 6.18.34. I built all nine modules against the exact 6.18.65 BCM2712 headers inside a disposable copy of the preview root filesystem. All nine reported matching AArch64 kernel version metadata. After indexing the modules with depmod, modprobe's dependency check resolved each carrier driver against the preview's stock module tree.
