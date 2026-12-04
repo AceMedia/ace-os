@@ -2,12 +2,13 @@
 import argparse
 import hashlib
 import json
+import os
 import re
 import tempfile
 from pathlib import Path
 from urllib.request import Request, urlopen
 
-FEED = "https://api.github.com/repos/AceMedia/iga-browser/releases?per_page=30"
+FEED = "https://api.github.com/repos/AceMedia/iga-browser/releases"
 RELEASES = "https://github.com/AceMedia/iga-browser/releases"
 LINUX = "IGA-linux-x64.tar.gz"
 WINDOWS = "IGA-Setup-windows-x64.exe"
@@ -45,12 +46,19 @@ def main():
     parser.add_argument("directory", type=Path, help="Directory for the verified archive and manifest")
     parser.add_argument("--tag", help="Rebuild from a specific published release")
     options = parser.parse_args()
-    request = Request(FEED, headers={"User-Agent": "Ace-OS-image-builder", "Accept": "application/vnd.github+json"})
-    with urlopen(request, timeout=30) as response:
+    headers = {"User-Agent": "Ace-OS-image-builder", "Accept": "application/vnd.github+json"}
+    token = os.environ.get("GH_TOKEN")
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    if options.tag and not TAG.fullmatch(options.tag):
+        parser.error("Use a published IGA release tag, such as v0.1.0-preview.24.")
+    url = f"{FEED}/tags/{options.tag}" if options.tag else f"{FEED}?per_page=30"
+    with urlopen(Request(url, headers=headers), timeout=30) as response:
         raw = response.read(2_000_001)
     if len(raw) > 2_000_000:
         raise ValueError("IGA release metadata exceeded the response limit.")
-    tag, url, digest, size = select_release(json.loads(raw), options.tag)
+    entries = json.loads(raw)
+    tag, url, digest, size = select_release([entries] if options.tag else entries, options.tag)
     with tempfile.TemporaryDirectory(dir=options.directory) as directory:
         archive = Path(directory) / LINUX
         hasher = hashlib.sha256()

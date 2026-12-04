@@ -20,6 +20,7 @@ jobs:
           git checkout --detach FETCH_HEAD
       - name: Package the verified Linux release
         env:
+          GH_TOKEN: ${{ github.token }}
           IGA_TAG: ${{ inputs.tag }}
         run: |
           mkdir -p "$RUNNER_TEMP/iga-source" "$RUNNER_TEMP/iga-package"
