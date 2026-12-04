@@ -19,7 +19,7 @@ disk = dict(path="/dev/test-disk", size=128_000_000_000, model="Fixture SSD",
             serial="QA", identity="fixture-identity", has_partitions=True, windows_possible=True,
             partitions=[dict(device="/dev/test-disk1",size_bytes=16_000_000_000,fstype="ntfs",label="Windows")])
 disk["partitions"].extend(
-    dict(device=f"/dev/test-disk{i}", size_bytes=1_000_000_000, fstype="fat32", label=f"Recovery {i}")
+    dict(device=f"/dev/test-disk{i}", size_bytes=1_000_000_000, fstype="", role="Windows recovery")
     for i in range(2, 6)
 )
 tiny = {**disk, "path": "/dev/fixture-small", "model": "Small fixture", "size": 64 * 1024**2}
@@ -98,7 +98,10 @@ def check(root):
         assert disk['identity'] in labels and 'Windows' in labels and 'erased' in labels
         assert "128 MiB FAT32" in labels and "ext4" in labels
         existing = next(x for x in elements if isinstance(x,tk.Text))
-        assert "/dev/test-disk1" in existing.get("1.0","end") and "ntfs" in existing.get("1.0","end")
+        entries = existing.get("1.0", "end").splitlines()
+        assert "/dev/test-disk1" in entries[0] and "ntfs" in entries[0]
+        assert "/dev/test-disk2" in entries[1] and "Windows recovery" in entries[1]
+        assert "unknown filesystem" in entries[1]
         assert "Existing partitions (5)" in labels
         scroll = next(x for x in elements if isinstance(x, ttk.Scrollbar))
         dialog.update()
