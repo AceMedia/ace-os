@@ -94,7 +94,7 @@ def session(boot_args, phase):
                         if phrase in " ".join(result.casefold().split()):
                             print(f"Visible: {phrase}", flush=True)
                             return
-                        time.sleep(.15 if phrase.startswith("start ace") else 2)
+                        time.sleep(2)
                     raise RuntimeError(f"Missing {phrase!r}: {result}")
 
                 call("qmp_capabilities")
@@ -123,7 +123,7 @@ def type_value(value, key):
 username = "miniqatest"
 password = secrets.token_hex(8)
 with session([*args, *mini_media, "-serial", f"file:{evidence / 'boot.serial'}"], "mini") as (guest, key, click, wait_screen):
-    wait_screen("start ace os over ethernet", 45)
+    wait_screen("ace os network boot", 90)
     wait_screen("no usable wi-fi adapter yet", 90)
     (evidence / "ethernet-fallback.png").write_bytes(shot.read_bytes())
     key("e")
@@ -169,7 +169,7 @@ if install:
     installed_args = [*args, "-serial", f"file:{evidence / 'installed.serial'}"]
     (work / "qmp").unlink(missing_ok=True)
     with session(installed_args, "installed") as (_guest, key, _click, wait_screen):
-        wait_screen("enter your", 180, layout="6")
+        wait_screen("log in", 180, layout="6")
         (evidence / "first-sign-in.png").write_bytes(shot.read_bytes())
         key("ctrl+a")
         type_value(username, key)

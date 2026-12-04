@@ -10,6 +10,7 @@ printf '%s  %s\n' 8c493ec2d196ab75585487599c342f0e8569afa913b68cb6799146967453fd
 xorriso -osirrox on -indev base.iso -extract /live/filesystem.squashfs old.sqfs -extract /sha256sum.txt old.sha256
 sudo unsquashfs -processors 2 -no-progress -d root old.sqfs
 sudo install -m644 "$repo"/prototype/{setup,installer,install_keyboard,install_profiles}.py root/opt/ace-os/
+sudo bash "$repo/scripts/install-greeter-style.sh" root
 # Capture only the edition marker and live mount paths, never network credentials.
 sudo install -d root/etc/systemd/system/multi-user.target.wants
 sudo tee root/etc/systemd/system/ace-mini-qa.service >/dev/null <<'SERVICE'
