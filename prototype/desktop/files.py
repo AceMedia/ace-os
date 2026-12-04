@@ -497,9 +497,20 @@ def open_files(parent, directory=None):
         return "break"
 
     def context(event):
-        row = listing.identify_row(event.y)
         if listing.identify_region(event.x, event.y) == "heading":
             return "break"
+        return post_context(listing.identify_row(event.y), event.x_root, event.y_root)
+
+    def keyboard_context(_event):
+        row = listing.focus()
+        if row:
+            listing.see(row)
+            listing.update_idletasks()
+        bounds = listing.bbox(row) if row else ()
+        x, y = (bounds[0] + 8, bounds[1] + bounds[3]) if bounds else (8, 24)
+        return post_context(row, listing.winfo_rootx() + x, listing.winfo_rooty() + y)
+
+    def post_context(row, x, y):
         if row and row not in listing.selection():
             listing.selection_set(row)
             listing.focus(row)
@@ -532,7 +543,7 @@ def open_files(parent, directory=None):
         menu.add_command(label="Paste", command=paste, state="normal" if clipboard and not copying else "disabled")
         menu.add_command(label="Refresh", command=lambda: show(current))
         try:
-            menu.tk_popup(event.x_root, event.y_root)
+            menu.tk_popup(x, y)
         finally:
             menu.grab_release()
         return "break"
@@ -733,6 +744,8 @@ def open_files(parent, directory=None):
 
     listing.bind("<<TreeviewSelect>>", selection_changed)
     listing.bind("<Button-3>", context)
+    listing.bind("<Shift-F10>", keyboard_context)
+    listing.bind("<Menu>", keyboard_context)
     listing.bind("<Return>", open_selected)
     listing.bind("<Alt-Return>", properties)
     listing.bind("<Control-Return>", new_window)

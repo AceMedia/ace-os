@@ -98,6 +98,13 @@ with tempfile.TemporaryDirectory() as temp:
     assert "Symbolic link" in [field.get() for field in fields]
     assert "missing-target" in [field.get() for field in fields]
     properties.destroy()
+    with patch.object(tk.Menu, "tk_popup") as popup:
+        key(listing, "<Shift-F10>")
+        popup.assert_called_once()
+        menu = next(widget for widget in listing.winfo_children() if isinstance(widget, tk.Menu))
+        assert any(menu.type(i) == "command" and menu.entrycget(i, "label") == "Properties"
+                   for i in range(menu.index("end") + 1))
+        assert names(listing, listing.selection()) == ["shortcut"]
 
     select(listing, "folder")
     marker = folder / "marker"
