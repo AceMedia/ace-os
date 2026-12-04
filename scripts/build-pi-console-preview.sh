@@ -49,6 +49,8 @@ fi
 install -d -m755 "$root/etc/ace-os" "$boot/ace"
 printf '%s\n' console >"$root/etc/ace-os/install-profile"
 bash "$repo/prototype/ace-info" --login-banner console >"$root/etc/issue"
+# The vendor banner can report loopback as an IP address on offline boots.
+rm -f -- "$root/etc/issue.d/IP.issue"
 dpkg-query --admindir="$root/var/lib/dpkg" -W -f='${Package}\t${Version}\t${Architecture}\n' \
     >"$scratch/output/packages.tsv"
 python3 - "$model" >"$boot/ace/boot-studio.json" <<'PYBOARD'
