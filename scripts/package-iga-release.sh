@@ -32,6 +32,9 @@ with tarfile.open(archive) as data:
     members = data.getmembers()
     if any(Path(member.name).parts[:1] != ("IGA",) for member in members):
         raise ValueError("Unexpected files outside the IGA bundle.")
+    paths = {Path(member.name) for member in members}
+    if len(paths) != len(members):
+        raise ValueError("Duplicate paths in the IGA bundle.")
     links = {Path(member.name) for member in members if member.issym()}
     for member in members:
         path = Path(member.name)
