@@ -93,3 +93,11 @@ I opened Utilities from the live chooser, selected Terminal and ran a shell comm
 ### Signed desktop preview 0.1.23
 
 I tested the exact 0.1.23 desktop package in an AMD64 VM. The clean installation and first sign-in passed, the test archive rejected modified metadata, and the signed upgrade from 0.1.22 remained installed after reboot. I signed in to a second account and returned to the first session with its Accounts window still open. I signed the tested package on my Pi, then verified the public signature, package index and package bytes over HTTPS. The IGA browser and revised installer media have separate release checks. [Exact desktop verification](https://github.com/AceMedia/ace-os/actions/runs/47305882180)
+
+### Uninterrupted Windows cold boots
+
+I repeated the 0.1.22 installer boot in native Windows QEMU with fresh UEFI variables and no target disk. The checksum-verified image was attached as read-only USB media. The first run used SDL and reached the chooser without input, then opened Ace Full when I selected it. The second used a headless display and also reached the chooser without input. The headless capture still showed the splash at 85 seconds and showed the chooser by 139 seconds. Both used QEMU software emulation. The separate WHPX probe did not complete its monitor check. [Windows boot issue](https://github.com/AceMedia/ace-os/issues/51)
+
+### Debian shutdown helper on installer media
+
+I ran the same installer service and signed Debian BusyBox staging path in the optical and USB QEMU guests. Both released the live root, medium and backing loop before power-off without the earlier busy warnings. The Recovery check left its NTFS source unchanged. A physical USB boot remains a separate test. [Shared installer shutdown results](https://github.com/AceMedia/ace-os/actions/runs/47308377423)
