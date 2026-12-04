@@ -529,10 +529,19 @@ with tempfile.TemporaryDirectory(prefix="ace-install-qa-") as tmp:
                 updated.type(password)
                 updated.key("ret")
                 updated.wait_serial(f"ACE QA {iga_marker} VERIFIED: {iga_version}", 675)
-                updated.type("DISPLAY=:0 /opt/ace-os/iga/IGA/IGA http://10.0.2.2:8088/iga-check.html &")
+                updated.type("DISPLAY=:0 /opt/ace-os/iga/IGA/IGA http://10.0.2.2:8088/iga-check.html "
+                             ">/tmp/ace-iga-qa.log 2>&1 &")
                 updated.key("ret")
                 updated.key("ctrl+alt+f7")
-                updated.wait_screen("Official IGA loaded this page", 120)
+                try:
+                    updated.wait_screen("Official IGA loaded this page", 120)
+                except RuntimeError:
+                    shutil.copyfile(updated.screenshot, trace / "official-iga-failed.png")
+                    updated.key("ctrl+alt+f3")
+                    updated.type("sudo -n tee /dev/ttyS0 </tmp/ace-iga-qa.log")
+                    updated.key("ret")
+                    time.sleep(2)
+                    raise
                 shutil.copyfile(updated.screenshot, trace / "official-iga.png")
                 updated.key("alt+f4")
 
