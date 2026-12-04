@@ -1,6 +1,6 @@
 # Signed Ace desktop updates
 
-I publish the desktop as the `ace-os-desktop` Debian package. Images with the channel enabled check it shortly after desktop startup and during the existing hourly check. A new signed version appears in Notifications. I open **Ace Updates**, check the offered version and choose **Install Ace update**. Restarting loads the installed desktop code. The package owns the Python desktop modules under `/opt/ace-os/desktop`. User settings and game data live separately.
+I publish the desktop as the `ace-os-desktop` Debian package. Images with the channel enabled check it shortly after desktop startup and during the existing hourly check. A new signed version appears in Notifications. I open **Ace Updates**, check the offered version and choose **Install Ace update**. For a desktop-only update, I choose **Apply now** when offered to reload the desktop session. The desktop can briefly go blank and return. If a system update needs a reboot, Ace Updates offers **Restart now** or **Later**. The package owns the Python desktop modules under `/opt/ace-os/desktop`. User settings and game data live separately.
 
 I keep the Ace archive separate from my Debian sources and GitHub development notices. APT verifies the `InRelease` signature against the image's provisioned Ace public key, then checks the index and package hashes. The release metadata expires after seven days. Installation refreshes the metadata again and only accepts the same newer version that I confirmed.
 
