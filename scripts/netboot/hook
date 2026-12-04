@@ -26,3 +26,7 @@ fi
 for metadata in build-epoch ca-info; do
     if [ -f "/etc/ace-netboot/$metadata" ]; then copy_file config "/etc/ace-netboot/$metadata"; fi
 done
+if [ -x /usr/lib/ace-netboot/exitrd/busybox ]; then
+    mkdir -p "$DESTDIR/usr/lib/ace-netboot/exitrd"
+    cp -a /usr/lib/ace-netboot/exitrd/. "$DESTDIR/usr/lib/ace-netboot/exitrd/"
+fi

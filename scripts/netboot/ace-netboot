@@ -327,6 +327,28 @@ choose_edition() {
     done
 }
 
+hand_off_exitrd() {
+    assets=/usr/lib/ace-netboot/exitrd
+    units=/run/systemd/system
+    [ -x "$assets/busybox" ] || return 0
+    mkdir -p "$state/exitrd" "$units/multi-user.target.wants" || return 1
+    cp -p "$assets/busybox" "$assets/stage" "$assets/shutdown" "$state/exitrd/" || return 1
+    cat >"$units/ace-mini-exitrd.service" <<'UNIT'
+[Unit]
+Description=Prepare the Ace Mini shutdown root
+ConditionKernelCommandLine=netboot=ace
+After=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh /run/ace-netboot/exitrd/stage /run/ace-netboot/exitrd
+StandardOutput=tty
+StandardError=tty
+TTYPath=/dev/ttyS0
+UNIT
+    ln -sf ../ace-mini-exitrd.service "$units/multi-user.target.wants/ace-mini-exitrd.service"
+}
+
 fetch_release() {
     release=/etc/ace-netboot/release
     [ -r "$release" ] || { say 'Missing bootstrap release manifest.'; return 1; }
@@ -381,6 +403,7 @@ fetch_release() {
         say "Release SHA-256 mismatch; expected $expected."
     else
         mv "$dir/payload.part" "$dir/filesystem.squashfs"
+        hand_off_exitrd || say 'Could not prepare the Ace Mini shutdown helper.'
         say "Verified release SHA-256 $expected. Starting Ace OS."
         return 0
     fi

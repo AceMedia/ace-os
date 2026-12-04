@@ -24,9 +24,7 @@ if [[ ${ACE_MINI_EXITRD:-false} == true ]]; then
         dpkg-deb -x busybox-static_*.deb payload
     )
     static=$(find exitrd-package/payload -type f -name busybox -print -quit)
-    sudo install -Dm755 "$static" root/opt/ace-os/exitrd-qa/busybox
-    sudo install -Dm755 "$repo/scripts/test-mini-exitrd.sh" root/opt/ace-os/exitrd-qa/shutdown
-    sudo install -Dm755 "$repo/scripts/netboot/stage-exitrd" root/opt/ace-os/exitrd-qa/stage
+    exitrd_busybox=$(realpath "$static")
 fi
 # Capture only the edition marker and live mount paths, never network credentials.
 sudo install -d root/etc/systemd/system/multi-user.target.wants
@@ -49,14 +47,6 @@ findmnt -rn -o TARGET,SOURCE,FSTYPE | grep -E '(^/run/live|ace-netboot)' || :
 printf 'Root filesystem: '
 findmnt -rn -o FSTYPE,FS-OPTIONS --target / || :
 losetup --list --noheadings --output NAME,BACK-FILE || :
-if [ -x /opt/ace-os/exitrd-qa/stage ]; then
-    /opt/ace-os/exitrd-qa/stage /opt/ace-os/exitrd-qa
-fi
-if [ -x /run/initramfs/shutdown ]; then
-    echo 'Shutdown initramfs present.'
-else
-    echo 'No shutdown initramfs present.'
-fi
 find /run/live /lib/live/mount /run/ace-netboot -name ace-install-profile -print -exec stat -c '%A %U %n' {} \; -exec cat {} \; 2>/dev/null || :
 if getent passwd ace >/dev/null; then
     runuser -u ace -- cat /run/live/medium/ace-install-profile || :
@@ -71,7 +61,7 @@ xorriso -indev base.iso -outdev live.iso -boot_image any replay \
     -map live/filesystem.squashfs /live/filesystem.squashfs -map sha256sum.txt /sha256sum.txt -commit
 ln -s ../live/filesystem.squashfs http/filesystem.squashfs
 digest=$(sha256sum live/filesystem.squashfs | cut -d' ' -f1)
-sudo "$repo/scripts/build-netboot-image.sh" live.iso http://10.0.2.2:8098/filesystem.squashfs "$digest" mini.img
+sudo ACE_NETBOOT_EXITRD_BUSYBOX="${exitrd_busybox:-}" "$repo/scripts/build-netboot-image.sh" live.iso http://10.0.2.2:8098/filesystem.squashfs "$digest" mini.img
 sudo chmod a+r mini.img
 report="$repo/mini-boot-evidence/result.txt"
 {

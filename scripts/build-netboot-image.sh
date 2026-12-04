@@ -8,6 +8,9 @@ if [[ ( $# != 2 && $# != 4 && $# != 5 ) || $EUID != 0 ]]; then
     exit 2
 fi
 if [[ $mounted_namespace == no ]]; then
+    if [[ -n ${ACE_NETBOOT_EXITRD_BUSYBOX:-} ]]; then
+        export ACE_NETBOOT_EXITRD_BUSYBOX=$(realpath -e "$ACE_NETBOOT_EXITRD_BUSYBOX")
+    fi
     exec unshare --mount --propagation private -- "$0" --inside-build-mounts "$@"
 fi
 repo=$(cd "$(dirname "$0")/.." && pwd)
@@ -101,6 +104,11 @@ install -m644 "$repo/scripts/netboot/firmware-key.pem" root/etc/ace-netboot/firm
 for file in ace-netboot 9999-ace-netboot ace-firmware prepare-initramfs; do
     install -m755 "$repo/scripts/netboot/$file" "root/usr/lib/ace-netboot/$file"
 done
+if [[ -n ${ACE_NETBOOT_EXITRD_BUSYBOX:-} ]]; then
+    install -Dm755 "$ACE_NETBOOT_EXITRD_BUSYBOX" root/usr/lib/ace-netboot/exitrd/busybox
+    install -m755 "$repo/scripts/netboot/stage-exitrd" root/usr/lib/ace-netboot/exitrd/stage
+    install -m755 "$repo/scripts/netboot/exitrd-shutdown" root/usr/lib/ace-netboot/exitrd/shutdown
+fi
 install -m755 "$repo/scripts/netboot/live-core-hook" root/etc/initramfs-tools/hooks/ace-live-core
 install -m755 "$repo/scripts/netboot/hook" root/etc/initramfs-tools/hooks/ace-netboot
 if [[ -n "$touch_deb" ]]; then
