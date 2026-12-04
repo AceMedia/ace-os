@@ -36,6 +36,8 @@ Type Cover still needs a physical test.
 
 On the installed Surface I record the Ace version, kernel, GPU and driver. In **Device Capabilities > Graphics**, I run the Vulkan presentation test and record the renderer that presented the sample. A hardware GPU and a software renderer can appear in the device list together. [Khronos Vulkan Tools](https://github.com/KhronosGroup/Vulkan-Tools)
 
+When Device Capabilities shows **X11 OpenGL**, I record its renderer, version and acceleration status as a separate result. A working Vulkan presentation can coexist with an OpenGL startup failure, which matters when checking IGA or another app that starts with a GLX context. I also record whether the session is running on the tablet itself or in QEMU.
+
 In Steam I open **Properties > Compatibility** for Shredder’s Revenge and select a Valve Proton version. I install to **This device** and start a local game. I record the Proton version, title screen, gameplay, controls and sound separately. To capture the renderer, I put the following in **Properties > General > Launch Options** for one run:
 
 ```text
