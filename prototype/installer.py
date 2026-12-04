@@ -92,6 +92,15 @@ def physical_confirmation(parent, disk, profile, apps):
         result = [disk["identity"], username, password]
         window.destroy()
 
+    show_passwords = tk.BooleanVar(window)
+
+    def toggle_passwords():
+        mask = "" if show_passwords.get() else "*"
+        for field in fields[1:3]:
+            field.configure(show=mask)
+
+    ttk.Checkbutton(body, text="Show passwords", variable=show_passwords,
+                    command=toggle_passwords).pack(anchor="w", pady=(0, 4))
     keyboard = ReviewKeyboard(window, fields)
     t.secondary_button(body, text="On-screen keyboard", command=keyboard.toggle).pack(anchor="w", pady=(0, 6))
     actions = tk.Frame(body, bg=t.PANEL)

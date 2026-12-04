@@ -112,6 +112,11 @@ def check(root):
         assert dialog.winfo_reqheight() < root.winfo_screenheight()
         fields = [x for x in elements if isinstance(x, ttk.Entry)]
         assert fields[1]['show'] and fields[2]['show']
+        reveal = next(x for x in elements if isinstance(x, ttk.Checkbutton) and x["text"] == "Show passwords")
+        reveal.invoke()
+        assert fields[1]["show"] == fields[2]["show"] == ""
+        reveal.invoke()
+        assert fields[1]["show"] == fields[2]["show"] == "*"
         if cancel:
             next(x for x in elements if isinstance(x, ttk.Button) and x['text']=='CANCEL').invoke()
             return
