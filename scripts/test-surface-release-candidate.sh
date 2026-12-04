@@ -51,8 +51,11 @@ sudo install -m755 "$repo"/prototype/{quick_tools,recovery_backend}.py root/opt/
 sudo install -Dm755 "$repo/prototype/ace-terminal-gui" root/usr/bin/ace-terminal
 sudo cp -L /etc/resolv.conf root/etc/resolv.conf
 sudo chroot root apt-get -o APT::Update::Error-Mode=any update
-sudo chroot root env DEBIAN_FRONTEND=noninteractive apt-get -y --no-install-recommends install \
-    python3-gi python3-gi-cairo gir1.2-gtk-3.0 gir1.2-vte-2.91 mesa-utils
+qa_packages=(python3-gi python3-gi-cairo gir1.2-gtk-3.0 gir1.2-vte-2.91 mesa-utils)
+if [[ ${ACE_QA_STORE_LIFECYCLE:-false} == true ]]; then
+    qa_packages+=(xdotool)
+fi
+sudo chroot root env DEBIAN_FRONTEND=noninteractive apt-get -y --no-install-recommends install "${qa_packages[@]}"
 if [[ ${ACE_QA_OPTICAL_EXITRD:-false} == true ]]; then
     [[ ${ACE_QA_DEVELOPMENT:-false} == true ]]
 fi
