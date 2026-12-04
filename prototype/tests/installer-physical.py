@@ -18,6 +18,10 @@ import installer_backend as backend
 disk = dict(path="/dev/test-disk", size=128_000_000_000, model="Fixture SSD",
             serial="QA", identity="fixture-identity", has_partitions=True, windows_possible=True,
             partitions=[dict(device="/dev/test-disk1",size_bytes=16_000_000_000,fstype="ntfs",label="Windows")])
+disk["partitions"].extend(
+    dict(device=f"/dev/test-disk{i}", size_bytes=1_000_000_000, fstype="fat32", label=f"Recovery {i}")
+    for i in range(2, 6)
+)
 tiny = {**disk, "path": "/dev/fixture-small", "model": "Small fixture", "size": 64 * 1024**2}
 password = secrets.token_urlsafe(18)
 requests = queue.SimpleQueue()
@@ -95,6 +99,13 @@ def check(root):
         assert "128 MiB FAT32" in labels and "ext4" in labels
         existing = next(x for x in elements if isinstance(x,tk.Text))
         assert "/dev/test-disk1" in existing.get("1.0","end") and "ntfs" in existing.get("1.0","end")
+        assert "Existing partitions (5)" in labels
+        scroll = next(x for x in elements if isinstance(x, ttk.Scrollbar))
+        dialog.update()
+        assert existing.yview()[1] < 1.0
+        scroll.tk.call(scroll["command"], "moveto", 1)
+        assert existing.yview()[1] == 1.0
+        assert "/dev/test-disk5" in existing.get("@0,0", "end")
         assert dialog.winfo_reqheight() < root.winfo_screenheight()
         fields = [x for x in elements if isinstance(x, ttk.Entry)]
         assert fields[1]['show'] and fields[2]['show']
