@@ -10,6 +10,10 @@ on:
         description: Public GitHub tag that serves the staged Mini and payload
         required: true
         type: string
+      install:
+        description: Install each edition to its own disposable VM disk and test its first sign-in
+        type: boolean
+        default: false
 permissions:
   actions: read
   contents: read
@@ -20,7 +24,7 @@ jobs:
       matrix:
         edition: [full, light, console]
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 40
     steps:
       - name: Check out the guest test revision
         run: |
@@ -42,6 +46,8 @@ jobs:
           STAGING_RUN: ${{ inputs.staging_run }}
           RELEASE_TAG: ${{ inputs.release_tag }}
           ACE_EDITION: ${{ matrix.edition }}
+          ACE_MINI_INSTALL: ${{ inputs.install }}
+          ACE_MINI_INSTALL_PROFILE: ${{ matrix.edition }}
         run: |
           [[ "$STAGING_RUN" =~ ^[0-9]+$ && "$RELEASE_TAG" =~ ^[A-Za-z0-9][A-Za-z0-9._-]+$ ]]
           [[ "$(gh run view "$STAGING_RUN" --repo "$GITHUB_REPOSITORY" --json conclusion --jq .conclusion)" == success ]]
