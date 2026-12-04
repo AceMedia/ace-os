@@ -11,6 +11,7 @@ import time
 
 work, evidence = map(Path, sys.argv[1:3])
 edition = sys.argv[3]
+low_memory = edition == "low-memory"
 install = (os.environ.get("ACE_MINI_INSTALL") == "true"
            and edition == os.environ.get("ACE_MINI_INSTALL_PROFILE", "full"))
 has_disk = edition == "full" or install
@@ -18,6 +19,7 @@ key_code, recommendation = {
     "full": ("1", "recommended for pcs and tablets"),
     "light": ("2", "recommended for low-memory computers"),
     "console": ("3", "recommended for headless machines"),
+    "low-memory": ("2", ""),
 }[edition]
 evidence.mkdir()
 (work / "qmp").unlink(missing_ok=True)
@@ -26,7 +28,7 @@ firmware = Path("/usr/share/OVMF")
 fast = os.access("/dev/kvm", os.R_OK | os.W_OK)
 args = [
     "qemu-system-x86_64", "-machine", "q35,smm=on", "-accel", "kvm" if fast else "tcg",
-    "-cpu", "host" if fast else "max", "-m", "4096", "-smp", "2", "-nodefaults",
+    "-cpu", "host" if fast else "max", "-m", "768" if low_memory else "4096", "-smp", "2", "-nodefaults",
     "-device", "VGA", "-display", "none", "-global", "driver=cfi.pflash01,property=secure,value=on",
     "-drive", f"if=pflash,format=raw,readonly=on,file={firmware / 'OVMF_CODE_4M.secboot.fd'}",
     "-drive", "if=pflash,format=raw,file=vars.fd", "-device", "qemu-xhci",
@@ -149,6 +151,10 @@ with session([*args, *mini_media, "-serial", f"file:{evidence / 'boot.serial'}"]
     (evidence / "edition-picker.png").write_bytes(shot.read_bytes())
     key(key_code)
     key("ret")
+    if low_memory:
+        wait_screen("boot from an offline installer drive", 40)
+        (evidence / "ram-requirement.png").write_bytes(shot.read_bytes())
+        sys.exit(0)
     wait_screen("choose how to use ace os", 300)
     click(.31, .665)
     wait_screen("selected in ace mini", 60)

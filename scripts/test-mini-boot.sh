@@ -66,6 +66,13 @@ report="$repo/mini-boot-evidence/result.txt"
 python3 -m http.server 8098 --bind 127.0.0.1 --directory http >"$repo/mini-boot-evidence/http.log" 2>&1 &
 server=$!
 status=0
+if python3 "$repo/scripts/check-mini-boot.py" "$work" "$repo/mini-boot-evidence/low-memory" low-memory &&
+    ! grep -Fq 'GET /filesystem.squashfs' "$repo/mini-boot-evidence/http.log"; then
+    printf 'Low memory: stopped before downloading and displayed the offline route\n' >>"$report"
+else
+    printf 'Low memory: failed\n' >>"$report"
+    status=1
+fi
 for edition in full light console; do
     echo "Checking Ace Mini edition: $edition"
     if python3 "$repo/scripts/check-mini-boot.py" "$work" "$repo/mini-boot-evidence/$edition" "$edition"; then
