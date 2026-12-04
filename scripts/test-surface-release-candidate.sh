@@ -40,7 +40,10 @@ sudo install -m644 "$repo"/prototype/{installer,installer_backend,install_keyboa
 sudo install -m644 "$repo"/prototype/{shell,python_packages}.py root/opt/ace-os/
 sudo install -m644 "$repo"/prototype/desktop/*.py root/opt/ace-os/desktop/
 sudo install -m755 "$repo"/prototype/{quick_tools,recovery_backend}.py root/opt/ace-os/
-sudo install -m755 "$repo/scripts/install-to-vm-target.sh" root/opt/ace-os/
+# Use the same installer helpers as a fresh live image built from this revision.
+sudo install -m644 "$repo"/scripts/{install-to-vm-target,install-to-uefi-target,stage-installed-root,provision-local-user,package-installed-module}.sh root/opt/ace-os/
+sudo install -m644 "$repo/scripts/physical_targets.py" "$repo/prototype/ace-info" root/opt/ace-os/
+sudo install -m755 "$repo/prototype/ace_mcp.py" root/opt/ace-os/
 sudo bash "$repo/scripts/install-greeter-style.sh" root
 mkdir live
 sudo mksquashfs root live/filesystem.squashfs -comp zstd -Xcompression-level 5 -processors 2 -mem 256M -no-progress
