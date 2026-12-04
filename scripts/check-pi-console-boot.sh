@@ -8,6 +8,7 @@ work=$(mktemp -d)
 guest=
 cleanup() {
     if [[ -n "$guest" ]]; then kill "$guest" 2>/dev/null || :; wait "$guest" 2>/dev/null || :; fi
+    if mountpoint -q "$work/guest-root"; then sudo umount "$work/guest-root" || return; fi
     rm -rf -- "$work"
 }
 trap cleanup EXIT
@@ -32,14 +33,37 @@ truncate -s 4G sd.img
 password=$(openssl rand -hex 8)
 printf 'aceqa:%s\n' "$(printf '%s\n' "$password" | openssl passwd -6 -stdin)" >userconf.txt
 mcopy -i "sd.img@@$offset" userconf.txt ::/userconf.txt
-# Use the emulated UART for login so an emulated network is unnecessary.
-# The emulated UART receives kernel output but has no systemd device unit.
-# Run a real password-prompting getty directly for this disposable VM only.
-serial_login='systemd.run="/sbin/agetty --local-line --wait-cr ttyAMA1 115200 vt100" systemd.run_success_action=none systemd.run_failure_action=none'
+# Attach only the disposable image's root partition. The UART is usable but
+# this emulator does not expose the systemd device unit stock getty depends on.
+read -r root_offset root_bytes < <(sfdisk --json sd.img | python3 -c '
+import json, sys
+table = json.load(sys.stdin)["partitiontable"]
+part = table["partitions"][1]
+print(part["start"] * table["sectorsize"], part["size"] * table["sectorsize"])
+')
+mkdir guest-root
+sudo mount -t ext4 -o "loop,offset=$root_offset,sizelimit=$root_bytes,nodev,nosuid,noexec" "$work/sd.img" guest-root
+sudo mkdir -p guest-root/etc/systemd/system/getty.target.wants
+sudo tee guest-root/etc/systemd/system/ace-qa-uart.service >/dev/null <<'UNIT'
+[Unit]
+Description=Serial password login on the disposable Ace Pi VM
+After=local-fs.target
+ConditionPathIsCharacterDevice=/dev/ttyAMA1
+
+[Service]
+ExecStart=/sbin/agetty --local-line --wait-cr - 115200 vt100
+TTYPath=/dev/ttyAMA1
+StandardInput=tty
+StandardOutput=tty
+StandardError=journal
+Restart=on-failure
+UNIT
+sudo ln -s ../ace-qa-uart.service guest-root/etc/systemd/system/getty.target.wants/ace-qa-uart.service
+sudo umount guest-root
 offline="systemd.mask=NetworkManager-wait-online.service systemd.mask=systemd-networkd-wait-online.service systemd.mask=rpi-eeprom-update.service"
 qemu-system-aarch64 -M raspi4b -display none -monitor none -qmp "unix:$work/display-monitor,server=on,wait=off" -nic none -d cpu_reset -D "$evidence/reset.log" \
     -chardev "socket,id=uart,path=$work/login-uart,server=on,wait=off,logfile=$evidence/boot.serial" -serial chardev:uart -serial "file:$evidence/aux.serial" -kernel kernel -dtb bcm2711-rpi-4-b.dtb -initrd initramfs8 \
-    -append "earlycon=pl011,mmio32,0xfe201000 console=tty1 console=ttyAMA1,115200 root=$root rootfstype=ext4 rootwait rw $serial_login $offline" \
+    -append "earlycon=pl011,mmio32,0xfe201000 console=tty1 console=ttyAMA1,115200 root=$root rootfstype=ext4 rootwait rw $offline" \
     -drive if=sd,format=raw,file=sd.img >"$evidence/qemu.log" 2>&1 &
 guest=$!
 monitor() {
