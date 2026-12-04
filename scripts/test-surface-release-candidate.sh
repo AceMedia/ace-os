@@ -105,3 +105,11 @@ if [[ ${ACE_QA_MEDIA:-false} == true ]]; then
     install -m644 "$work/media.deb" "$evidence/$media_package"
     (cd "$evidence" && sha256sum "$media_package" >media.sha256)
 fi
+
+if [[ ${ACE_QA_KEEP_INSTALLER:-false} == true ]]; then
+    installer_dir="$repo/surface-offline-installer"
+    mkdir "$installer_dir"
+    mv "$work/candidate.iso" "$installer_dir/Ace-installer-preview.iso"
+    printf '%s  %s\n' "$digest" Ace-installer-preview.iso >"$installer_dir/SHA256SUMS"
+    (cd "$installer_dir" && sha256sum -c SHA256SUMS)
+fi

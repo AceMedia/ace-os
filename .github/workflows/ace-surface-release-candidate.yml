@@ -10,6 +10,10 @@ on:
         description: Install and open optional Ace Media on the installed guest
         type: boolean
         default: false
+      installer_artifact:
+        description: Retain the exact offline installer after all VM checks pass
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -37,6 +41,7 @@ jobs:
         env:
           ACE_QA_MEDIA: ${{ inputs.media }}
           ACE_QA_DEVELOPMENT: ${{ inputs.development_build }}
+          ACE_QA_KEEP_INSTALLER: ${{ inputs.installer_artifact && !inputs.development_build }}
         run: bash scripts/test-surface-release-candidate.sh installer.iso
       - name: Save evidence and the package only if verified
         if: always()
@@ -46,4 +51,12 @@ jobs:
           path: surface-vm-evidence/
           if-no-files-found: ignore
           retention-days: 7
-
+      - name: Upload the verified offline installer and checksum
+        if: inputs.installer_artifact && !inputs.development_build
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: surface-offline-installer
+          path: surface-offline-installer/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
