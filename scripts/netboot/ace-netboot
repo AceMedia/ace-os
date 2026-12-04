@@ -342,9 +342,6 @@ After=local-fs.target
 [Service]
 Type=oneshot
 ExecStart=/bin/sh /run/ace-netboot/exitrd/stage /run/ace-netboot/exitrd
-StandardOutput=tty
-StandardError=tty
-TTYPath=/dev/ttyS0
 UNIT
     ln -sf ../ace-mini-exitrd.service "$units/multi-user.target.wants/ace-mini-exitrd.service"
 }
