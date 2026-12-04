@@ -271,7 +271,15 @@ ethernet() {
         ip link set "$name" up 2>/dev/null || continue
         sleep 1
         [ "$(cat "$nic/carrier" 2>/dev/null || :)" = 1 ] || continue
-        if lease "$name"; then wired=$name; return 0; fi
+        if lease "$name"; then
+            wired=$name
+            driver=$(readlink "$nic/device/driver" 2>/dev/null || :)
+            case "${driver##*/}" in
+                cdc_ncm|cdc_ether|r8152|asix|ax88179_178a) say "USB Ethernet connected on $name." ;;
+                *) say "Ethernet connected on $name." ;;
+            esac
+            return 0
+        fi
     done
     say 'No Ethernet link obtained a network address.'; return 1
 }
