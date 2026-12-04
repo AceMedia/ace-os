@@ -26,6 +26,7 @@ if [[ ${ACE_MINI_EXITRD:-false} == true ]]; then
     static=$(find exitrd-package/payload -type f -name busybox -print -quit)
     sudo install -Dm755 "$static" root/opt/ace-os/exitrd-qa/busybox
     sudo install -Dm755 "$repo/scripts/test-mini-exitrd.sh" root/opt/ace-os/exitrd-qa/shutdown
+    sudo install -Dm755 "$repo/scripts/netboot/stage-exitrd" root/opt/ace-os/exitrd-qa/stage
 fi
 # Capture only the edition marker and live mount paths, never network credentials.
 sudo install -d root/etc/systemd/system/multi-user.target.wants
@@ -48,26 +49,8 @@ findmnt -rn -o TARGET,SOURCE,FSTYPE | grep -E '(^/run/live|ace-netboot)' || :
 printf 'Root filesystem: '
 findmnt -rn -o FSTYPE,FS-OPTIONS --target / || :
 losetup --list --noheadings --output NAME,BACK-FILE || :
-if [ -x /opt/ace-os/exitrd-qa/shutdown ]; then
-    loop=$(findmnt -rn -o SOURCE --mountpoint /run/live/rootfs/filesystem.squashfs)
-    if printf '%s\n' "$loop" | grep -Exq '/dev/loop[0-9]+' &&
-        [ "$(findmnt -rn -o SOURCE,FSTYPE --mountpoint /run/live/medium)" = 'ace-netboot tmpfs' ] &&
-        [ "$(losetup -n -O BACK-FILE "$loop")" = /run/live/medium/live/filesystem.squashfs ]; then
-        # Give systemd a separate, executable shutdown root in this VM.
-        if install -d -m755 /run/initramfs &&
-            mount -t tmpfs -o mode=0755,exec,nosuid,nodev,size=8m ace-exitrd /run/initramfs &&
-            install -m755 /opt/ace-os/exitrd-qa/busybox /opt/ace-os/exitrd-qa/shutdown /run/initramfs/ &&
-            printf '%s\n' "$loop" >/run/initramfs/ace-live-loop &&
-            /run/initramfs/busybox true && [ -x /run/initramfs/shutdown ]; then
-            echo "Ace exitrd QA: prepared for $loop."
-        else
-            echo 'Ace exitrd QA: could not stage an executable shutdown root.'
-            findmnt -T /run/initramfs || :
-            ls -ld /run/initramfs /run/initramfs/shutdown || :
-        fi
-    else
-        echo 'Ace exitrd QA: could not confirm the Mini SquashFS loop and its RAM-backed medium.'
-    fi
+if [ -x /opt/ace-os/exitrd-qa/stage ]; then
+    /opt/ace-os/exitrd-qa/stage /opt/ace-os/exitrd-qa
 fi
 if [ -x /run/initramfs/shutdown ]; then
     echo 'Shutdown initramfs present.'
