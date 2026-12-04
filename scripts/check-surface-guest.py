@@ -273,6 +273,11 @@ def check_recovery(folder):
         x, y, height = guest.find_text("File recovery")
         guest.click(x, y + height // 2)
         guest.wait_screen("Choose a source to browse")
+        guest.click_text("System diagnostics")
+        guest.wait_screen("Read-only checks finished", 45)
+        shutil.copyfile(guest.screenshot, trace / "recovery-diagnostics.png")
+        guest.key("alt+f4")
+        guest.wait_screen("Choose a source to browse")
         _, y, height = guest.find_text("Windows or Linux source")
         width, screen_height = guest.snap()
         inset = 42 if screen_height >= 565 else 20
