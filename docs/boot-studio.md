@@ -32,6 +32,12 @@ Use `pi-5b` and a different output directory for a Pi 5B. Keep `manifest.json` b
 
 I keep the Pi preview separate from uConsole and x64. The uConsole needs its own carrier and display overlays. Physical boot and first sign-in on either Pi still need a device test. [Upstream 64-bit Lite download](https://www.raspberrypi.com/software/operating-systems/#raspberry-pi-os-64-bit)
 
+## uConsole CM5 build track
+
+I identified the test handheld as a Compute Module 5 Lite running Debian 13 with the ClockworkPi carrier overlay. The Pi 5B Console preview uses Raspberry Pi kernel 6.18.65. For a shared Pi OS base, I am evaluating the pinned [uConsole CM5 overlay and DKMS sources](https://github.com/yota9/uconsole-cm5/tree/bf7a0ab55654c96b74d013520e1196d39f66391a). The maintainer reported a stock Pi OS test on 6.18.34. I still need a build against the exact 6.18.65 image headers, then I need to check both overlays and verify that the matching modules are packaged for the booted kernel.
+
+The [ClockworkPi April 2026 kernel recipe](https://github.com/clockworkpi/uConsole/blob/9818c501e9dc9f184db5a7fcdbccf9fa917ba8d1/Code/patch/cm4/20260414/README.md) gives me a pinned 6.12.62 reference for comparing carrier support. I will qualify any Ace build on spare media with the built-in display, backlight, keyboard, trackball, Wi-Fi, speaker and headphones, battery reporting and suspend. The CM4 and CM5 hardware checks are separate.
+
 ## Run from source
 
 Use Python 3.11 or newer with Tk. On Debian or Ubuntu, install the distribution's `python3-tk` and `python3-venv` packages. From the repository root, create a virtual environment, activate it and run:
