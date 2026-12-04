@@ -44,8 +44,13 @@ TARGETS = {
         "board",
     ),
     "uconsole-cm4": (
-        "uConsole",
+        "uConsole CM4",
         "Choose a native release for the CM4 and uConsole carrier.",
+        "uconsole",
+    ),
+    "uconsole-cm5": (
+        "uConsole CM5",
+        "Experimental Console image with the CM5 carrier drivers.",
         "uconsole",
     ),
     "intel-mac": (
@@ -59,7 +64,7 @@ TARGETS = {
         "laptop",
     ),
 }
-BOARD_TARGETS = {"raspberry-pi", "uconsole-cm4", "apple-silicon"}
+BOARD_TARGETS = {"raspberry-pi", "uconsole-cm4", "uconsole-cm5", "apple-silicon"}
 FLAVOURS = {
     "mini": (
         "Ace Mini",

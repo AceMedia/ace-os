@@ -14,10 +14,11 @@ from boot_studio_media import ENTRIES, hash_stream
 BOARD_ENTRIES = {*ENTRIES, "console"}
 from flipper_media import ESP, SECTOR, gpt, read_at, require
 
-MODELS = {"raspberry-pi": ("pi-4b", "pi-5b"), "uconsole-cm4": ("uconsole-cm4",),
+MODELS = {"raspberry-pi": ("pi-4b", "pi-5b"), "uconsole-cm4": ("uconsole-cm4",), "uconsole-cm5": ("uconsole-cm5",),
           "apple-silicon": ("asahi-uefi",)}
 DTBS = {"pi-4b": ("bcm2711-rpi-4-b", "raspberrypi,4-model-b"),
         "pi-5b": ("bcm2712-rpi-5-b", "raspberrypi,5-model-b"),
+        "uconsole-cm5": ("bcm2712-rpi-cm5-cm5io", "raspberrypi,5-compute-module"),
         "uconsole-cm4": ("bcm2711-rpi-cm4", "raspberrypi,4-compute-module")}
 
 
@@ -42,8 +43,8 @@ def read_board_manifest(manifest, hardware, entries=None):
     require(data.get("boot_abi") == ("asahi-u-boot-aa64" if apple else "rpi-firmware-aarch64") and
             data.get("role") == ("prepared-efi-disk" if apple else "sd-disk"),
             "The release declares the wrong firmware ABI or disk role.")
-    if hardware == "uconsole-cm4":
-        require(data.get("carrier_stack") == "clockworkpi-uconsole-cm4", "A uConsole CM4 carrier stack is required.")
+    if hardware in {"uconsole-cm4", "uconsole-cm5"}:
+        require(data.get("carrier_stack") == f"clockworkpi-{hardware}", "A matching ClockworkPi carrier stack is required.")
     declared = data.get("entries")
     require(isinstance(declared, list) and declared and all(isinstance(v, str) and v in BOARD_ENTRIES for v in declared)
             and len(set(declared)) == len(declared), "The board release declares invalid boot modes.")
@@ -197,7 +198,7 @@ def inspect_board(stream,data):
             arm_efi(fat)
             return "AArch64 EFI application for a machine prepared with Asahi m1n1 and U-Boot"
         model=data["model"]
-        sections={"pi-4b":{"all","pi4"}, "pi-5b":{"all","pi5"}, "uconsole-cm4":{"all","pi4","cm4"}}[model]
+        sections={"pi-4b":{"all","pi4"}, "pi-5b":{"all","pi5"}, "uconsole-cm4":{"all","pi4","cm4"}, "uconsole-cm5":{"all","pi5","cm5"}}[model]
         raw=content(fat,"/config.txt",1<<20).decode("utf-8-sig")
         active=True; settings={}; overlays=[]
         for line in raw.splitlines():
@@ -211,10 +212,11 @@ def inspect_board(stream,data):
             elif active and line.startswith("include "):
                 raise ValueError("Export requires board boot settings in the main config.txt.")
         require(settings.get("arm_64bit","1")=="1","A 64-bit Pi kernel is required.")
-        if model!="pi-5b":
+        uses_2712 = model in {"pi-5b", "uconsole-cm5"}
+        if not uses_2712:
             for name in ("start4.elf","fixup4.dat"): fat_name(fat,"/"+name)
-        default_kernel="kernel_2712.img" if model=="pi-5b" else "kernel8.img"
-        if model=="pi-5b" and not any(n.casefold()==default_kernel for n in fat.listdir("/")):
+        default_kernel="kernel_2712.img" if uses_2712 else "kernel8.img"
+        if uses_2712 and not any(n.casefold()==default_kernel for n in fat.listdir("/")):
             default_kernel="kernel8.img"
         def safe_name(name):
             require(re.fullmatch(r"[A-Za-z0-9_-][A-Za-z0-9._-]*",name),"Unsupported Pi firmware filename.")
@@ -232,6 +234,11 @@ def inspect_board(stream,data):
             require(embedded.get("carrier_stack")==data["carrier_stack"] and "devterm-panel-uc" in overlays,
                     "Missing active ClockworkPi uConsole display overlay.")
             fdt(fat,"/overlays/devterm-panel-uc.dtbo")
+        if model == "uconsole-cm5":
+            require(embedded.get("carrier_stack") == data["carrier_stack"], "The embedded CM5 carrier declaration differs.")
+            for overlay in ("uconsole-cm5-base", "uconsole-audio-cm5"):
+                require(overlay in overlays, f"Missing active {overlay} overlay.")
+                fdt(fat, f"/overlays/{overlay}.dtbo")
         cmdline=content(fat,safe_name(settings.get("cmdline","cmdline.txt")),65536).decode()
         root_args=[w[5:] for w in cmdline.split() if w.startswith("root=")]
         require(len(root_args)==1,"Exactly one board disk root argument is required.")

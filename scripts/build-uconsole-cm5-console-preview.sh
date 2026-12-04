@@ -65,7 +65,10 @@ for name in "${names[@]}"; do
     modprobe -d "$root" -S "$release" --show-depends "$name" |
         grep -F "/updates/ace/$name.ko"
 done >"$output/module-resolution.txt"
-rm -f -- "$boot/ace/boot-studio.json"
+cat >"$boot/ace/boot-studio.json" <<'MANIFEST'
+{"schema":1,"hardware":"uconsole-cm5","model":"uconsole-cm5","architecture":"aarch64","entries":["console"],"boot_abi":"rpi-firmware-aarch64","role":"sd-disk","carrier_stack":"clockworkpi-uconsole-cm5"}
+MANIFEST
+cp "$boot/ace/boot-studio.json" "$work/board.json"
 cat >>"$boot/config.txt" <<'CONFIG'
 
 [cm5]
@@ -83,6 +86,17 @@ loop=
 (
     cd "$output"
     sha256sum -- "${image##*/}" >SHA256SUMS
+    python3 - "$work/board.json" "${image##*/}" <<'PYMANIFEST'
+import json
+from pathlib import Path
+import sys
+
+image = Path(sys.argv[2])
+manifest = json.loads(Path(sys.argv[1]).read_text())
+manifest.update(image=image.name, size_bytes=image.stat().st_size,
+                sha256=Path("SHA256SUMS").read_text().split()[0])
+Path("manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
+PYMANIFEST
     printf 'Carrier: uConsole CM5 Lite\nKernel: %s\nCarrier source: %s\nBase image SHA-256: %s\nPhysical boot: pending\n' \
         "$release" "$pin" "$base_sha" >build.txt
 )
