@@ -56,7 +56,9 @@ sudo install -m755 "$repo/prototype/ace_mcp.py" root/opt/ace-os/
 sudo bash "$repo/scripts/install-greeter-style.sh" root
 if [[ ${ACE_QA_IGA:-false} == true ]]; then
     mkdir "$work/iga"
-    python3 "$repo/scripts/fetch-iga-release.py" "$work/iga"
+    iga_options=()
+    if [[ -n ${ACE_IGA_TAG:-} ]]; then iga_options=(--tag "$ACE_IGA_TAG"); fi
+    python3 "$repo/scripts/fetch-iga-release.py" "$work/iga" "${iga_options[@]}"
     bash "$repo/scripts/package-iga-release.sh" "$work/iga" "$work/iga.deb"
     export ACE_QA_IGA_VERSION
     ACE_QA_IGA_VERSION=$(dpkg-deb -f "$work/iga.deb" Version)

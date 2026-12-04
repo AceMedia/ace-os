@@ -22,6 +22,10 @@ on:
         description: Prebundle official IGA and verify the browser on a fresh installation
         type: boolean
         default: false
+      iga_tag:
+        description: Optional published IGA tag for reproducing a particular guest result
+        type: string
+        default: ''
       accounts:
         description: Test a second account on the disposable installed guest
         type: boolean
@@ -65,6 +69,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           ACE_QA_OPTICAL_EXITRD: ${{ inputs.optical_exitrd }}
           ACE_QA_IGA: ${{ inputs.iga || inputs.iga_offline }}
+          ACE_IGA_TAG: ${{ inputs.iga_tag }}
           ACE_QA_IGA_OFFLINE: ${{ inputs.iga_offline }}
           ACE_QA_MEDIA: ${{ inputs.media }}
           ACE_QA_ACCOUNTS: ${{ inputs.accounts }}
