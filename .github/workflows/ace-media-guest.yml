@@ -1,0 +1,31 @@
+name: Ace Media package smoke
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  media:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - name: Check out the requested revision
+        run: |
+          git init
+          git fetch --no-tags --depth=1 "https://github.com/$GITHUB_REPOSITORY.git" "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+      - name: Build and install the optional package
+        run: |
+          bash scripts/package-ace-media.sh 0.1.0 "$RUNNER_TEMP/ace-os-media.deb"
+          sudo apt-get -o Acquire::Retries=2 update -qq
+          sudo apt-get install -y --no-install-recommends "$RUNNER_TEMP/ace-os-media.deb"
+          dpkg-query -W ace-os-media python3-pyqt6.qtmultimedia
+      - name: Open the installed launcher in both themes
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          export HOME=$(mktemp -d)
+          mkdir "$HOME/Music"
+          for theme in dark light; do
+            timeout 30s /usr/bin/ace-media --theme "$theme" --smoke
+            printf '%s theme opened and closed successfully\n' "$theme"
+          done
