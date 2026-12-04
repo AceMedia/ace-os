@@ -35,6 +35,13 @@ with tempfile.TemporaryDirectory() as folder:
          patch.object(physical_targets.subprocess, "check_output", inventory):
         [initial] = physical_targets.candidates()
         assert initial["windows_possible"] and initial["has_partitions"]
+        assert initial["partitions"][0]["role"] == "Microsoft basic data"
+        basic_type = partition["parttype"]
+        partition["parttype"] = "DE94BBA4-06D1-4D40-A16A-BFD50179D6AC"
+        assert physical_targets.candidates()[0]["partitions"][0]["role"] == "Windows recovery"
+        partition["parttype"] = None
+        assert physical_targets.candidates()[0]["partitions"][0]["role"] == ""
+        partition["parttype"] = basic_type
         partition["partuuid"] = "two"
         assert physical_targets.candidates()[0]["identity"] != initial["identity"]
         partition["mountpoints"] = ["/run/live/medium"]

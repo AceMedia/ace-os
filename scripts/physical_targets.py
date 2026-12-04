@@ -9,6 +9,14 @@ import subprocess
 import sys
 
 
+GPT_PARTITION_ROLES = {
+    "c12a7328-f81f-11d2-ba4b-00a0c93ec93b": "EFI system partition",
+    "e3c9e316-0b5c-4db8-817d-f92df00215ae": "Microsoft reserved",
+    "de94bba4-06d1-4d40-a16a-bfd50179d6ac": "Windows recovery",
+    "ebd0a0a2-b9e5-4433-87c0-68b6b72699c7": "Microsoft basic data",
+}
+
+
 def candidates():
     rows = json.loads(subprocess.check_output([
         "lsblk", "--bytes", "--json", "--paths", "--output",
@@ -45,7 +53,8 @@ def candidates():
         result.append(dict(device=path, identity=identity, size_bytes=size, model=(disk["model"] or "").strip(),
                            serial=disk["serial"] or "", has_partitions=bool(parts), eligible=True,
                            partitions=[dict(device=p["name"], size_bytes=int(p["size"]), fstype=p["fstype"] or "",
-                                            label=p.get("label") or "") for p in parts],
+                                            label=p.get("label") or "",
+                                            role=GPT_PARTITION_ROLES.get((p["parttype"] or "").lower(), "")) for p in parts],
                            windows_possible=any(p["fstype"] in {"ntfs","ntfs3","BitLocker"} or
                                                 (p["parttype"] or "").lower().startswith(("ebd0a0a2","e3c9e316","de94bba4"))
                                                 for p in parts)))

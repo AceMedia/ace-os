@@ -46,8 +46,9 @@ def physical_confirmation(parent, disk, profile, apps):
         scroll.pack(side="right", fill="y")
         listing.pack(side="left", fill="both", expand=True)
         for part in partitions:
-            listing.insert("end", f"{part['device']}  {part['size_bytes']/1024**3:,.2f} GiB  "
-                           f"{part.get('fstype') or 'unknown filesystem'}  {part.get('label') or ''}\n")
+            details = [part["device"], f"{part['size_bytes']/1024**3:,.2f} GiB",
+                       part.get("role"), part.get("fstype") or "unknown filesystem", part.get("label")]
+            listing.insert("end", "  ·  ".join(detail for detail in details if detail) + "\n")
         listing.configure(state="disabled")
     elif disk.get("has_partitions"):
         line("Existing partitions detected; their details are unavailable.")
