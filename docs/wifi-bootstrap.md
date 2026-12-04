@@ -4,6 +4,8 @@ Ace Mini is the compact Wi-Fi or Ethernet installer. Boot Studio can use it on i
 
 In Ace Mini preview 4, choose **Ace Lite**, **Ace Full** or **Command line** after connecting and before downloading. The graphical installer starts with that choice selected, and you can still change it during disk review. All three still share a verified x64 download.
 
+I booted the public preview 4 image over emulated Ethernet in three UEFI VMs. Each VM downloaded the public payload over HTTPS and opened Ace Setup with the expected profile. In Ace Full I also opened drive and account review, then cancelled and checked that the disposable target stayed blank. The Surface Wi-Fi path still needs a hardware check. [Hosted Mini results](https://github.com/AceMedia/ace-os/actions/runs/47282885208)
+
 
 I can start the network installer from an ordinary USB drive or a Flipper Zero running Mass Storage. The mini image includes the signed Debian shim, GRUB and Linux kernel. I need a compatible x64 UEFI computer, a supported Wi-Fi or Ethernet adapter and enough memory to run the downloaded system.
 
