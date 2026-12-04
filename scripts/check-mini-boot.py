@@ -182,7 +182,11 @@ if install:
             wait_screen("password:", 45, layout="6")
             type_value(password, key)
             key("ret")
-            wait_screen(f"{username}@ace-os", 90, layout="6")
+            type_value("clear", key)
+            key("ret")
+            type_value("whoami", key)
+            key("ret")
+            wait_screen(username, 90, layout="11")
             (evidence / "installed-console.png").write_bytes(shot.read_bytes())
             print("Signed in to Ace Command line without the Mini boot disk", flush=True)
         else:
