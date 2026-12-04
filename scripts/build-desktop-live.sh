@@ -22,6 +22,8 @@ install -Dm755 "$repo/prototype/ace-system-monitor" root/usr/bin/ace-system-moni
 install -Dm755 "$repo/prototype/ace-info" root/usr/bin/ace-info
 install -Dm755 "$repo/prototype/python_packages.py" root/opt/ace-os/python_packages.py
 ln -sfn ../../opt/ace-os/python_packages.py root/usr/bin/ace-pip
+install -Dm755 "$repo/prototype/ace_mcp.py" root/opt/ace-os/ace_mcp.py
+ln -sfn ../../opt/ace-os/ace_mcp.py root/usr/bin/ace-mcp
 install -Dm755 "$repo/prototype/ace-terminal-gui" root/usr/bin/ace-terminal
 install -Dm644 "$repo/prototype/ace-terminal.sh" root/etc/profile.d/ace-terminal.sh
 if ! grep -Fq '/etc/profile.d/ace-terminal.sh' root/etc/bash.bashrc; then

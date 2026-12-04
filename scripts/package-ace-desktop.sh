@@ -13,6 +13,8 @@ install -Dm755 "$repo/prototype/ace-terminal-gui" "$scratch/usr/bin/ace-terminal
 install -Dm755 "$repo/prototype/ace-info" "$scratch/usr/bin/ace-info"
 install -Dm755 "$repo/prototype/python_packages.py" "$scratch/opt/ace-os/python_packages.py"
 ln -sfn ../../opt/ace-os/python_packages.py "$scratch/usr/bin/ace-pip"
+install -Dm755 "$repo/prototype/ace_mcp.py" "$scratch/opt/ace-os/ace_mcp.py"
+ln -sfn ../../opt/ace-os/ace_mcp.py "$scratch/usr/bin/ace-mcp"
 install -m755 "$repo/prototype/ace-info" "$scratch/opt/ace-os/ace-info"
 printf '%s\n' "$version" >"$scratch/opt/ace-os/desktop/desktop-version"
 install -m644 "$repo"/prototype/desktop/*.py "$scratch/opt/ace-os/desktop/"

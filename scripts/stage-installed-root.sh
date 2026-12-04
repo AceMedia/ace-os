@@ -69,6 +69,10 @@ install -Dm755 "$terminal_source/ace-info" "$target/usr/bin/ace-info"
 sh "$terminal_source/ace-info" --login-banner "$profile" >"$target/etc/issue"
 install -Dm755 "$terminal_source/python_packages.py" "$target/opt/ace-os/python_packages.py"
 ln -sfn ../../opt/ace-os/python_packages.py "$target/usr/bin/ace-pip"
+if [[ -f "$terminal_source/ace_mcp.py" ]]; then
+    install -Dm755 "$terminal_source/ace_mcp.py" "$target/opt/ace-os/ace_mcp.py"
+    ln -sfn ../../opt/ace-os/ace_mcp.py "$target/usr/bin/ace-mcp"
+fi
 install -Dm644 "$terminal_source/ace-terminal.sh" "$target/etc/profile.d/ace-terminal.sh"
 if ! grep -Fq '/etc/profile.d/ace-terminal.sh' "$target/etc/bash.bashrc"; then
     printf '\n%s\n' '. /etc/profile.d/ace-terminal.sh' >>"$target/etc/bash.bashrc"

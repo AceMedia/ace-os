@@ -46,3 +46,14 @@ I run `bash scripts/check-preview-host.sh` from a Linux checkout with Python Tk,
 For Recovery I run `gh workflow run ace-recovery-guest.yml --ref main`. It pins the base ISO, stages the Recovery source from that revision and boots a separate guest for NTFS and ext4. Each guest gets a read-only source and a writable ext4 backup image. I check both serial logs for interruption cleanup, rejection of a corrupted backup and an unchanged source checksum. [Passing NTFS and ext4 run](https://github.com/AceMedia/ace-os/actions/runs/47238165272)
 
 I record the installer image hash and boot that exact candidate in a UEFI guest before releasing it. I review a disposable target, cancel once and compare its hash. I then install to a disposable target, detach the live media and sign in with the new account. I check Recovery with a hardware read-only fixture and a separate writable backup, then verify the backup and confirm the source hash. I record Utilities, networking and signed updates separately. The physical Surface remains its own check in #39.
+
+
+## Local MCP system information
+
+Point an MCP client's stdio configuration at `/usr/bin/ace-mcp`. To try it
+from a source checkout, run `python3` with the absolute path to
+`prototype/ace_mcp.py` as its argument.
+
+The `ace_system_info` tool returns the base OS, architecture, running kernel,
+Ace edition and installed desktop version. It runs locally over standard input
+and output without a listening port or a model service.
