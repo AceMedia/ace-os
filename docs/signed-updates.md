@@ -29,6 +29,8 @@ For the QEMU test I use a preview-only key, a persistent guest disc and the host
 
 I booted the persistent VM on 0.1.0, saw the 0.1.1 notice appear automatically, and installed it through Ace Updates. The package service read 0.1.1 back from dpkg after installation. I also fed APT a modified copy of the signed metadata and confirmed it rejected the bad signature.
 
+For 0.1.16 I check the upgrade from the published 0.1.15 package in a disposable VM. The [candidate workflow](https://github.com/AceMedia/ace-os/actions/workflows/ace-surface-release-candidate.yml) installs the baseline and uses an isolated archive with a temporary QA key. It checks that Ace Updates rejects damaged signed metadata before it attempts the valid upgrade. It confirms the installed version after reboot and saves the candidate package and checksums with the guest evidence. I use a separate signing and publication step for the public channel.
+
 ## Hosted preview
 
 The amd64 preview archive is served from `https://acemedia.ninja/ace-os-updates`. I sign on the Pi and publish the finished archive to a versioned directory on the AceMedia origin. The public path switches to the new directory atomically. The web host only needs the signed files and public key. The release signing subkey is passphrase-protected on the Pi and belongs to the archive primary key `44FB C4A8 3014 ECB1 98DD EFB2 16CB 6E3E 2E6E 7BB0`.
