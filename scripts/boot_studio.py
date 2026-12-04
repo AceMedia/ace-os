@@ -297,6 +297,7 @@ class Studio:
         root.minsize(780, 570)
         root.configure(bg=BG)
         self.target = options.hardware
+        self.board_entries = ()
         self.flavour = options.flavour
         self.entries = set(PRESETS["full" if options.flavour == "custom" else options.flavour])
         self.files = {
@@ -384,7 +385,7 @@ class Studio:
         )
         descriptions = (
             "Choose the machine you’ll boot. You can build its media from another computer.",
-            ("Choose the modes declared by the matching native board release."
+            ("The native board image determines which boot modes are available."
              if self.target in BOARD_TARGETS else
              "Create Ace Mini, Ace Lite, Ace Full or mix compatible modes in one boot menu."),
             "Use the release files and expected SHA-256 for this selection.",
@@ -438,6 +439,10 @@ class Studio:
         if self.step == 0:
             for key, data in TARGETS.items():
                 self.card(content, key, data, key == self.target, self.choose_target)
+        elif self.step == 1 and self.target in BOARD_TARGETS:
+            label(content, "Use the board release’s boot menu", 12, INK, True).pack(fill="x")
+            label(content, "Choose the matching board manifest on the next screen. Its boot modes will appear in the review.",
+                  10, MUTED, wraplength=470).pack(fill="x", pady=(4, 0))
         elif self.step == 1:
             for key, data in FLAVOURS.items():
                 self.card(content, key, data, key == self.flavour, self.choose_flavour)
@@ -513,6 +518,7 @@ class Studio:
     def choose_target(self, key):
         self.scroll_positions[0] = self.scroller.yview()[0]
         self.target = key
+        self.board_entries = ()
         self.render()
 
     def choose_flavour(self, key):
@@ -527,6 +533,11 @@ class Studio:
             self.entries.add(key)
         else:
             self.entries.discard(key)
+
+    def selected_modes(self):
+        if self.target in BOARD_TARGETS:
+            return self.board_entries
+        return tuple(key for key in ENTRIES if key in self.entries)
 
     def roles(self):
         if self.target in BOARD_TARGETS:
@@ -553,7 +564,7 @@ class Studio:
             if role == "board":
                 label(
                     parent,
-                    "This target requires matching board firmware and a release that provides your selected modes.",
+                    "Choose a release for this board. Its checksum and boot layout are checked before export.",
                     10,
                     MUTED,
                     wraplength=530,
@@ -617,7 +628,7 @@ class Studio:
             path = filedialog.asksaveasfilename(
                 parent=self.root,
                 defaultextension=".img",
-                initialfile=f"Ace-{self.target}-{self.flavour}.img",
+                initialfile=f"Ace-{self.target}-{'native' if self.target in BOARD_TARGETS else self.flavour}.img",
                 filetypes=[("Disk image", "*.img")],
             )
             if path:
@@ -652,7 +663,7 @@ class Studio:
             ("Hardware", TARGETS[self.target][0]),
             (
                 "Boot menu",
-                ", ".join(MODE_NAMES[k] for k in ENTRIES if k in self.entries),
+                ", ".join(MODE_NAMES[k] for k in self.selected_modes()),
             ),
             ("Image", self.output),
         ):
@@ -670,7 +681,7 @@ class Studio:
             if self.result:
                 self.set_step(0)
                 return
-            if self.step == 1 and not self.entries:
+            if self.step == 1 and self.target not in BOARD_TARGETS and not self.entries:
                 raise ValueError("Choose at least one boot mode.")
             if self.step == 2:
                 for role in self.roles():
@@ -685,9 +696,8 @@ class Studio:
                 if "board" in self.roles():
                     from boot_studio_platform import read_board_manifest
 
-                    read_board_manifest(
-                        Path(self.files["board"]), self.target, tuple(self.entries)
-                    )
+                    board = read_board_manifest(Path(self.files["board"]), self.target)
+                    self.board_entries = tuple(board["entries"])
             if self.step == 3:
                 dest = Path(self.output)
                 if (
@@ -710,7 +720,7 @@ class Studio:
         self.rail_items()
         self.next_btn.configure(state="disabled")
         self.status.configure(text="Checking the release files…")
-        modes = tuple(k for k in ENTRIES if k in self.entries)
+        modes = self.selected_modes()
 
         def job():
             def report(stage, done, total):

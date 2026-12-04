@@ -14,7 +14,7 @@ For an x64 build I use `Ace-Network-Installer.img` for Ace Mini, `Ace-installer-
 | **Ace Recovery and diagnostics** | File recovery, verification and read-only hardware and system checks. |
 | **Everything** or **Custom selection** | Combine compatible entries in one boot menu. |
 
-Choose **Auto-detect x64 UEFI** to let Ace identify compatible devices at boot, or choose a hardware profile such as **Microsoft Surface**. The shared x64 Mini includes Surface support. A profile records the hardware preference in the boot menu and build receipt. The checksum-verified release still determines its download and uses the detected hardware. For a different boot architecture, select the matching native board release and its manifest. A native board image supplies the entries declared in its release.
+Choose **Auto-detect x64 UEFI** to let Ace identify compatible devices at boot, or choose a hardware profile such as **Microsoft Surface**. The shared x64 Mini includes Surface support. A profile records the hardware preference in the boot menu and build receipt. The checksum-verified release still determines its download and uses the detected hardware. For a different boot architecture, select the matching native board release and its manifest. For Raspberry Pi, uConsole and Apple silicon, the native release manifest supplies the boot menu. I review its declared modes before export. For x64, I still choose the modes to compose in Boot Studio.
 
 ## One USB drive for network and offline boot
 

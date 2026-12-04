@@ -92,6 +92,7 @@ class BoardImport(unittest.TestCase):
             self.assertEqual(result["sha256"],json.loads(manifest.read_text())["sha256"])
             self.assertEqual(out.stat().st_size,result["size_bytes"])
             with self.assertRaises(FileExistsError):export_board(out,["full"],hardware=hardware,manifest=manifest)
+            self.assertEqual(read_board_manifest(manifest, hardware)["entries"], ["full"])
             with self.assertRaises(ValueError):read_board_manifest(manifest,hardware,["mini"])
             data=json.loads(manifest.read_text());data["image"]="../native.img";manifest.write_text(json.dumps(data))
             with self.assertRaises(ValueError):read_board_manifest(manifest,hardware,["full"])

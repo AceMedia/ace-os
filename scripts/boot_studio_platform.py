@@ -25,7 +25,7 @@ def plain_file(path):
     return path
 
 
-def read_board_manifest(manifest, hardware, entries):
+def read_board_manifest(manifest, hardware, entries=None):
     """Preview declaration and local image size. export_board checks image bytes and layout."""
     path = plain_file(Path(manifest).absolute())
     require(path.stat().st_size <= 65536, "Board manifest exceeds 64 KiB.")
@@ -44,8 +44,9 @@ def read_board_manifest(manifest, hardware, entries):
         require(data.get("carrier_stack") == "clockworkpi-uconsole-cm4", "A uConsole CM4 carrier stack is required.")
     declared = data.get("entries")
     require(isinstance(declared, list) and declared and all(isinstance(v, str) and v in ENTRIES for v in declared)
-            and len(set(declared)) == len(declared) and set(entries) == set(declared),
-            "An immutable board release must provide exactly the selected menu entries.")
+            and len(set(declared)) == len(declared), "The board release declares invalid boot modes.")
+    require(entries is None or set(entries) == set(declared),
+            "The board release modes changed. Review the manifest again.")
     filename = data.get("image")
     require(isinstance(filename, str) and re.fullmatch(r"[A-Za-z0-9_-][A-Za-z0-9._-]*\.img", filename)
             and not re.fullmatch(r"(?i:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])",filename.split(".")[0]), "The image must be a safe sibling .img filename.")
