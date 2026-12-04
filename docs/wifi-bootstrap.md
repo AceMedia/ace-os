@@ -78,3 +78,7 @@ I booted the three installation profiles in separate x64 UEFI VMs with Secure Bo
 ## Optional early touchscreen keyboard
 
 For an experimental Surface touchscreen build, set ACE_NETBOOT_TOUCH_DEB to a local copy of Debian's buffyboard 3.5.1+dfsg-2 amd64 package. Pass the variable through sudo with --preserve-env=ACE_NETBOOT_TOUCH_DEB. The builder checks its pinned SHA-256 and uses the live release's own Debian libraries. The touch helper starts when the firmware identifies a Surface, the local framebuffer console is active and udev reports a touchscreen. A Type Cover or USB keyboard remains available throughout.
+
+### Installed edition checks
+
+I installed **Ace Full**, **Ace Lite** and **Command line** from the same public Preview 4 network image onto separate disposable disks. With the Mini media detached, I signed in to the Full desktop, the Lite launcher and the command-line console. The guests downloaded over emulated Ethernet. The physical Surface Wi-Fi and Flipper boot checks are still open. [Clean-install and sign-in results](https://github.com/AceMedia/ace-os/actions/runs/47282958703)
