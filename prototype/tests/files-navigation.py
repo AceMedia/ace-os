@@ -146,6 +146,22 @@ with tempfile.TemporaryDirectory() as temp:
     with patch.object(files.subprocess, "Popen") as terminal:
         key(listing, "<Control-Shift-T>")
         terminal.assert_called_once_with(["ace-terminal"], cwd=folder)
+    theme.apply(root, "light")
+    select(listing, "photo10.jpg")
+    with patch.object(tk.Menu, "tk_popup"):
+        listing.update()
+        x, y, _, height = listing.bbox(listing.selection()[0])
+        listing.event_generate("<Button-3>", x=x+24, y=y+height//2)
+        menu = next(widget for widget in listing.winfo_children() if isinstance(widget, tk.Menu))
+        action = next(index for index in range(menu.index("end")+1)
+                      if menu.type(index) == "command" and menu.entrycget(index, "label") == "Properties")
+        assert menu.entrycget(action, "accelerator") == "Alt+Enter"
+        menu.invoke(action)
+    properties = next(widget for widget in window.winfo_children() if isinstance(widget, tk.Toplevel))
+    assert properties.cget("bg") == theme.BG
+    fields = [widget.get() for widget in descendants(properties) if isinstance(widget, ttk.Entry)]
+    assert "photo10.jpg" in fields and any("11 bytes" in field for field in fields)
+    properties.destroy()
     select(listing, "photo2.jpg", "photo10.jpg")
     with patch.object(tk.Menu, "tk_popup"):
         listing.update()
