@@ -561,7 +561,7 @@ with tempfile.TemporaryDirectory(prefix="ace-install-qa-") as tmp:
                 except RuntimeError:
                     shutil.copyfile(updated.screenshot, trace / "official-iga-failed.png")
                     updated.key("ctrl+alt+f3")
-                    updated.type("sudo -n tee /dev/ttyS0 </tmp/ace-iga-qa.log")
+                    updated.type("sudo -n sh -c 'cat /tmp/ace-iga-qa.log >/dev/ttyS0'")
                     updated.key("ret")
                     time.sleep(2)
                     raise
