@@ -24,6 +24,20 @@ with tempfile.TemporaryDirectory() as folder:
         model.window = tk.Toplevel(root)
         model.window.withdraw()
         model.action_row = tk.Frame(model.window)
+        root.ace_status = tk.StringVar(master=root)
+        model.release_buttons = (tk.Button(model.window), tk.Button(model.window))
+        model.iga_button = tk.Button(model.window)
+        iga_version = "0.4+iga0.1.0~preview.24"
+        model.responses.put(("check-ace", None, None, (True, {
+            "installed": "0.1.9", "available": "", "iga_installed": "0.4", "iga_available": iga_version,
+        })))
+        model.poll()
+        assert model.iga_available == iga_version and model.iga_button.winfo_manager() == "pack"
+        assert root.ace_status.get() == "Signed IGA update available in Ace Updates"
+        model.responses.put(("install-iga-update", None, None, (True, {"iga_installed": iga_version})))
+        model.poll()
+        assert not model.iga_button.winfo_manager()
+        assert "Reopen IGA" in model.iga_text.get()
         assert activation.pending(model.running_version) == ("", "")
         activation.VERSION_FILE.write_text("0.1.10")
         assert activation.pending(model.running_version)[0] == "apply"
