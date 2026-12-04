@@ -64,6 +64,8 @@ On a disposable ARM64 Raspberry Pi OS Trixie build environment, use the Raspberr
 
 Set `PI5_OUTPUT` to the Pi 5B builder's output directory first. Keep `manifest.json`, `SHA256SUMS`, `module-resolution.txt` and `build.txt` with the image.
 
+The graphical builder also accepts the verified uConsole CM5 Console image and keeps its carrier settings. I built Lite, verified its board manifest and checksum, and opened the installed launcher from a read-only image with a temporary X display at 1280×720. Tk selected the bundled Press Start 2P and Bricolage Grotesque fonts. The handheld's own panel and input still need testing.
+
 The [ClockworkPi April 2026 kernel recipe](https://github.com/clockworkpi/uConsole/blob/9818c501e9dc9f184db5a7fcdbccf9fa917ba8d1/Code/patch/cm4/20260414/README.md) gives me a pinned 6.12.62 reference for comparing carrier support. I will qualify any Ace build on spare media with the built-in display, backlight, keyboard, trackball, Wi-Fi, speaker and headphones, battery reporting and suspend. The CM4 and CM5 hardware checks are separate.
 
 ## Run from source
