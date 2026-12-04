@@ -13,6 +13,10 @@ on:
         options:
           - ubuntu-24.04
           - ubuntu-22.04
+      native_x11:
+        description: Compare the same IGA binary with the runner X11 and GLX client libraries
+        type: boolean
+        default: false
       software_rendering:
         description: Compare the official browser with GPU acceleration disabled
         type: boolean
@@ -42,6 +46,7 @@ jobs:
           cp "$RUNNER_TEMP/iga-source/iga-release.json" "$RUNNER_TEMP/iga-package/"
       - name: Open a local page in the packaged browser
         env:
+          ACE_IGA_NATIVE_X11: ${{ inputs.native_x11 }}
           ACE_IGA_SOFTWARE_RENDERING: ${{ inputs.software_rendering }}
         run: |
           if [[ "$ACE_IGA_SOFTWARE_RENDERING" == true ]]; then
@@ -49,6 +54,13 @@ jobs:
           fi
           sudo apt-get -o Acquire::Retries=2 update -qq
           sudo apt-get install -y --no-install-recommends xvfb xauth xdotool imagemagick openbox dbus-x11 "$RUNNER_TEMP/iga-package/ace-iga.deb"
+          if [[ "$ACE_IGA_NATIVE_X11" == true ]]; then
+            libdir=/usr/lib/x86_64-linux-gnu
+            for lib in libX11.so.6 libX11-xcb.so.1 libxcb-glx.so.0; do
+              test -f "$libdir/$lib"
+            done
+            export LD_PRELOAD="$libdir/libX11.so.6:$libdir/libX11-xcb.so.1:$libdir/libxcb-glx.so.0"
+          fi
           bundle=/opt/ace-os/iga/IGA/_internal
           LD_LIBRARY_PATH="$bundle:$bundle/PyQt6/Qt6/lib" ldd "$bundle/PyQt6/Qt6/plugins/platforms/libqxcb.so"
           export HOME=$(mktemp -d)
