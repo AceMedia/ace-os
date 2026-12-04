@@ -144,6 +144,10 @@ def open_files(parent, directory=None):
         focus = listing.focus()
         render(selected(), focused=entries[int(focus)] if focus else None)
 
+    def refresh_view(_event=None):
+        focus = listing.focus()
+        show(current, select=selected(), remember=False, focused=entries[int(focus)] if focus else None)
+
     def sort_by(column):
         nonlocal order, descending
         descending = not descending if order == column else False
@@ -617,8 +621,8 @@ def open_files(parent, directory=None):
     options = tk.Frame(window, bg=t.BG, padx=6, pady=4)
     options.pack(fill="x")
     t.section_label(options, "Filter folder", t.MUTED).pack(side="left", padx=(0, 8))
-    ttk.Checkbutton(options, text="Hidden files", variable=hidden,
-                    command=lambda: show(current)).pack(side="right", padx=(8, 0))
+    hidden_toggle = ttk.Checkbutton(options, text="Hidden files", variable=hidden, command=refresh_view)
+    hidden_toggle.pack(side="right", padx=(8, 0))
     filter_box = ttk.Entry(options, textvariable=search)
     filter_box.pack(side="left", fill="x", expand=True)
     t.secondary_button(options, text="Clear", command=lambda: search.set(""), padx=6, pady=3).pack(side="left", padx=(4, 0))
@@ -698,6 +702,7 @@ def open_files(parent, directory=None):
     listing.bind("<space>", preview_selected)
     listing.bind("<Double-ButtonRelease-1>", open_selected)
     listing.bind("<Control-a>", select_all)
+    listing.bind("<Control-h>", lambda _: hidden_toggle.invoke())
     listing.bind("<Control-Shift-T>", lambda _: open_terminal())
     listing.bind("<Control-c>", copy)
     listing.bind("<Control-v>", paste)
@@ -712,7 +717,7 @@ def open_files(parent, directory=None):
     window.bind("<Control-Shift-N>", create_folder)
     search.trace_add("write", update_results)
     window.bind("<Control-f>", lambda _: filter_box.focus_set())
-    window.bind("<F5>", lambda _: show(current, remember=False))
+    window.bind("<F5>", refresh_view)
     browse(current)
     selection_changed()
     listing.focus_set()

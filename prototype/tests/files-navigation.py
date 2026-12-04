@@ -44,7 +44,7 @@ with tempfile.TemporaryDirectory() as temp:
     directory = Path(temp)
     folder = directory / "folder"
     folder.mkdir()
-    for filename in ("photo1.jpg", "photo2.jpg", "photo10.jpg"):
+    for filename in ("photo1.jpg", "photo2.jpg", "photo10.jpg", ".hidden"):
         (directory / filename).write_text(filename)
     (directory / "shortcut").symlink_to("missing-target")
     root = tk.Tk()
@@ -56,6 +56,14 @@ with tempfile.TemporaryDirectory() as temp:
     listing = tree(window)
     assert names(listing, listing.get_children())[:4] == ["folder", "photo1.jpg", "photo2.jpg", "photo10.jpg"]
     select(listing, "photo2.jpg", "photo10.jpg")
+    key(listing, "<Control-h>")
+    assert ".hidden" in names(listing, listing.get_children())
+    assert set(names(listing, listing.selection())) == {"photo2.jpg", "photo10.jpg"}
+    key(listing, "<Control-h>")
+    assert ".hidden" not in names(listing, listing.get_children())
+    key(listing, "<F5>")
+    assert listing.item(listing.focus(), "text") == "photo10.jpg"
+    assert set(names(listing, listing.selection())) == {"photo2.jpg", "photo10.jpg"}
     x, y, *_ = listing.bbox(listing.get_children()[0])
     column_x = x + 32
     while y and listing.identify_region(column_x, y) != "heading":
