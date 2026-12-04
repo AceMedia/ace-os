@@ -104,16 +104,30 @@ def attach(canvas, appearance):
     items = []
     rendered = None
     drawn_frame = None
+    timer = None
 
-    def animate():
-        nonlocal phase, fields, next_refresh, backdrop, rendered, drawn_frame
-        visible = appearance.values["wallpaper_status"] and canvas.winfo_viewable()
-        if not visible:
+    def visible():
+        return appearance.values["wallpaper_status"] and canvas.winfo_viewable()
+
+    def refresh(_event=None):
+        nonlocal timer, rendered, drawn_frame
+        if visible():
+            if timer is None:
+                timer = canvas.after_idle(animate)
+        else:
+            if timer is not None:
+                canvas.after_cancel(timer)
+                timer = None
             if items:
                 canvas.delete("wallpaper-status")
                 items.clear()
                 rendered = drawn_frame = None
-            canvas.after(500, animate)
+
+    def animate():
+        nonlocal phase, fields, next_refresh, backdrop, rendered, drawn_frame, timer
+        timer = None
+        if not visible():
+            refresh()
             return
         width, height = canvas.winfo_width(), canvas.winfo_height()
         compact = width < 760
@@ -127,7 +141,7 @@ def attach(canvas, appearance):
                 fields = system_fields()
                 next_refresh = now + 2
         except (OSError, ValueError, KeyError, subprocess.SubprocessError):
-            canvas.after(1000, animate)
+            timer = canvas.after(1000, animate)
             return
         contrast = appearance.values["wallpaper_status_contrast"]
         position = appearance.values["wallpaper_status_position"]
@@ -186,6 +200,9 @@ def attach(canvas, appearance):
             drawn_frame = index
         if motion:
             phase += 1
-        canvas.after(95 if motion else 300, animate)
+        timer = canvas.after(95 if motion else 300, animate)
 
-    canvas.after(120, animate)
+    canvas.bind("<Map>", refresh, add="+")
+    canvas.bind("<Unmap>", refresh, add="+")
+    refresh()
+    return refresh

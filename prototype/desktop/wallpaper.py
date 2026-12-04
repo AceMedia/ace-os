@@ -54,6 +54,7 @@ def build(parent, appearance, allow_animation=True):
     pending = None
     image = None
     rendered = None
+    refresh_status = None
 
     shadow_position = None
 
@@ -131,6 +132,8 @@ def build(parent, appearance, allow_animation=True):
         pending = canvas.after(130, draw)
         if allow_animation:
             sync_animation()
+        if refresh_status is not None:
+            refresh_status()
 
     phase = 0
     sparks = []
@@ -183,6 +186,6 @@ def build(parent, appearance, allow_animation=True):
         parent.ace_panel_shadow = panel_shadow
         canvas.bind("<Map>", sync_animation, add="+")
         canvas.bind("<Unmap>", sync_animation, add="+")
-        wallpaper_status.attach(canvas, appearance)
+        refresh_status = wallpaper_status.attach(canvas, appearance)
     canvas.bind("<Configure>", schedule)
     return canvas, schedule
