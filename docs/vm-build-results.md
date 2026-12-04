@@ -107,3 +107,5 @@ I ran the same installer service and signed Debian BusyBox staging path in the o
 The [retained AMD64 installer artefact](https://github.com/AceMedia/ace-os/actions/runs/47310600606/artifacts/15829811988) includes the ISO and its SHA-256 file. The tested image SHA-256 is `0ef3533a68ba05428e2f9aae5e1b0599d3f6d8bfc7490552e432d5f20593c24d`. I verified optical and USB shutdown with Debian's static BusyBox, Recovery against an unchanged NTFS source, account switching and the signed upgrade from 0.1.23 after reboot. [Full VM logs](https://github.com/AceMedia/ace-os/actions/runs/47310600606)
 
 This artefact is for installer testing. Ace Updates still offers 0.1.23. The installer shutdown fix has its own VM evidence, and the official IGA browser and physical hardware have separate test records.
+
+I also downloaded that exact ISO to Windows and matched its SHA-256 before booting it as read-only USB media in native QEMU. The guest reached the chooser without input. After ACPI power-off, the serial log confirmed release of the live root, medium and backing loop, followed by kernel power-off. This guest used software emulation and had no installation disk attached.
