@@ -23,9 +23,13 @@ def report():
         lines.append(title)
         try:
             result = subprocess.run(command, capture_output=True, text=True, timeout=6, check=False)
-            output = (result.stdout or result.stderr).strip()
-            lines.append(output or ("No output." if result.returncode == 0
-                                    else f"Check exited with code {result.returncode}."))
+            output = result.stdout.strip()
+            errors = result.stderr.strip()
+            if result.returncode:
+                lines.append(f"Check exited with code {result.returncode}.")
+            lines.extend(text for text in (output, errors) if text)
+            if not (output or errors or result.returncode):
+                lines.append("No output.")
         except (OSError, subprocess.TimeoutExpired) as error:
             lines.append(f"Unavailable: {error}")
         lines.append("")
