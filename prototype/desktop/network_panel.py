@@ -117,8 +117,11 @@ class Indicator:
 
     def poll(self):
         def update(state, error):
+            previous = self.state.get("connected")
             self.state = state or {}
             self.draw()
+            if not error and previous == "" and self.state.get("connected"):
+                self.desktop.event_generate("<<AceNetworkReconnected>>", when="tail")
             self.button.after(6000, self.poll)
         request(self.button, lambda nm: nm.status(), update)
 

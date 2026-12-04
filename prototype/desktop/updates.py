@@ -70,6 +70,8 @@ class Updates:
         self.running_version = update_activation.desktop_version()
         self.action_row = None
         self.release_buttons = ()
+        self.reconnect_check = None
+        self.root.bind("<<AceNetworkReconnected>>", self.on_reconnect, add="+")
         self.root.after(6_000, self.schedule_release)
         self.root.after(60_000, self.schedule)
 
@@ -80,6 +82,17 @@ class Updates:
     def check_release(self):
         if self.package_service and release_channel.SOURCE.is_file():
             self.run("check-ace")
+
+    def on_reconnect(self, _event=None):
+        if self.reconnect_check is None:
+            self.reconnect_check = self.root.after(3_000, self.check_after_reconnect)
+
+    def check_after_reconnect(self):
+        self.reconnect_check = None
+        if self.active:
+            self.on_reconnect()
+        else:
+            self.check_release()
 
     def schedule_release(self):
         if self.active:
