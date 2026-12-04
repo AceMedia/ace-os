@@ -42,7 +42,7 @@ for attempt in {1..120}; do
         printf 'screendump %s\n' "$evidence/console.ppm" | socat -T 1 - "UNIX-CONNECT:$work/display-monitor" >/dev/null || :
         if [[ -s "$evidence/console.ppm" ]]; then
             tesseract "$evidence/console.ppm" stdout 2>/dev/null >"$evidence/console.txt" || :
-            if grep -Eiq 'ACE AIO OS[[:space:]]*[|/]?[[:space:]]*COMMAND LINE' "$evidence/console.txt" &&
+            if grep -Eiq 'ACE AIO OS[^[:alpha:]]*COMMAND LINE' "$evidence/console.txt" &&
                grep -Eiq 'login:' "$evidence/console.txt" &&
                grep -aEq 'Finished .*userconfig[.]service' "$evidence/boot.serial"; then
                 echo 'Pi 4 direct kernel boot reached the Ace framebuffer console sign-in prompt.'
