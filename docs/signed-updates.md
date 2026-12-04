@@ -39,6 +39,10 @@ I trust the hosted key through image provisioning. The older VM-only key cannot 
 
 I rebooted the VM to confirm 0.1.1 was still installed, provisioned the hosted public key in the preview image, then installed 0.1.2 from Notifications and Ace Updates. After another reboot, Ace Updates reported 0.1.2 current. I opened Ace Files from the Skully Start button and checked the theme transition in both directions with Files open.
 
+For the [0.1.18 release run](https://github.com/AceMedia/ace-os/actions/runs/47277489965), I verified a clean install, graphical sign-in, rejection of an invalid signature, the upgrade from 0.1.17 and the installed version after reboot. I published the exact tested package with the production key, then verified the public HTTPS signature and confirmed that APT offered 0.1.18.
+
+On the origin I create the replacement symlink beside the current one and give it the same owner and group as the release directory before switching it into place. I check ownership on the link itself with `ls -ld` and use `chown -h` if needed. A root-owned link to an AceMedia-owned release returned HTTP 404 on this host. I retain the previous target for rollback, then compare the public signed metadata and package bytes with staging and check the candidate using an isolated APT cache. If any public check fails, I restore the previous link and verify HTTPS again.
+
 The hosted archive advertises APT by-hash indexes. I publish the compressed and uncompressed package indexes under their signed SHA-256 and SHA-512 paths so a cached fixed-path index cannot be confused with the new release.
 
 
