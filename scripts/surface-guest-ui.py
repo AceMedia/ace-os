@@ -2,6 +2,7 @@
 from pathlib import Path
 import sys
 import tempfile
+import time
 import tkinter as tk
 from tkinter import ttk
 from urllib.request import urlopen
@@ -70,6 +71,19 @@ def advance(_=None):
     window.focus_force()
     root.update()
     assert window.winfo_viewable()
+    if (app, mode) == ("Capabilities", "dark"):
+        button = next(widget for widget in controls(window, ttk.Button)
+                      if widget["text"] == "TEST VULKAN PRESENTATION")
+        button.invoke()
+        deadline = time.monotonic() + 20
+        while button.instate(["disabled"]) and time.monotonic() < deadline:
+            root.update()
+            time.sleep(0.05)
+        reports = [widget["text"] for widget in controls(window, tk.Label)]
+        result = next((report for report in reports if report.startswith("Cube exited successfully")), "")
+        assert "Software (CPU)" in result and "llvmpipe" in result.lower(), reports
+        root.update()
+
     with urlopen(f"http://10.0.2.2:8088/ui-ready/{app.lower()}-{mode}", timeout=8):
         pass
 
