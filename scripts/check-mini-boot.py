@@ -103,7 +103,7 @@ def session(boot_args, phase):
                     raise RuntimeError(f"Missing {phrase!r}: {result}")
 
                 call("qmp_capabilities")
-                yield guest, key, click, wait_screen
+                yield guest, key, click, wait_screen, lambda: call("system_powerdown")
         finally:
             if guest.poll() is None:
                 guest.terminate()
@@ -128,7 +128,7 @@ def type_value(value, key):
 
 username = "miniqatest"
 password = secrets.token_hex(8)
-with session([*args, *mini_media, "-serial", f"file:{evidence / 'boot.serial'}"], "mini") as (guest, key, click, wait_screen):
+with session([*args, *mini_media, "-serial", f"file:{evidence / 'boot.serial'}"], "mini") as (guest, key, click, wait_screen, powerdown):
     wait_screen("ace os network boot", 90)
     wait_screen("no usable wi-fi adapter yet", 90)
     (evidence / "ethernet-fallback.png").write_bytes(shot.read_bytes())
@@ -169,12 +169,22 @@ with session([*args, *mini_media, "-serial", f"file:{evidence / 'boot.serial'}"]
             click(380 / 1280, 770 / 800)
             if guest.wait(120) != 0:
                 raise RuntimeError("Installed guest did not shut down cleanly")
+    if not install:
+        powerdown()
+        if guest.wait(120) != 0:
+            raise RuntimeError("Live Mini guest did not power down cleanly")
+        boot_log = (evidence / "boot.serial").read_bytes()
+        if b"reboot: Power down" not in boot_log:
+            raise RuntimeError("Live Mini guest exited before reporting power-off")
+        if has_disk:
+            assert_blank_disk()
+        print("Live Mini guest reported a normal power-off", flush=True)
 
 
 if install:
     installed_args = [*args, "-serial", f"file:{evidence / 'installed.serial'}"]
     (work / "qmp").unlink(missing_ok=True)
-    with session(installed_args, "installed") as (_guest, key, _click, wait_screen):
+    with session(installed_args, "installed") as (_guest, key, _click, wait_screen, _powerdown):
         if edition == "console":
             wait_screen("ace-os login", 180, layout="6")
             (evidence / "first-sign-in.png").write_bytes(shot.read_bytes())
