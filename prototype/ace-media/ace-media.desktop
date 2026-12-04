@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Ace Media Player
+Comment=Play local music and videos
+Exec=/usr/bin/ace-media
+Icon=multimedia-player
+Terminal=false
+Categories=AudioVideo;Player;
