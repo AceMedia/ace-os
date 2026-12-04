@@ -20,6 +20,11 @@ fi
 }' /proc/mounts | "$bb" sort -rn | while read -r length mountpoint; do
     "$bb" timeout 5 "$bb" umount "$mountpoint" || :
 done
+# The lower filesystem can travel with /run when the live root is moved.
+lower=/oldrun/live/rootfs/filesystem.squashfs
+if "$bb" grep -Fq " $lower " /proc/mounts; then
+    "$bb" timeout 5 "$bb" umount "$lower" || :
+fi
 loop=$("$bb" cat /ace-live-loop 2>/dev/null || :)
 case "$loop" in
     /dev/loop[0-9]*)
@@ -32,11 +37,11 @@ if "$bb" grep -q ' /oldrun/live/medium ' /proc/mounts; then
     "$bb" timeout 5 "$bb" umount /oldrun/live/medium || :
 fi
 if [ -n "$loop" ] && ! "$bb" losetup "$loop" >/dev/null 2>&1 &&
-    ! "$bb" grep -Eq ' (/oldroot|/oldrun/live/medium)(/| )' /proc/mounts; then
+    ! "$bb" grep -Eq ' (/oldroot|/oldrun/live/medium|/oldrun/live/rootfs/filesystem[.]squashfs)(/| )' /proc/mounts; then
     echo 'Ace exitrd QA: live root, medium and backing loop released.'
 else
     echo 'Ace exitrd QA: live storage cleanup incomplete.'
-    "$bb" grep -E ' (/oldroot|/oldrun/live/medium)(/| )' /proc/mounts || :
+    "$bb" grep -E ' (/oldroot|/oldrun/live/medium|/oldrun/live/rootfs/filesystem[.]squashfs)(/| )' /proc/mounts || :
     "$bb" losetup -a || :
 fi
 "$bb" sync
