@@ -3,11 +3,12 @@ from datetime import date
 from pathlib import Path
 import queue
 import re
-import shutil
 import subprocess
 import threading
 import tkinter as tk
 from tkinter import ttk
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
 
 from . import dialog, feedback, release_channel, store, theme as t, update_activation
 from .catalogue import MODULES
@@ -25,21 +26,20 @@ def revision():
 
 
 def repository_head():
-    gh = shutil.which("gh")
-    if gh is None:
-        return "", "Install GitHub CLI to check the private development repository."
+    request = Request(f"https://api.github.com/repos/{feedback.REPOSITORY}/commits/main",
+                      headers={"Accept": "application/vnd.github.sha", "User-Agent": "Ace-Updates"})
     try:
-        result = subprocess.run(
-            [gh, "api", f"repos/{feedback.REPOSITORY}/commits/main", "--jq", ".sha"],
-            capture_output=True, text=True, timeout=12,
-        )
-    except (OSError, subprocess.TimeoutExpired):
+        with urlopen(request, timeout=12) as response:
+            head = response.read(96).decode("ascii", errors="replace").strip()
+    except HTTPError as error:
+        if error.code == 429 or error.headers.get("X-RateLimit-Remaining") == "0":
+            return "", "GitHub has temporarily limited development checks. Try again later."
+        return "", f"GitHub development check failed (HTTP {error.code})."
+    except OSError:
         return "", "GitHub is unavailable."
-    head = result.stdout.strip()
-    if result.returncode or not SHA.fullmatch(head):
-        return "", "Sign in with GitHub CLI using an account with access to Ace OS."
+    if not SHA.fullmatch(head):
+        return "", "GitHub returned an invalid development revision."
     return head, ""
-
 
 def installed_modules():
     try:
