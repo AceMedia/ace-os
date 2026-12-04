@@ -79,6 +79,12 @@ def advance(_=None):
     window.focus_force()
     root.update()
     assert window.winfo_viewable()
+    if app == "Monitor":
+        deadline = time.monotonic() + 10
+        while not table.get_children() and time.monotonic() < deadline:
+            root.update()
+            time.sleep(0.05)
+        assert table.get_children(), "System Monitor did not show any processes"
     if (app, mode) == ("Capabilities", "dark"):
         button = next(widget for widget in controls(window, ttk.Button)
                       if widget["text"] == "TEST VULKAN PRESENTATION")

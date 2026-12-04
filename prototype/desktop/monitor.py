@@ -53,7 +53,7 @@ def open_monitor(window, parent=None):
     sort = tk.StringVar(value="CPU avg")
     paused = tk.BooleanVar(master=frame)
     pause = ttk.Checkbutton(filters, text="Pause", variable=paused)
-    pause.pack(side="right")
+    pause.pack(side="right", padx=(10, 0))
     chooser = ttk.Combobox(filters, values=("CPU avg", "Memory", "PID"), textvariable=sort,
                            width=9, state="readonly")
     chooser.pack(side="right")
@@ -64,7 +64,7 @@ def open_monitor(window, parent=None):
     columns = ("pid", "name", "user", "cpu", "memory")
     tree = ttk.Treeview(table, show="headings", columns=columns, style=style_name)
     for key, title, width in zip(columns, ("PID", "Process", "User", "CPU avg %", "Memory %"),
-                                 (65, 200, 105, 85, 85)):
+                                 (65, 200, 105, 112, 112)):
         tree.heading(key, text=title)
         tree.column(key, width=width, minwidth=48, stretch=key == "name")
     scrollbar = ttk.Scrollbar(table, command=tree.yview)
