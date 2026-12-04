@@ -1,5 +1,6 @@
 """The Ace notification sidebar and its dithered glass surface."""
 import tkinter as tk
+from tkinter import ttk
 
 from . import theme as t
 
@@ -57,22 +58,22 @@ def open_sidebar(panel, desktop, preferences, notes, position):
     if update_action is not None:
         t.secondary_button(actions, text="Updates", command=update_action).pack(side="left")
     search = tk.StringVar(master=sidebar)
-    entry = tk.Entry(sidebar, textvariable=search, bg=t.BG, fg=t.INK, insertbackground=t.INK)
-    entry.pack(fill="x", padx=12, pady=(8, 0))
+    tk.Label(sidebar, text="Filter notifications", bg=t.PANEL, fg=t.MUTED,
+             anchor="w").pack(fill="x", padx=12, pady=(8, 2))
+    entry = ttk.Entry(sidebar, textvariable=search)
+    entry.pack(fill="x", padx=12)
     def clear_search(_):
         search.set("")
         return "break"
 
     entry.bind("<Escape>", clear_search)
     sidebar.bind("<Control-f>", lambda _: entry.focus_set())
-    tk.Label(sidebar, text="Filter notifications", bg=t.PANEL, fg=t.MUTED,
-             anchor="w").pack(fill="x", padx=12)
 
     content = tk.Frame(sidebar, bg=t.BG)
     content.pack(fill="both", expand=True, padx=12, pady=(8, 12))
     listing = tk.Listbox(content, borderwidth=0, highlightthickness=0, activestyle="none",
                          bg=t.BG, fg=t.INK, font=(t.BODY, 12), exportselection=False)
-    scroll = tk.Scrollbar(content, command=listing.yview)
+    scroll = ttk.Scrollbar(content, command=listing.yview)
     scroll.pack(side="right", fill="y")
     listing.configure(yscrollcommand=scroll.set)
     listing.pack(side="left", fill="both", expand=True)

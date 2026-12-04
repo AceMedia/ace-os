@@ -3,13 +3,15 @@ from collections import deque
 from pathlib import Path
 import sys
 import tkinter as tk
+from tkinter import ttk
 from types import SimpleNamespace
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from desktop import notifications
+from desktop import notifications, theme
 
 root = tk.Tk()
+theme.apply(root, "dark")
 root.ace_status = tk.StringVar(root)
 notes = deque(["Wi-Fi connected", "Update available", "Backup finished"], maxlen=3)
 prefs = SimpleNamespace(values={"taskbar_edge": "bottom"})
@@ -23,7 +25,14 @@ def controls(widget):
         yield from controls(child)
 
 listing = next(w for w in controls(view) if isinstance(w, tk.Listbox))
-entry = next(w for w in controls(view) if isinstance(w, tk.Entry))
+entry = next(w for w in controls(view) if isinstance(w, ttk.Entry))
+assert any(isinstance(w, ttk.Scrollbar) for w in controls(view))
+style = ttk.Style(entry)
+for mode in ("light", "dark"):
+    theme.apply(root, mode)
+    root.update()
+    assert style.lookup("TEntry", "fieldbackground") == theme.PANEL
+    assert style.lookup("TScrollbar", "troughcolor") == theme.BG
 entry.insert(0, "upDate")
 root.update()
 assert listing.get(0, "end") == ("Update available",)
