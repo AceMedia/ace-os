@@ -21,6 +21,7 @@ print("Game-log boundaries and redaction passed.")
 
 if sys.argv[1:] == ["--ui"]:
     import tkinter as tk
+    from tkinter import ttk
     from types import SimpleNamespace
     from unittest.mock import patch
 
@@ -43,7 +44,7 @@ if sys.argv[1:] == ["--ui"]:
         attempt, expected, actual = controls(editor, tk.Text)
         attempt.insert("1.0", "I opened a game")
         actual.insert("1.0", "The window closed")
-        review = next(w for w in controls(editor, tk.Button) if w["text"] == "Review report")
+        review = next(w for w in controls(editor, ttk.Button) if w["text"].casefold() == "review report")
         review.invoke()
         panel = next(controls(editor, tk.Toplevel))
         body = next(controls(panel, tk.Text))
