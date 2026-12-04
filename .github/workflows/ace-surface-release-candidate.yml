@@ -11,7 +11,7 @@ on:
         type: boolean
         default: false
       optical_exitrd:
-        description: Test optical live storage cleanup in a development VM
+        description: Test optical and USB live storage cleanup in a development VM
         type: boolean
         default: false
       iga:

@@ -320,7 +320,11 @@ def check_live_poweroff(guest, medium):
     print(f"{medium} live guest reached kernel power-down.", flush=True)
     for line in busy_storage:
         print(f"{medium} live storage warning (#43): {line}", flush=True)
-    return shutdown, busy_storage
+    if os.environ.get("ACE_QA_OPTICAL_EXITRD") == "true":
+        marker = "Ace exitrd QA: live root, medium and backing loop released."
+        if busy_storage or marker not in shutdown:
+            raise RuntimeError(f"The {medium} exitrd did not release the live storage cleanly")
+        print(f"{medium} exitrd released the live root, medium and backing loop.", flush=True)
 
 
 def open_install_review(guest):
@@ -377,11 +381,7 @@ with tempfile.TemporaryDirectory(prefix="ace-install-qa-") as tmp:
             optical.click(400, 475)
             optical.wait_screen("storage", 90)
             shutil.copyfile(optical.screenshot, trace / "live-full.png")
-            shutdown, busy_storage = check_live_poweroff(optical, "Optical")
-            if os.environ.get("ACE_QA_OPTICAL_EXITRD") == "true":
-                if busy_storage or "Ace exitrd QA: live root, medium and backing loop released." not in shutdown:
-                    raise RuntimeError("The optical exitrd did not release the live storage cleanly")
-                print("Optical exitrd released the live root, medium and backing loop.", flush=True)
+            check_live_poweroff(optical, "Optical")
         finally:
             optical.done()
         subprocess.run(["qemu-img", "compare", str(disk), str(reference)], check=True)

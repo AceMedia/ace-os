@@ -17,11 +17,16 @@ medium=$(findmnt -rn -o SOURCE,FSTYPE --mountpoint /run/live/medium)
 mode=${2:-mini}
 case "$mode:$medium" in
     "mini:ace-netboot tmpfs") ;;
-    optical-qa:*)
-        # Optical support is used only by the disposable VM trial.
-        if ! printf '%s\n' "$medium" | grep -Exq '/dev/sr[0-9]+ iso9660' ||
+    iso-qa:*)
+        device=${medium% *}
+        if [ "${medium##* }" != iso9660 ] ||
            [ "$(findmnt -rn -o VFS-OPTIONS --mountpoint /run/live/medium | cut -d, -f1)" != ro ]; then
-            echo 'Ace exitrd QA: could not confirm read-only optical media.'
+            echo 'Ace exitrd QA: could not confirm a read-only ISO filesystem.'
+            exit 1
+        fi
+        if ! printf '%s\n' "$device" | grep -Exq '/dev/sr[0-9]+' &&
+           ! udevadm info --query=property --name="$device" | grep -Fxq 'ID_BUS=usb'; then
+            echo 'Ace exitrd QA: ISO media is neither optical nor USB.'
             exit 1
         fi
         ;;

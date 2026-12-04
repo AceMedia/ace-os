@@ -100,7 +100,7 @@ After=local-fs.target
 
 [Service]
 Type=oneshot
-ExecStart=/bin/sh /usr/lib/ace-optical-exitrd/stage /usr/lib/ace-optical-exitrd optical-qa
+ExecStart=/bin/sh /usr/lib/ace-optical-exitrd/stage /usr/lib/ace-optical-exitrd iso-qa
 UNIT
     sudo ln -s ../ace-optical-exitrd-qa.service root/etc/systemd/system/multi-user.target.wants/ace-optical-exitrd-qa.service
 fi
