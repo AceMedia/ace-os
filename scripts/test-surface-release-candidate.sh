@@ -100,3 +100,8 @@ python3 scripts/check-surface-guest.py "$work/candidate.iso" --sha256 "$digest" 
 cp "$work/desktop.deb" "surface-vm-evidence/$package"
 (cd surface-vm-evidence && sha256sum -c desktop.sha256)
 
+if [[ ${ACE_QA_MEDIA:-false} == true ]]; then
+    media_package=ace-os-media_0.1.0_all.deb
+    install -m644 "$work/media.deb" "$evidence/$media_package"
+    (cd "$evidence" && sha256sum "$media_package" >media.sha256)
+fi
