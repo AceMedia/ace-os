@@ -49,11 +49,10 @@ def open_monitor(window, parent=None):
     tk.Label(filters, text="Filter", bg=t.BG, fg=t.MUTED,
              font=(t.BODY, 12)).pack(side="left", padx=(0, 6))
     search = tk.StringVar()
-    tk.Entry(filters, textvariable=search, bg=t.PANEL, fg=t.INK,
-             insertbackground=t.INK).pack(side="left", fill="x", expand=True, padx=(0, 12), ipady=3)
+    ttk.Entry(filters, textvariable=search).pack(side="left", fill="x", expand=True, padx=(0, 12))
     sort = tk.StringVar(value="CPU avg")
     paused = tk.BooleanVar(master=frame)
-    pause = tk.Checkbutton(filters, text="Pause", variable=paused)
+    pause = ttk.Checkbutton(filters, text="Pause", variable=paused)
     pause.pack(side="right")
     chooser = ttk.Combobox(filters, values=("CPU avg", "Memory", "PID"), textvariable=sort,
                            width=9, state="readonly")
@@ -76,7 +75,7 @@ def open_monitor(window, parent=None):
     history = deque(maxlen=60)
     previous = None
     processes = []
-    counter = tk.Label(frame, anchor="w", fg=t.MUTED)
+    counter = tk.Label(frame, anchor="w", bg=t.BG, fg=t.MUTED)
     counter.pack(fill="x")
     executor = ThreadPoolExecutor(max_workers=1)
     pending = None
@@ -180,6 +179,9 @@ def open_monitor(window, parent=None):
 
 
 if __name__ == "__main__":
+    from .appearance import Appearance
+
     app = tk.Tk()
+    t.apply(app, Appearance().values["theme"])
     open_monitor(app)
     app.mainloop()
