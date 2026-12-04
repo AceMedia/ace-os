@@ -3,6 +3,7 @@ from pathlib import Path
 import sys
 import tempfile
 import tkinter as tk
+from tkinter import ttk
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -45,6 +46,25 @@ with patch.object(launcher, "available_apps", return_value=apps), \
     assert len(view.matches) == 1 and view.matches[0][0] == "Alpha"
     assert images.call_count == first_count
     view.destroy()
+with patch.object(launcher, "available_apps", return_value=apps), \
+     patch.object(launcher, "launch_app") as launch:
+    for mode in ("dark", "light"):
+        launcher.t.apply(root, mode)
+        view = launcher.Launcher(root, status)
+        view.pack(fill="x")
+        root.update()
+        assert isinstance(view.entry, ttk.Entry)
+        assert view.results["selectforeground"] == launcher.t.ON_ACCENT
+        assert view.results["highlightbackground"] == launcher.t.LINE
+        view.search.set("beta")
+        assert view.results.curselection() == (0,)
+        assert view.results.index("active") == 0
+        view.launch()
+        launch.assert_called_with(apps[1], status, None)
+        view.search.set("no match")
+        assert not view.results.curselection()
+        view.destroy()
 root.destroy()
 print("Launcher reused desktop metadata and tile icons while reflecting edits and hidden entries.")
 
+print("Lite launcher checks passed in both themes and only the filtered selection opened.")
