@@ -155,20 +155,21 @@ class KeyButton(ttk.Button):
         if isinstance(cnf, dict):
             options = {**cnf, **options}
             cnf = None
-        if isinstance(options.get("text"), str):
+        if not getattr(self, "ace_preserve_case", False) and isinstance(options.get("text"), str):
             options["text"] = options["text"].upper()
         return super().configure(cnf, **options)
 
     config = configure
 
 
-def button(parent, variant, pixel_font, *, font=None, padx=10, pady=7, **options):
+def button(parent, variant, pixel_font, *, font=None, padx=10, pady=7, preserve_case=False, **options):
     if not font or font[0] != pixel_font:
         font = (pixel_font, -10)
-    if isinstance(options.get("text"), str):
+    if not preserve_case and isinstance(options.get("text"), str):
         options["text"] = options["text"].upper()
     options.setdefault("width", 0)
     widget = KeyButton(parent, **options)
+    widget.ace_preserve_case = preserve_case
     widget.ace_font_style = f"{font}.Ace{variant}.TButton"
     ttk.Style(parent).configure(widget.ace_font_style, font=font)
     set_padding(widget, padx, pady)

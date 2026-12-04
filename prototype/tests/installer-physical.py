@@ -106,13 +106,16 @@ def check(root):
         root.update()
         keyboard = next(x for x in dialog.winfo_children() if isinstance(x, tk.Toplevel))
         def tap(name):
-            next(x for x in keyboard.winfo_children() if x["text"] == name).invoke()
+            key = next(x for x in keyboard.winfo_children() if x["text"] == name)
+            assert isinstance(key, ttk.Button)
+            key.invoke()
         for name in ("a", "Shift", "B", "Symbols", "!", "Backspace"):
             tap(name)
         assert fields[0].get() == "aB"
         tap("Next")
         tap("@")
-        assert fields[1].get() == "@" and fields[1]["show"] == "*"
+        tap("`")
+        assert fields[1].get() == "@`" and fields[1]["show"] == "*"
         tap("Close")
         assert not keyboard.winfo_exists()
         for field in fields:

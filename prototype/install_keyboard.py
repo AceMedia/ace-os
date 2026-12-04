@@ -47,9 +47,8 @@ class ReviewKeyboard:
                         f"+{max(0, self.parent.winfo_screenheight() - height - 30)}")
 
         def button(title, action):
-            return tk.Button(window, text=title, command=action, takefocus=False,
-                             bg=t.PANEL, fg=t.INK, activebackground=t.ORANGE,
-                             activeforeground=t.BG, highlightthickness=0)
+            return t.secondary_button(window, text=title, command=action, takefocus=False,
+                                      preserve_case=True, font=(t.PIXEL, -9), padx=3, pady=0)
 
         keys = []
         for row, letters in enumerate((digits, "qwertyuiop", "asdfghjkl", "zxcvbnm")):
@@ -64,9 +63,9 @@ class ReviewKeyboard:
 
         def rows():
             if self.symbols:
-                return ("!@#$%^&*()", "-_+=[]{}./", "\\,?'\x22;~<>", "|123456")
+                return ("!@#$%^&*()", "-_+=[]{}./", "\\,?'\x22;~<>", "|`12345")
             if self.shift:
-                return (digits, "QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM")
+                return ("!@#$%^&*()", "QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM")
             return (digits, "qwertyuiop", "asdfghjkl", "zxcvbnm")
 
         def mode(attribute):
