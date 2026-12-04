@@ -2,6 +2,14 @@
 
 An earlier Ace live preview booted on a physical Intel Surface and joined its Wi-Fi network. I have tested x64 UEFI installation and standalone disk boot on virtual hardware. I also installed an earlier preview on my Surface and upgraded it to 0.1.12 through Ace Updates. I track each new installer and update separately from that result.
 
+## Test an existing installation
+
+1. Connect to Wi-Fi. Open **Ace Updates**, choose **Check Ace channel**, and install the offered desktop update. If prompted, apply the desktop refresh and confirm that the taskbar and windows return. Check the installed version in Ace Updates.
+2. If Ace Updates offers an IGA update, install it, close any old IGA windows and reopen IGA from Start. Open a regular website and check that pages scroll and links open.
+3. Check the Wi-Fi menu and signal, the volume slider and mute, the light and dark theme switch, and touch and Type Cover input. Repeat a click and a light tap on the same target before changing the trackpad preset.
+4. In **Device Capabilities > Graphics**, run **Test Vulkan presentation**. If **Copy graphics report** is available, use it to capture the renderer for the hardware report. In Steam, record what happens when Shredder’s Revenge is launched locally with Valve Proton.
+5. Record the Surface model, Ace OS and IGA versions, and the first step that failed. Add hardware findings to [issue #39](https://github.com/AceMedia/ace-os/issues/39) and Type Cover measurements to [issue #50](https://github.com/AceMedia/ace-os/issues/50).
+
 ## First live boot
 
 1. Charge the Surface and check the exact model and **System type** in Windows. This image targets x64 UEFI PCs. An ARM64 Surface needs a separate image.
