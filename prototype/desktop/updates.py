@@ -17,6 +17,16 @@ BUILD_REVISION = Path("/etc/ace-os/build-revision")
 SHA = re.compile(r"[0-9a-f]{40}")
 
 
+def iga_release_label(version):
+    match = re.fullmatch(r"0\.4\+iga(\d+\.\d+\.\d+)(?:~preview\.(\d+))?", version)
+    if not match:
+        return f"IGA package {version}"
+    label = f"IGA {match[1]}"
+    if match[2]:
+        label += f" Preview {match[2]}"
+    return label
+
+
 def revision():
     try:
         value = BUILD_REVISION.read_text().strip()
@@ -162,7 +172,7 @@ class Updates:
             self.iga_available = ""
             if ok:
                 self.announced_iga = ""
-                message = "IGA updated. Reopen IGA to use the new build."
+                message = f"{iga_release_label(result['iga_installed'])} installed. Reopen IGA to use the new build."
                 self.iga_text.set(message)
                 self.root.ace_status.set(message)
             else:
@@ -179,7 +189,9 @@ class Updates:
                 if action == "check-ace" or "iga_installed" in result:
                     self.iga_available = result.get("iga_available", "")
                     if self.iga_available:
-                        self.iga_text.set(f"Signed IGA update available. Installed package {result['iga_installed']}.")
+                        offered = iga_release_label(self.iga_available)
+                        installed = iga_release_label(result["iga_installed"])
+                        self.iga_text.set(f"{offered} is available from the signed channel. Installed: {installed}.")
                         if self.iga_available != self.announced_iga:
                             self.root.ace_status.set("Signed IGA update available in Ace Updates")
                     else:
@@ -327,7 +339,7 @@ class Updates:
 
             def install_iga():
                 version = self.iga_available
-                if version and dialog.confirm(window, "Install signed IGA update", f"Install IGA package {version}?",
+                if version and dialog.confirm(window, "Install signed IGA update", f"Install {iga_release_label(version)}?",
                                               "Install IGA update"):
                     self.run("install-iga-update", version)
 

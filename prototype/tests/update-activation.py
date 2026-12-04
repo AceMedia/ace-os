@@ -33,6 +33,7 @@ with tempfile.TemporaryDirectory() as folder:
         })))
         model.poll()
         assert model.iga_available == iga_version and model.iga_button.winfo_manager() == "pack"
+        assert "IGA 0.1.0 Preview 24" in model.iga_text.get()
         assert root.ace_status.get() == "Signed IGA update available in Ace Updates"
         model.responses.put(("install-iga-update", None, None, (True, {"iga_installed": iga_version})))
         model.poll()
