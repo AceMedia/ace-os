@@ -23,6 +23,13 @@ root=$(tr ' ' '\n' <cmdline.txt | sed -n 's/^root=//p')
 # Change only the device tree extracted for this emulator run.
 watchdog=$(fdtget bcm2711-rpi-4-b.dtb /aliases watchdog)
 fdtput -t s bcm2711-rpi-4-b.dtb "$watchdog" status disabled
+# QEMU puts its primary serial line on the PL011. The stock board DTB
+# assigns serial0 to the mini UART, which this emulated board cannot probe.
+uart=$(fdtget bcm2711-rpi-4-b.dtb /aliases uart0)
+mini_uart=$(fdtget bcm2711-rpi-4-b.dtb /aliases uart1)
+fdtput -t s bcm2711-rpi-4-b.dtb /aliases serial0 "$uart"
+fdtput -t s bcm2711-rpi-4-b.dtb /aliases serial1 "$mini_uart"
+fdtput -t s bcm2711-rpi-4-b.dtb "$mini_uart" status disabled
 # Give the stock Raspberry Pi first-boot service a disposable account. Its
 # interactive wizard otherwise waits on tty8, which this serial run cannot see.
 cp --reflink=auto --sparse=always -- "$image" sd.img
@@ -34,7 +41,7 @@ mcopy -i "sd.img@@$offset" userconf.txt ::/userconf.txt
 offline="systemd.mask=NetworkManager-wait-online.service systemd.mask=systemd-networkd-wait-online.service systemd.mask=rpi-eeprom-update.service"
 qemu-system-aarch64 -M raspi4b -display none -monitor none -nic none -d cpu_reset -D "$evidence/reset.log" \
     -serial "file:$evidence/boot.serial" -serial "file:$evidence/aux.serial" -kernel kernel -dtb bcm2711-rpi-4-b.dtb -initrd initramfs8 \
-    -append "earlycon=pl011,mmio32,0xfe201000 console=ttyAMA1,115200 root=$root rootfstype=ext4 rootwait rw systemd.wants=serial-getty@ttyAMA1.service $offline" \
+    -append "earlycon=pl011,mmio32,0xfe201000 console=ttyAMA0,115200 root=$root rootfstype=ext4 rootwait rw systemd.wants=serial-getty@ttyAMA0.service $offline" \
     -drive if=sd,format=raw,file=sd.img >"$evidence/qemu.log" 2>&1 &
 guest=$!
 for _ in {1..120}; do
