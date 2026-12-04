@@ -10,6 +10,26 @@ from PyQt6.QtWidgets import QApplication, QMainWindow
 from ops_gui import media, style
 
 
+# Match the Ace desktop surfaces while retaining the uConsole player layout.
+ACE_SURFACES = {
+    "dark": {"bg": "#1c1a20", "panel": "#24212a", "card": "#24212a",
+             "row": "#2b2731", "border": "#3a3540", "text": "#f0ebf1",
+             "muted": "#b0a9b6", "tab_off": "#1c1a20", "tab_hover": "#35303b",
+             "btn": "#24212a", "accent": "#f39510", "accent2": "#ffb34d", "field": "#1c1a20"},
+    "light": {"bg": "#f3f0f4", "panel": "#e9e4eb", "card": "#f3f0f4",
+              "row": "#e9e4eb", "border": "#cfc7d1", "text": "#2a252e",
+              "muted": "#625b68", "tab_off": "#f3f0f4", "tab_hover": "#ddd6df",
+              "btn": "#e9e4eb", "accent": "#f39510", "accent2": "#914600", "field": "#f3f0f4"},
+}
+
+
+def apply_theme(window, selected):
+    window.theme = selected
+    window.setStyleSheet(style.stylesheet(selected) + """
+        QPushButton:pressed, QTableWidget::item:selected, #tag { color: #211722; }
+    """)
+
+
 def desktop_theme(path):
     try:
         mode = json.loads(path.read_text(encoding="utf-8")).get("theme")
@@ -63,10 +83,12 @@ def main():
     app.setStyle("Fusion")
     window = QMainWindow()
     appearance = Path.home() / ".config/ace-os/appearance.json"
-    window.theme = args.theme or desktop_theme(appearance)
+    for mode, colours in ACE_SURFACES.items():
+        style.TOKENS[mode].update(colours)
+        style.MUTED[mode] = colours["muted"]
     window.setWindowTitle("Ace Media Player")
     window.resize(1120, 720)
-    window.setStyleSheet(style.stylesheet(window.theme))
+    apply_theme(window, args.theme or desktop_theme(appearance))
     page = media.build(window)
     window.setCentralWidget(page)
     if hasattr(page, "stop"):
@@ -82,8 +104,7 @@ def main():
                 watcher.addPath(str(appearance))
             selected = desktop_theme(appearance)
             if selected != window.theme:
-                window.theme = selected
-                window.setStyleSheet(style.stylesheet(selected))
+                apply_theme(window, selected)
                 window.update()
 
         watcher.directoryChanged.connect(follow_desktop_theme)
