@@ -6,7 +6,7 @@ from pathlib import Path
 from PyQt6.QtCore import QFileSystemWatcher, QTimer
 from PyQt6.QtGui import QActionGroup
 from PyQt6.QtMultimedia import QMediaDevices
-from PyQt6.QtWidgets import QApplication, QMainWindow
+from PyQt6.QtWidgets import QApplication, QLabel, QMainWindow
 from ops_gui import media, style
 
 
@@ -25,8 +25,23 @@ ACE_SURFACES = {
 
 def apply_theme(window, selected):
     window.theme = selected
-    window.setStyleSheet(style.stylesheet(selected) + """
-        QPushButton:pressed, QTableWidget::item:selected, #tag { color: #211722; }
+    colours = ACE_SURFACES[selected]
+    window.setStyleSheet(style.stylesheet(selected) + f"""
+        QMainWindow, QMenuBar, QMenu {{
+            background: {colours["bg"]};
+            color: {colours["text"]};
+        }}
+        QTreeWidget {{
+            background: {colours["panel"]};
+            alternate-background-color: {colours["row"]};
+            color: {colours["text"]};
+            border: 1px solid {colours["border"]};
+        }}
+        QTreeWidget::item:selected, QMenuBar::item:selected, QMenu::item:selected {{
+            background: {colours["accent"]};
+            color: #211722;
+        }}
+        QPushButton:pressed, QTableWidget::item:selected, #tag {{ color: #211722; }}
     """)
 
 
@@ -90,6 +105,10 @@ def main():
     window.resize(1120, 720)
     apply_theme(window, args.theme or desktop_theme(appearance))
     page = media.build(window)
+    for label in page.findChildren(QLabel):
+        if label.text() == media.HARDWARE_NOTE:
+            label.hide()
+            break
     window.setCentralWidget(page)
     if hasattr(page, "stop"):
         app.aboutToQuit.connect(page.stop)
