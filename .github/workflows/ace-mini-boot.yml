@@ -34,7 +34,11 @@ jobs:
           git checkout --detach FETCH_HEAD
       - name: Set up the Linux runner
         run: |
-          sudo sed -i 's|http://azure.archive.ubuntu.com/ubuntu|https://archive.ubuntu.com/ubuntu|g' /etc/apt/sources.list.d/ubuntu.sources
+          for sources in /etc/apt/sources.list.d/ubuntu.sources /etc/apt/apt-mirrors.txt; do
+            if [ -f "$sources" ]; then
+              sudo sed -i 's|http://azure.archive.ubuntu.com/ubuntu|https://archive.ubuntu.com/ubuntu|g' "$sources"
+            fi
+          done
           apt_options=(-o Acquire::Retries=2 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20)
           sudo timeout --kill-after=10s 150s apt-get "${apt_options[@]}" update
           sudo timeout --kill-after=10s 180s apt-get "${apt_options[@]}" install -y --no-install-recommends \
