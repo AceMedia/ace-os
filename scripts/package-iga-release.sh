@@ -1,0 +1,66 @@
+#!/bin/bash
+# Wrap the official Linux IGA release for the signed Ace package archive.
+set -euo pipefail
+source_dir=$(realpath -e "${1:?verified IGA release directory}")
+destination=$(realpath -m "${2:?output Debian package}")
+repo=$(cd "$(dirname "$0")/.." && pwd)
+scratch=$(mktemp -d)
+trap 'rm -rf -- "$scratch"' EXIT
+install -d "$scratch/DEBIAN" "$scratch/opt/ace-os/iga" "$scratch/usr/share/applications"
+
+version=$(python3 - "$source_dir" "$scratch/opt/ace-os/iga" <<'PY'
+import hashlib
+import json
+import posixpath
+from pathlib import Path
+import re
+import sys
+import tarfile
+
+source, target = map(Path, sys.argv[1:])
+manifest = source / "iga-release.json"
+release = json.loads(manifest.read_text())
+tag = re.fullmatch(r"v(\d+\.\d+\.\d+)(?:-preview\.(\d+))?", release["tag"])
+if not tag:
+    raise ValueError("Invalid IGA release tag.")
+archive = source / "IGA-linux-x64.tar.gz"
+with archive.open("rb") as data:
+    digest = hashlib.file_digest(data, "sha256").hexdigest()
+if archive.stat().st_size != release["size"] or digest != release["sha256"]:
+    raise ValueError("IGA archive does not match its manifest.")
+with tarfile.open(archive) as data:
+    members = data.getmembers()
+    if any(Path(member.name).parts[:1] != ("IGA",) for member in members):
+        raise ValueError("Unexpected files outside the IGA bundle.")
+    links = {Path(member.name) for member in members if member.issym()}
+    for member in members:
+        path = Path(member.name)
+        if ".." in path.parts or links.intersection(path.parents):
+            raise ValueError("Unsafe path in the IGA bundle.")
+        if member.issym():
+            destination = posixpath.normpath(posixpath.join(str(path.parent), member.linkname))
+            if Path(destination).parts[:1] != ("IGA",):
+                raise ValueError("IGA link points outside the bundle.")
+        elif not (member.isfile() or member.isdir()):
+            raise ValueError("Unexpected file type in the IGA bundle.")
+        member.mode &= 0o755
+    data.extractall(target, members=members)
+(target / manifest.name).write_bytes(manifest.read_bytes())
+base, preview = tag.groups()
+print(f"0.4+iga{base}" + (f"~preview.{preview}" if preview else ""))
+PY
+)
+test -x "$scratch/opt/ace-os/iga/IGA/IGA"
+test -s "$scratch/opt/ace-os/iga/IGA/_internal/iga_browser/art/iga-icon.png"
+sed -e 's|^Exec=.*|Exec=/opt/ace-os/iga/IGA/IGA %u|' \
+    -e 's|^Icon=.*|Icon=/opt/ace-os/iga/IGA/_internal/iga_browser/art/iga-icon.png|' \
+    "$repo/prototype/iga/iga.desktop" >"$scratch/usr/share/applications/ninja.acemedia.iga.desktop"
+cat >"$scratch/DEBIAN/control" <<EOF
+Package: ace-iga
+Version: $version
+Architecture: amd64
+Maintainer: AceMedia
+Depends: libc6, libgl1, libnss3, libxcb-cursor0, libxkbcommon-x11-0
+Description: IGA web browser from the shared AceMedia desktop release
+EOF
+dpkg-deb --build --root-owner-group -Zxz -z1 "$scratch" "$destination"
