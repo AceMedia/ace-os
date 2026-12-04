@@ -17,7 +17,7 @@ jobs:
         run: |
           bash scripts/package-ace-media.sh 0.1.0 "$RUNNER_TEMP/ace-os-media.deb"
           sudo apt-get -o Acquire::Retries=2 update -qq
-          sudo apt-get install -y --no-install-recommends "$RUNNER_TEMP/ace-os-media.deb"
+          sudo apt-get install -y --no-install-recommends "$RUNNER_TEMP/ace-os-media.deb" pulseaudio pulseaudio-utils
           dpkg-query -W ace-os-media python3-pyqt6.qtmultimedia
       - name: Open the installed launcher in both themes
         env:
@@ -29,3 +29,13 @@ jobs:
             timeout 30s /usr/bin/ace-media --theme "$theme" --smoke
             printf '%s theme opened and closed successfully\n' "$theme"
           done
+      - name: Play a generated WAV and switch between two virtual audio outputs
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          export HOME=$(mktemp -d)
+          pulseaudio --start --exit-idle-time=-1
+          trap 'pulseaudio --kill || true' EXIT
+          pactl load-module module-null-sink sink_name=ace_qa_a sink_properties=device.description=Ace\ QA\ A
+          pactl load-module module-null-sink sink_name=ace_qa_b sink_properties=device.description=Ace\ QA\ B
+          timeout 20s python3 scripts/check-ace-media-playback.py
