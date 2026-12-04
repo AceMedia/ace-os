@@ -65,6 +65,8 @@ done
 signing=(--batch --local-user "$key" --digest-algo SHA256)
 if [[ -n ${ACE_SIGNING_PASSPHRASE_FILE:-} ]]; then
     signing+=(--pinentry-mode loopback --passphrase-file "$ACE_SIGNING_PASSPHRASE_FILE")
+elif [[ ! -t 2 ]]; then
+    signing+=(--pinentry-mode error)
 fi
 gpg "${signing[@]}" --clearsign --output dists/preview/InRelease "$release"
 gpg --batch --export "$key" >ace-preview-keyring.gpg
