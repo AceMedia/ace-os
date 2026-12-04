@@ -145,6 +145,19 @@ with tempfile.TemporaryDirectory() as temp:
             break
     assert (folder / "photo2.jpg").read_text() == (directory / "photo2.jpg").read_text()
     assert names(second, second.get_children()) == ["photo2.jpg"]
+    select(listing, "photo10.jpg")
+    key(listing, "<Control-c>")
+    select(listing, "folder")
+    key(listing, "<Control-Shift-V>")
+    pasted = folder / "photo10.jpg"
+    for _ in range(100):
+        root.after(10)
+        root.update()
+        if pasted.exists():
+            break
+    assert pasted.read_text() == (directory / "photo10.jpg").read_text()
+    assert names(listing, listing.selection()) == ["folder"]
+    pasted.unlink()
     key(listing, "<Control-n>")
     assert len(root.winfo_children()) == 3
     assert set(names(tree(root.winfo_children()[2]), tree(root.winfo_children()[2]).get_children())) == {

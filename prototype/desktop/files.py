@@ -351,7 +351,7 @@ def open_files(parent, directory=None):
         clipboard[:] = sources
         status.set(f"Ready to paste {len(clipboard)} files.")
 
-    def paste(event=None):
+    def paste(event=None, *, directory=None):
         nonlocal copying, copy_progress
         if copying:
             return
@@ -359,7 +359,7 @@ def open_files(parent, directory=None):
             status.set("Copy one or more files first.")
             return
         sources = tuple(clipboard)
-        directory = current
+        directory = current if directory is None else directory
         if any(os.path.lexists(directory / item.name) for item in sources):
             status.set("A file with that name already exists here.")
             return
@@ -397,6 +397,14 @@ def open_files(parent, directory=None):
 
         threading.Thread(target=worker, name="ace-file-copy", daemon=True).start()
         window.after(100, check_copy)
+
+    def paste_into(_event=None):
+        choice = selected()
+        if len(choice) != 1 or not choice[0].is_dir():
+            status.set("Select one folder to paste files into.")
+            return "break"
+        paste(directory=choice[0])
+        return "break"
 
     def check_copy():
         nonlocal copying
@@ -530,6 +538,8 @@ def open_files(parent, directory=None):
             menu.add_command(label="Copy name" if len(selected()) == 1 else "Copy names", command=copy_names)
             if len(selected()) == 1 and selected()[0].is_dir():
                 menu.add_command(label="Open terminal here", command=open_terminal)
+                menu.add_command(label="Paste into folder", accelerator="Ctrl+Shift+V", command=paste_into,
+                                 state="normal" if clipboard and not copying else "disabled")
             menu.add_command(label="Move to Trash", command=trash)
             menu.add_separator()
         if not row:
@@ -757,6 +767,7 @@ def open_files(parent, directory=None):
     listing.bind("<Control-Shift-T>", lambda _: open_terminal())
     listing.bind("<Control-c>", copy)
     listing.bind("<Control-v>", paste)
+    listing.bind("<Control-Shift-V>", paste_into)
     listing.bind("<F2>", rename)
     listing.bind("<Delete>", trash)
     window.bind("<Alt-Up>", lambda _: browse(current.parent))
