@@ -127,7 +127,7 @@ def open_status(parent):
         (hardware, "Boot preference", profile.description()),
         (graphics, "Detected vendors", ", ".join(profile.graphics) or "No graphics vendor reported."),
         (hardware, "Power", power_status()),
-        (hardware, "Touch and pen", input_status()),
+        (hardware, "Touch, pen and touchpad", input_status()),
         (graphics, "Vulkan devices", "Checking the Vulkan loader…"),
         (graphics, "Render devices", "\n".join(render) or "No DRM render device found."),
         (software, "PyPI", "Available in a project virtual environment on all profiles with Python and pip."),

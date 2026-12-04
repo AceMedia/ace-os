@@ -46,7 +46,7 @@ class HardwareChecks(unittest.TestCase):
                 (node / "dev").write_text(f"13:{i}")
                 (node / "device/name").write_text("Digitiser")
                 (root / f"c13:{i}").write_text(f"E:ID_INPUT=1\nE:ID_INPUT_{flag}=1\n")
-            self.assertEqual(hw.input_status(root, root), "Pen tablet · Digitiser\nTouchscreen · Digitiser")
+            self.assertEqual(hw.input_status(root, root), "Pen tablet · Digitiser\nTouchpad · Digitiser\nTouchscreen · Digitiser")
             (root / "c13:1").unlink()
             self.assertIn("unavailable for 1 of 3", hw.input_status(root, root))
 

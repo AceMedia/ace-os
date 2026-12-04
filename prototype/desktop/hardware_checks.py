@@ -43,7 +43,8 @@ def input_status(root=Path("/sys/class/input"), database=Path("/run/udev/data"))
             unknown += 1
             continue
         name = read_field(node / "device/name") or node.name
-        for flag, kind in (("TOUCHSCREEN", "Touchscreen"), ("TABLET", "Pen tablet")):
+        for flag, kind in (("TOUCHSCREEN", "Touchscreen"), ("TABLET", "Pen tablet"),
+                           ("TOUCHPAD", "Touchpad")):
             if f"E:ID_INPUT_{flag}=1" in properties:
                 devices.add(f"{kind} · {name}")
     if not nodes:
@@ -52,7 +53,7 @@ def input_status(root=Path("/sys/class/input"), database=Path("/run/udev/data"))
     if unknown:
         rows.append(f"Input classification unavailable for {unknown} of {len(nodes)} event devices.")
     elif not devices:
-        rows.append("No touchscreen or pen tablet identified by udev.")
+        rows.append("No touchscreen, pen tablet or touchpad identified by udev.")
     return "\n".join(rows)
 
 
