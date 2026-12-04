@@ -352,7 +352,13 @@ with tempfile.TemporaryDirectory(prefix="ace-install-qa-") as tmp:
             shutdown = optical.serial.read_text(errors="replace")
             if "reboot: Power down" not in shutdown:
                 raise RuntimeError("Optical live guest exited without the kernel power-down marker")
-            print("Optical live guest shut down normally after cancelling review.", flush=True)
+            print("Optical live guest reached kernel power-down after cancelling review.", flush=True)
+            busy_storage = [
+                line for line in shutdown.splitlines()
+                if "busy" in line.casefold() and ("/run/shutdown/mounts" in line or "/dev/loop0" in line)
+            ]
+            for line in busy_storage:
+                print(f"Optical live storage warning (#43): {line}", flush=True)
         finally:
             optical.done()
         subprocess.run(["qemu-img", "compare", str(disk), str(reference)], check=True)
