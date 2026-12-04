@@ -29,7 +29,19 @@ for item in "${packages[@]}"; do
     dpkg --validate-version "$version"
     package=$(dpkg-deb -f "$item" Package)
     arch=$(dpkg-deb -f "$item" Architecture)
-    install -m644 "$item" "pool/main/${package}_${version}_${arch}.deb"
+    destination="pool/main/${package}_${version}_${arch}.deb"
+    if [[ -n "$previous" && -f "$previous/$destination" ]] && ! cmp -s "$item" "$previous/$destination"; then
+        echo "Refusing to replace published package bytes for $destination" >&2
+        exit 1
+    fi
+    if [[ -f "$destination" ]]; then
+        if ! cmp -s "$item" "$destination"; then
+            echo "Conflicting package bytes for $destination" >&2
+            exit 1
+        fi
+        continue
+    fi
+    install -m644 "$item" "$destination"
 done
 index=dists/preview/main/binary-amd64/Packages
 dpkg-scanpackages --multiversion pool/main /dev/null >"$index"
