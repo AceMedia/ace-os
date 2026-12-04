@@ -25,6 +25,8 @@ on:
           - bundled
           - cxx
           - gbm
+          - ffi
+          - zstd
           - mesa
       software_rendering:
         description: Compare the official browser with GPU acceleration disabled
@@ -76,6 +78,8 @@ jobs:
             libraries=(libstdc++.so.6 libgcc_s.so.1)
             case "$ACE_IGA_NATIVE_GL_RUNTIME" in
               gbm) libraries+=(libgbm.so.1) ;;
+              ffi) libraries+=(libffi.so.8) ;;
+              zstd) libraries+=(libzstd.so.1) ;;
               mesa) libraries+=(libgbm.so.1 libffi.so.8 libzstd.so.1) ;;
             esac
             for lib in "${libraries[@]}"; do
