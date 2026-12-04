@@ -10,6 +10,31 @@ printf '%s  %s\n' 8c493ec2d196ab75585487599c342f0e8569afa913b68cb6799146967453fd
 xorriso -osirrox on -indev base.iso -extract /live/filesystem.squashfs old.sqfs -extract /sha256sum.txt old.sha256
 sudo unsquashfs -processors 2 -no-progress -d root old.sqfs
 sudo install -m644 "$repo"/prototype/{setup,installer,install_keyboard,install_profiles}.py root/opt/ace-os/
+# Capture only the edition marker and live mount paths, never network credentials.
+sudo install -d root/etc/systemd/system/multi-user.target.wants
+sudo tee root/etc/systemd/system/ace-mini-qa.service >/dev/null <<'SERVICE'
+[Unit]
+Description=Record Ace Mini edition hand-off for VM QA
+After=live-config.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/ace-os/ace-mini-qa.sh
+StandardOutput=tty
+StandardError=tty
+TTYPath=/dev/ttyS0
+SERVICE
+sudo tee root/opt/ace-os/ace-mini-qa.sh >/dev/null <<'GUEST'
+#!/bin/sh
+echo 'Ace Mini QA: live mounts and edition marker'
+findmnt -rn -o TARGET,FSTYPE | grep -E '(^/run/live|ace-netboot)' || :
+find /run/live /lib/live/mount /run/ace-netboot -name ace-install-profile -print -exec stat -c '%A %U %n' {} \; -exec cat {} \; 2>/dev/null || :
+if getent passwd ace >/dev/null; then
+    runuser -u ace -- cat /run/live/medium/ace-install-profile || :
+fi
+GUEST
+sudo chmod 755 root/opt/ace-os/ace-mini-qa.sh
+sudo ln -s ../ace-mini-qa.service root/etc/systemd/system/multi-user.target.wants/
 sudo mksquashfs root live/filesystem.squashfs -comp zstd -Xcompression-level 5 -processors 2 -no-progress
 awk '$2 != "./live/filesystem.squashfs"' old.sha256 >sha256sum.txt
 sha256sum ./live/filesystem.squashfs >>sha256sum.txt
