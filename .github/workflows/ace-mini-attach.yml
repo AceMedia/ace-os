@@ -1,0 +1,37 @@
+name: Attach Ace Mini payload to draft
+on:
+  workflow_dispatch:
+    inputs:
+      staging_run:
+        description: Passing Mini staging run
+        required: true
+        type: string
+      release_tag:
+        description: Existing draft release that Mini will download from
+        required: true
+        type: string
+permissions:
+  actions: read
+  contents: write
+jobs:
+  attach:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Verify and attach the staged filesystem
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STAGING_RUN: ${{ inputs.staging_run }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          [[ "$STAGING_RUN" =~ ^[0-9]+$ && "$RELEASE_TAG" =~ ^[A-Za-z0-9][A-Za-z0-9._-]+$ ]]
+          test "$(gh run view "$STAGING_RUN" -R "$GITHUB_REPOSITORY" --json conclusion --jq .conclusion)" = success
+          test "$(gh release view "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = true
+          timeout 600s gh run download "$STAGING_RUN" -R "$GITHUB_REPOSITORY" -n ace-mini-release-staging -D mini
+          grep -Fx "Payload URL: https://github.com/$GITHUB_REPOSITORY/releases/download/$RELEASE_TAG/filesystem.squashfs" mini/source.txt
+          (cd mini && sha256sum -c SHA256SUMS)
+          gh release upload "$RELEASE_TAG" mini/filesystem.squashfs -R "$GITHUB_REPOSITORY"
+          expected=$(awk '$2=="filesystem.squashfs" {print $1}' mini/SHA256SUMS)
+          release_id=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq ".[] | select(.draft and .tag_name==\"$RELEASE_TAG\") | .id")
+          actual=$(gh api "repos/$GITHUB_REPOSITORY/releases/$release_id/assets" --jq '.[] | select(.name=="filesystem.squashfs" and .state=="uploaded") | .digest')
+          test "$actual" = "sha256:$expected"
