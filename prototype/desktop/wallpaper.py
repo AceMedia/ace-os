@@ -43,6 +43,11 @@ def picture_for_canvas(canvas, path, size, fit):
             source = ImageOps.fit(source, size, method=Image.Resampling.LANCZOS)
         elif fit == "Fit":
             source = ImageOps.contain(source, size, method=Image.Resampling.LANCZOS)
+        else:
+            width, height = min(source.width, size[0]), min(source.height, size[1])
+            if (width, height) != source.size:
+                left, top = (source.width - width) // 2, (source.height - height) // 2
+                source = source.crop((left, top, left + width, top + height))
         return ImageTk.PhotoImage(source, master=canvas)
     source = tk.PhotoImage(master=canvas, file=path)
     ratio = max(1, math.ceil(source.width() / size[0]), math.ceil(source.height() / size[1]))

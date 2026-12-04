@@ -12,8 +12,24 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from desktop import steam_setup, theme, updates, wallpaper_status
+from desktop import steam_setup, theme, updates, wallpaper, wallpaper_status
 from install_profiles import recommendations, valid_selection
+
+if wallpaper.Image is not None:
+    with tempfile.TemporaryDirectory() as directory:
+        picture = Path(directory) / "wallpaper.png"
+        source = wallpaper.Image.new("RGB", (80, 40), "orange")
+        source.paste("purple", (10, 10, 70, 30))
+        source.save(picture)
+        with patch.object(wallpaper.ImageTk, "PhotoImage", side_effect=lambda image, **kw: image):
+            centred = wallpaper.picture_for_canvas(None, picture, (60, 20), "Centre")
+            assert centred.size == (60, 20)
+            assert centred.getpixel((0, 0)) == (128, 0, 128)
+            assert centred.getpixel((59, 19)) == (128, 0, 128)
+            assert wallpaper.picture_for_canvas(None, picture, (60, 80), "Centre").size == (60, 40)
+            assert wallpaper.picture_for_canvas(None, picture, (100, 80), "Centre").size == (80, 40)
+            assert wallpaper.picture_for_canvas(None, picture, (60, 60), "Fit").size == (60, 30)
+            assert wallpaper.picture_for_canvas(None, picture, (60, 60), "Fill").size == (60, 60)
 
 available = {"iga", "steam", "ge-proton", "blender", "kdenlive", "audacity"}
 assert "ge-proton" not in recommendations("full", [], available)
