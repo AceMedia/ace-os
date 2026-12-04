@@ -37,6 +37,15 @@ bash "$repo/scripts/package-ace-desktop.sh" "$candidate" "$work/desktop.deb"
 mkdir "$work/channel"
 bash "$repo/scripts/publish-ace-channel.sh" "$work/channel/baseline" "$key" "$work/baseline.deb"
 bash "$repo/scripts/publish-ace-channel.sh" "$work/channel/candidate" "$key" "$work/desktop.deb"
+# Serve the same candidate with damaged signed metadata from its own URL.
+cp -al "$work/channel/candidate" "$work/channel/tampered"
+tampered="$work/channel/tampered/dists/preview"
+sed -i 's/^Origin:.*/Origin: Modified inside Ace QA/' "$tampered/InRelease"
+rm -f -- "$tampered/Release" "$tampered/Release.gpg"
+if gpgv --keyring "$work/channel/candidate/ace-preview-keyring.gpg" "$tampered/InRelease"; then
+    echo "The signature rejection fixture still verifies." >&2
+    exit 1
+fi
 install -m644 "$repo/scripts/surface-guest-update.py" "$work/channel/guest-update.py"
 install -m644 "$repo/scripts/surface-guest-ui.py" "$work/channel/guest-ui.py"
 mkdir "$work/channel/ui-ready"

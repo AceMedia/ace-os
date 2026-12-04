@@ -53,6 +53,14 @@ def run():
 
     if mode != ["upgrade"] or release_channel.installed() != baseline:
         raise RuntimeError(f"Expected installed baseline {baseline} before attempting the upgrade")
+    use_channel("tampered")
+    ok, details = release_channel.check(candidate)
+    rejection = str(details).casefold()
+    if ok or not any(hint in rejection for hint in ("signature", "badsig", "is not signed")):
+        raise RuntimeError(f"Expected a signature failure for the damaged candidate, got {details!r}")
+    if release_channel.installed() != baseline:
+        raise RuntimeError("The rejected archive changed the installed version")
+    report("ACE QA INVALID SIGNATURE REJECTED")
     use_channel("candidate")
     report(f"ACE QA UPDATE: upgrading {baseline} to {candidate}")
     apply_version(release_channel, candidate)
