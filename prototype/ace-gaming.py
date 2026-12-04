@@ -42,7 +42,7 @@ def install_ge():
     if (target / "compatibilitytool.vdf").is_file():
         return
     if not hasattr(tarfile, "data_filter"):
-        raise ValueError("GE-Proton setup needs a Python security update that adds filtered archive extraction.")
+        raise ValueError("GE-Proton setup needs Python 3.12 or newer, or a distro build with filtered archive extraction.")
     tools.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=tools) as folder:
         scratch = Path(folder)
