@@ -229,6 +229,31 @@ def open_feedback(root, preferences):
             return None
         return heading, body
 
+    def review_report():
+        report = draft()
+        if report is None:
+            return
+        heading, body = report
+        review = t.app_window(window)
+        review.title("Review feedback")
+        review.geometry(f"{width}x{min(520, root.winfo_screenheight() - 70)}")
+        tk.Label(review, text=heading, wraplength=width - 30, justify="left",
+                 font=(t.BODY, 17)).pack(anchor="w", padx=12, pady=(8, 4))
+        attachment = include_screenshot.get() and screenshot is not None
+        if attachment:
+            t.secondary_button(review, text="Review attached screenshot",
+                               command=lambda: preview("Screenshot to include", screenshot)).pack(anchor="w", padx=12)
+        content = tk.Frame(review)
+        content.pack(fill="both", expand=True, padx=12, pady=8)
+        text = tk.Text(content, wrap="word", padx=8, pady=8, borderwidth=0, highlightthickness=0)
+        scrollbar = ttk.Scrollbar(content, orient="vertical", command=text.yview)
+        scrollbar.pack(side="right", fill="y")
+        text.configure(yscrollcommand=scrollbar.set)
+        text.pack(side="left", fill="both", expand=True)
+        text.insert("1.0", body)
+        text.configure(state="disabled")
+        review.bind("<Escape>", lambda _: review.destroy())
+
     def browser():
         report = draft()
         if report is None:
@@ -333,6 +358,7 @@ def open_feedback(root, preferences):
 
     actions = tk.Frame(frame)
     actions.pack(fill="x", pady=(4, 0))
+    t.secondary_button(actions, text="Review report", command=review_report, padx=12).pack(side="left")
     open_draft = t.secondary_button(actions, text="Open GitHub draft", command=browser, padx=12)
     open_draft.pack(side="right")
     if cli is not None:
