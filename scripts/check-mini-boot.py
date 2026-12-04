@@ -87,14 +87,17 @@ def session(boot_args, phase):
                         time.sleep(.12)
 
                 def wait_screen(phrase, seconds, layout="11"):
+                    labels = (phrase,) if isinstance(phrase, str) else phrase
                     until = time.monotonic() + seconds
                     result = ""
                     while time.monotonic() < until:
                         call("screendump", filename=str(shot), format="png")
                         result = subprocess.check_output(["tesseract", str(shot), "stdout", "--psm", layout],
                                                          text=True, stderr=subprocess.DEVNULL)
-                        if phrase in " ".join(result.casefold().split()):
-                            print(f"Visible: {phrase}", flush=True)
+                        visible_text = " ".join(result.casefold().split())
+                        match = next((label for label in labels if label in visible_text), None)
+                        if match:
+                            print(f"Visible: {match}", flush=True)
                             return
                         time.sleep(2)
                     raise RuntimeError(f"Missing {phrase!r}: {result}")
@@ -183,7 +186,7 @@ if install:
             (evidence / "installed-console.png").write_bytes(shot.read_bytes())
             print("Signed in to Ace Command line without the Mini boot disk", flush=True)
         else:
-            wait_screen("log in", 180, layout="6")
+            wait_screen(("enter your password", "log in"), 180, layout="6")
             (evidence / "first-sign-in.png").write_bytes(shot.read_bytes())
             key("ctrl+a")
             type_value(username, key)
@@ -192,8 +195,8 @@ if install:
             key("ctrl+a")
             type_value(password, key)
             key("ret")
-            session = "open an app" if edition == "light" else "storage"
-            wait_screen(session, 180)
+            desktop_prompt = "open an app" if edition == "light" else "storage"
+            wait_screen(desktop_prompt, 180)
             if edition == "light":
                 wait_screen("lightweight session", 25)
             (evidence / "installed-desktop.png").write_bytes(shot.read_bytes())
