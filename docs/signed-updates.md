@@ -111,3 +111,9 @@ I verified a clean VM install, graphical sign-in, rejection of tampered metadata
 I tested a clean install and graphical sign-in, then upgraded from 0.1.19 with signed metadata and checked 0.1.20 after reboot. The VM also rejected a tampered release. I verified the exact package on the public HTTPS channel and checked that APT offers 0.1.20.
 
 The release includes System Monitor's dark and light controls and the expanded Recovery diagnostics. The populated System Monitor captures are in the workflow artefacts. [Exact release run](https://github.com/AceMedia/ace-os/actions/runs/47284041790)
+
+## IGA browser releases
+
+The AMD64 installer builder selects a published tag that has both the official Linux x64 build and the Windows installer. It verifies the Linux asset's published byte count and SHA-256, records the exact tag and packages the Linux executable as ace-iga. To reproduce a browser version, set ACE_IGA_TAG. To reuse a verified browser archive, set ACE_IGA_RELEASE_DIR to the directory containing the archive and its iga-release.json manifest. The packager verifies the file again before extracting it. The rest of the image build still needs its Debian packages.
+
+For an installed IGA browser, the desktop's signed Ace channel check can offer a browser-only upgrade. It runs at startup, hourly and after a network reconnect. Use Install IGA update to confirm the offered package version, then reopen the browser. Before publishing I verify the package in an installed AMD64 guest, upgrade it through the signed test archive and open a real page. I keep the browser package separate from the desktop package so I can verify and release them independently. The official IGA Linux x64 executable does not support ARM guests.
