@@ -141,7 +141,7 @@ if (( ${#online[@]} )); then
         printf 'deb [trusted=yes] file:%s/apps/%s ./\n' "$install_media" "$app" >>"$cache/local.list"
     done
     mkdir -p "$cache/local-lists/partial"
-    options+=(-o "Dir::Etc::sourcelist=$cache/local.list" -o "Dir::State::lists=$cache/local-lists")
+    options+=(-o "Dir::Etc::sourcelist=$cache/local.list" -o "Dir::State::lists=$cache/local-lists" -o Acquire::Languages=none)
     if ! prepare_apt update ||
        ! prepare_apt --simulate --no-remove --no-install-recommends install "${requested[@]}"; then
         echo "The selected packages cannot be installed together. The drive has not been erased. Change the selection and retry." >&2
@@ -272,7 +272,7 @@ if (( $# )); then
     done
     if (( ${#packages[@]} )); then
         apt_options=(-o "Dir::Etc::sourcelist=$app_root/sources.list" -o Dir::Etc::sourceparts=-
-            -o "Dir::State::lists=$app_root/lists" -o Dpkg::Use-Pty=0)
+            -o "Dir::State::lists=$app_root/lists" -o Acquire::Languages=none -o Dpkg::Use-Pty=0)
         mount -t proc proc "$target/proc"
         printf '#!/bin/sh\nexit 101\n' >"$target/usr/sbin/policy-rc.d"
         chmod 755 "$target/usr/sbin/policy-rc.d"

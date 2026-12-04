@@ -29,7 +29,7 @@ if [[ ! -f "$root$package" ]]; then
     package="$local_path/ace-iga.deb"
 fi
 opts=(-o "Dir::Etc::sourcelist=$local_path/sources.list" -o Dir::Etc::sourceparts=-
-      -o "Dir::State::lists=$local_path/lists" -o Dpkg::Use-Pty=0)
+      -o "Dir::State::lists=$local_path/lists" -o Acquire::Languages=none -o Dpkg::Use-Pty=0)
 chroot "$root" apt-get "${opts[@]}" update
 chroot "$root" env DEBIAN_FRONTEND=noninteractive apt-get "${opts[@]}" -y --no-install-recommends install "$package"
 test -s "$root/usr/share/applications/ninja.acemedia.iga.desktop"
