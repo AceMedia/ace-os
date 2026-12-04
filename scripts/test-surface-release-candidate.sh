@@ -13,6 +13,7 @@ printf '%s  %s\n' "$expected" "$base" | sha256sum -c
 xorriso -osirrox on -indev "$base" -extract /live/filesystem.squashfs original.sqfs -extract /sha256sum.txt old.sha256
 sudo unsquashfs -processors 2 -no-progress -d root original.sqfs
 sudo install -m644 "$repo"/prototype/{installer,installer_backend,install_keyboard,install_profiles,recovery,setup}.py root/opt/ace-os/
+sudo install -m644 "$repo/prototype/desktop/pixel_keys.py" root/opt/ace-os/desktop/
 sudo install -m755 "$repo"/prototype/{quick_tools,recovery_backend}.py root/opt/ace-os/
 sudo install -m755 "$repo/scripts/install-to-vm-target.sh" root/opt/ace-os/
 sudo bash "$repo/scripts/install-greeter-style.sh" root
