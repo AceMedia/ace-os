@@ -46,6 +46,16 @@ The evidence bundle contains the source revision, Mini and payload hashes, profi
 
 This run covers the rebuilt test image and Ethernet path. Published release media, a completed disk installation, first sign-in, and Wi-Fi and touch on physical hardware each need their own results.
 
+### Verified Mini installations
+
+I booted the three installation profiles in separate x64 UEFI VMs with Secure Boot. Each used the Ethernet fallback, verified the shared download, installed onto a disposable disk and signed in with the account created during setup.
+
+| Profile | Verified after detaching Ace Mini |
+| --- | --- |
+| Ace Full | The full desktop opened. [VM evidence](https://github.com/AceMedia/ace-os/actions/runs/47239697978) |
+| Ace Lite | The lightweight application launcher opened. [VM evidence](https://github.com/AceMedia/ace-os/actions/runs/47240261670) |
+| Command line | The installed console accepted the account and reported its ordinary user ID. [VM evidence](https://github.com/AceMedia/ace-os/actions/runs/47241960034) |
+
 ## Optional early touchscreen keyboard
 
 For an experimental Surface touchscreen build, set ACE_NETBOOT_TOUCH_DEB to a local copy of Debian's buffyboard 3.5.1+dfsg-2 amd64 package. Pass the variable through sudo with --preserve-env=ACE_NETBOOT_TOUCH_DEB. The builder checks its pinned SHA-256 and uses the live release's own Debian libraries. The touch helper starts when the firmware identifies a Surface, the local framebuffer console is active and udev reports a touchscreen. A Type Cover or USB keyboard remains available throughout.
