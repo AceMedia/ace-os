@@ -178,6 +178,9 @@ with session([*args, *mini_media, "-serial", f"file:{evidence / 'boot.serial'}"]
             raise RuntimeError("Live Mini guest exited before reporting power-off")
         if has_disk:
             assert_blank_disk()
+        if (os.environ.get("ACE_MINI_EXITRD") == "true"
+                and b"Ace exitrd QA: live root, medium and backing loop released." not in boot_log):
+            raise RuntimeError("The experimental exitrd did not prove live storage cleanup")
         print("Live Mini guest reported a normal power-off", flush=True)
 
 

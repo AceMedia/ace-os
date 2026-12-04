@@ -12,6 +12,17 @@ sudo unsquashfs -processors 2 -no-progress -d root old.sqfs
 sudo install -m644 "$repo"/prototype/{setup,installer,install_keyboard,install_profiles}.py root/opt/ace-os/
 sudo install -m644 "$repo/prototype/desktop/pixel_keys.py" root/opt/ace-os/desktop/
 sudo bash "$repo/scripts/install-greeter-style.sh" root
+if [[ ${ACE_MINI_EXITRD:-false} == true ]]; then
+    mkdir exitrd-package
+    (
+        cd exitrd-package
+        apt-get download busybox-static
+        dpkg-deb -x busybox-static_*.deb payload
+    )
+    static=$(find exitrd-package/payload -type f -name busybox -print -quit)
+    sudo install -Dm755 "$static" root/opt/ace-os/exitrd-qa/busybox
+    sudo install -Dm755 "$repo/scripts/test-mini-exitrd.sh" root/opt/ace-os/exitrd-qa/shutdown
+fi
 # Capture only the edition marker and live mount paths, never network credentials.
 sudo install -d root/etc/systemd/system/multi-user.target.wants
 sudo tee root/etc/systemd/system/ace-mini-qa.service >/dev/null <<'SERVICE'
@@ -33,6 +44,16 @@ findmnt -rn -o TARGET,SOURCE,FSTYPE | grep -E '(^/run/live|ace-netboot)' || :
 printf 'Root filesystem: '
 findmnt -rn -o FSTYPE,FS-OPTIONS --target / || :
 losetup --list --noheadings --output NAME,BACK-FILE || :
+if [ -x /opt/ace-os/exitrd-qa/shutdown ]; then
+    loop=$(losetup --noheadings --output NAME --associated /run/live/medium/live/filesystem.squashfs)
+    case "$loop" in
+        /dev/loop[0-9]*)
+            install -d -m755 /run/initramfs
+            install -m755 /opt/ace-os/exitrd-qa/busybox /opt/ace-os/exitrd-qa/shutdown /run/initramfs/
+            printf '%s\n' "$loop" >/run/initramfs/ace-live-loop
+            ;;
+    esac
+fi
 if [ -x /run/initramfs/shutdown ]; then
     echo 'Shutdown initramfs present.'
 else

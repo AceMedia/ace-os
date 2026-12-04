@@ -2,6 +2,10 @@ name: Ace Mini network boot
 on:
   workflow_dispatch:
     inputs:
+      exitrd:
+        description: Test experimental live-root cleanup during VM shutdown
+        type: boolean
+        default: false
       install:
         description: Install the chosen profile to a disposable VM disk and sign in
         type: boolean
@@ -36,6 +40,7 @@ jobs:
           fi
       - name: Build and test Ace Mini
         env:
+          ACE_MINI_EXITRD: ${{ inputs.exitrd }}
           ACE_MINI_INSTALL: ${{ inputs.install }}
           ACE_MINI_INSTALL_PROFILE: ${{ inputs.install_profile }}
         run: bash scripts/test-mini-boot.sh
