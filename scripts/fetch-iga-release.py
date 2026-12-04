@@ -16,6 +16,17 @@ TAG = re.compile(r"v(\d+)\.(\d+)\.(\d+)(?:-preview\.(\d+))?")
 LIMIT = 500 * 1024**2
 
 
+def published_asset(asset, tag, name):
+    url = f"{RELEASES}/download/{tag}/{name}"
+    digest = asset.get("digest") or ""
+    size = asset.get("size")
+    if (asset.get("state") != "uploaded" or asset.get("browser_download_url") != url
+            or not re.fullmatch(r"sha256:[a-f0-9]{64}", digest)
+            or type(size) is not int or not 0 < size <= LIMIT):
+        return None
+    return url, digest.removeprefix("sha256:"), size
+
+
 def select_release(entries, pinned_tag=None):
     builds = []
     for release in entries:
@@ -24,20 +35,15 @@ def select_release(entries, pinned_tag=None):
         if release.get("draft") or not match or (pinned_tag and tag != pinned_tag):
             continue
         assets = {asset["name"]: asset for asset in release.get("assets", [])}
-        if not {LINUX, WINDOWS} <= assets.keys():
-            continue
-        asset = assets[LINUX]
-        url = f"{RELEASES}/download/{tag}/{LINUX}"
-        digest = asset.get("digest") or ""
-        size = asset.get("size")
-        if (asset.get("browser_download_url") != url or not re.fullmatch(r"sha256:[a-f0-9]{64}", digest)
-                or type(size) is not int or not 0 < size <= LIMIT):
+        linux = published_asset(assets.get(LINUX, {}), tag, LINUX)
+        windows = published_asset(assets.get(WINDOWS, {}), tag, WINDOWS)
+        if not linux or not windows:
             continue
         major, minor, patch, preview = match.groups()
         rank = (int(major), int(minor), int(patch), preview is None, int(preview or 0))
-        builds.append((rank, tag, url, digest.removeprefix("sha256:"), size))
+        builds.append((rank, tag, *linux))
     if not builds:
-        raise ValueError("No compatible published IGA release with a verified Linux asset was found.")
+        raise ValueError("No shared IGA release with complete Linux and Windows assets was found.")
     return max(builds)[1:]
 
 

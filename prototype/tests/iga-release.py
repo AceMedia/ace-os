@@ -10,11 +10,14 @@ windows = fetch["WINDOWS"]
 base = fetch["RELEASES"]
 
 
-def release(tag, *, draft=False, shared=True, digest=True):
-    assets = [{"name": linux, "browser_download_url": f"{base}/download/{tag}/{linux}",
-               "digest": "sha256:" + "a" * 64 if digest else "", "size": 1234}]
+def release(tag, *, draft=False, shared=True, digest=True, windows_state="uploaded"):
+    def asset(name, state, has_digest):
+        return {"name": name, "browser_download_url": f"{base}/download/{tag}/{name}",
+                "digest": "sha256:" + "a" * 64 if has_digest else "", "size": 1234, "state": state}
+
+    assets = [asset(linux, "uploaded", digest)]
     if shared:
-        assets.append({"name": windows})
+        assets.append(asset(windows, windows_state, True))
     return {"tag_name": tag, "draft": draft, "assets": assets}
 
 
@@ -23,6 +26,7 @@ entries = [
     release("v0.1.1-preview.1", shared=False),
     release("v0.1.1-preview.2", draft=True),
     release("v0.1.1-preview.3", digest=False),
+    release("v0.1.1-preview.4", windows_state="starter"),
     release("v0.1.0-preview.24"),
     release("v0.1.0-preview.9"),
 ]
