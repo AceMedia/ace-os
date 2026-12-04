@@ -1,0 +1,51 @@
+name: Ace Boot Studio combined-media check
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  boot:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Check out the tested revision
+        run: |
+          git init
+          git fetch --no-tags --depth=1 "https://github.com/$GITHUB_REPOSITORY.git" "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+      - name: Set up the composer and VM tools
+        run: |
+          options=(-o Acquire::Retries=2 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20)
+          sudo timeout 150s apt-get "${options[@]}" update
+          sudo timeout 180s apt-get "${options[@]}" install -y --no-install-recommends qemu-system-x86 ovmf tesseract-ocr
+          python3 -m venv composer
+          composer/bin/pip install --disable-pip-version-check -r scripts/requirements-boot-studio-media.txt
+          if [ -c /dev/kvm ]; then
+            sudo chgrp "$(id -gn)" /dev/kvm
+            sudo chmod g+rw /dev/kvm
+          fi
+      - name: Compose preview 4 and test its local and network boot choices
+        run: |
+          work=$(mktemp -d)
+          release=https://github.com/AceMedia/ace-os/releases/download/network-installer-preview-4
+          offline=19a62559f91258e257b3ec1101c3376c27d7a1c0cbc35cf648d52f15726963da
+          mini=f01756086d5fefd145c6c5aeba659e261b9e21b5a7558771246841d7f192edc3
+          for file in Ace-installer-preview.iso Ace-Network-Installer.img; do
+            curl -fsSL --retry 2 --max-time 300 --connect-timeout 15 "$release/$file" -o "$work/$file"
+          done
+          mkdir combined-evidence
+          composer/bin/python scripts/boot_studio_media.py "$work/mini.img" --preset everything \
+            --hardware surface-x64 --full-iso "$work/Ace-installer-preview.iso" --full-sha256 "$offline" \
+            --mini-image "$work/Ace-Network-Installer.img" --mini-sha256 "$mini"
+          cp "$work/mini.img.json" "$work/mini.img.sha256" combined-evidence/
+          python3 scripts/check-mini-boot.py "$work" "$PWD/combined-evidence/offline" combined-offline
+          python3 scripts/check-mini-boot.py "$work" "$PWD/combined-evidence/network-lite" light
+          (cd "$work" && sha256sum -c mini.img.sha256)
+      - name: Save combined boot evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: ace-combined-boot-evidence
+          path: combined-evidence/
+          if-no-files-found: ignore
+          retention-days: 7

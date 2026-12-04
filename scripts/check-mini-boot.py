@@ -20,6 +20,7 @@ key_code, recommendation = {
     "light": ("2", "recommended for low-memory computers"),
     "console": ("3", "recommended for headless machines"),
     "low-memory": ("2", ""),
+    "combined-offline": ("", ""),
 }[edition]
 evidence.mkdir()
 (work / "qmp").unlink(missing_ok=True)
@@ -143,6 +144,15 @@ def type_value(value, key):
 username = "miniqatest"
 password = secrets.token_hex(8)
 with session([*args, *mini_media, "-serial", f"file:{evidence / 'boot.serial'}"], "mini") as (guest, key, click, wait_screen, powerdown):
+    if edition == "combined-offline":
+        wait_screen("live - full desktop", 25)
+        (evidence / "combined-menu.png").write_bytes(shot.read_bytes())
+        key("down")
+        key("down")
+        key("ret")
+        wait_screen("choose how to use ace os", 180)
+        (evidence / "offline-setup.png").write_bytes(shot.read_bytes())
+        sys.exit(0)
     wait_screen("ace os network boot", 90)
     wait_screen("no usable wi-fi adapter yet", 90)
     (evidence / "ethernet-fallback.png").write_bytes(shot.read_bytes())
