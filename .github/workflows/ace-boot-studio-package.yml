@@ -1,0 +1,46 @@
+name: Ace Boot Studio Linux x64 package
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - name: Get the exact source revision
+        run: |
+          git init
+          git fetch --no-tags --depth=1 "https://github.com/$GITHUB_REPOSITORY.git" "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+      - name: Prepare Linux build tools
+        run: |
+          options=(-o Acquire::Retries=2 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20)
+          sudo timeout 150s apt-get "${options[@]}" update
+          sudo timeout 180s apt-get "${options[@]}" install -y --no-install-recommends python3-venv python3-tk xauth xvfb xdotool
+          python3 -m venv builder
+          builder/bin/pip install --disable-pip-version-check -r scripts/requirements-boot-studio-media.txt PyInstaller==6.22.3
+      - name: Build and open the Linux executable
+        run: |
+          builder/bin/python prototype/tests/boot-studio-sources.py
+          builder/bin/python -m PyInstaller --noconfirm scripts/boot-studio.spec
+          xvfb-run -a bash -euc '
+            "./dist/Ace Boot Studio" &
+            app=$!
+            trap "kill $app 2>/dev/null || true; wait $app 2>/dev/null || true" EXIT
+            timeout 20s xdotool search --sync --onlyvisible --name "^Ace Boot Studio$"
+            kill -0 "$app"
+          '
+          mkdir package
+          tar -C dist -czf package/Ace-Boot-Studio-Linux-x64.tar.gz 'Ace Boot Studio'
+          cd package
+          sha256sum Ace-Boot-Studio-Linux-x64.tar.gz >Ace-Boot-Studio-Linux-x64.tar.gz.sha256
+          sha256sum -c Ace-Boot-Studio-Linux-x64.tar.gz.sha256
+          printf '%s\n' "$GITHUB_SHA" >source-revision.txt
+      - name: Save verified package
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: ace-boot-studio-linux-x64
+          path: package/
+          if-no-files-found: error
+          retention-days: 7
