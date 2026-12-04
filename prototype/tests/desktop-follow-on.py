@@ -23,6 +23,12 @@ assert "kdenlive" in recommendations("full", ["blender"], available)
 assert "audacity" in recommendations("full", ["kdenlive"], available)
 assert not valid_selection("full", ["ge-proton"])
 assert valid_selection("full", ["steam"]) and valid_selection("full", ["steam", "ge-proton"])
+browsers = {"iga", "firefox-esr"}
+assert set(recommendations("full", [], browsers)) == {"iga"}
+assert set(recommendations("full", [], {"firefox-esr"})) == {"firefox-esr"}
+assert not recommendations("full", ["firefox-esr"], browsers)
+assert not recommendations("console", ["steam"], available | browsers)
+
 
 with tempfile.TemporaryDirectory() as temp, patch.object(Path, "home", return_value=Path(temp)):
     home = Path(temp)

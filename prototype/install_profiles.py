@@ -25,7 +25,7 @@ APPS = {
        for key in ("vlc", "mpv")},
 }
 
-RECOMMENDED = {"console": (), "light": ("mousepad", "mpv"), "full": ("iga", "mousepad", "firefox-esr", "vlc")}
+RECOMMENDED = {"console": (), "light": ("mousepad", "mpv"), "full": ("mousepad", "vlc")}
 
 
 COMPANIONS = {
@@ -39,10 +39,17 @@ COMPANIONS = {
 
 def recommendations(profile, selected, available):
     """Return opt-in suggestions with a reason for each app."""
-    available = set(available)
+    eligible = set(compatible(profile))
+    available = set(available) & eligible
+    selected = set(selected) & eligible
     result = {app: "Recommended for this installation profile."
               for app in RECOMMENDED[profile] if app in available}
-    for app in selected:
+    browsers = ("iga", "firefox-esr")
+    if not selected.intersection(browsers):
+        browser = next((app for app in browsers if app in available), None)
+        if browser:
+            result[browser] = "Recommended browser for this installation profile."
+    for app in sorted(selected):
         for companion, reason in COMPANIONS.get(app, {}).items():
             if companion in available:
                 result[companion] = reason
