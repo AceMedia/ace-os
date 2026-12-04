@@ -82,8 +82,8 @@ def store_lifecycle(window, search):
     wait_for(lambda: button(window, "open"), "Mousepad installation did not finish", 240).invoke()
     assert package_status() == "installed"
     app_window = wait_for(mousepad_window, "Mousepad did not open")
-    subprocess.run(["xdotool", "windowactivate", "--sync", app_window, "key", "Alt+F4"],
-                   check=True, timeout=5)
+    # Ask the window manager to close the identified window without moving focus.
+    subprocess.run(["wmctrl", "-ic", hex(int(app_window))], check=True, timeout=5)
     wait_for(lambda: not mousepad_window(), "Mousepad did not close")
     window.after(100, accept_when_visible, "Remove app", "remove")
     wait_for(lambda: button(window, "remove"), "Mousepad could not be removed").invoke()
