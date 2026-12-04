@@ -64,6 +64,22 @@ I used [my Skully character](https://acemedia.ninja/skully/) for the square pixe
 
 I can pick Blender, FreeCAD, Kdenlive and Audacity in the Full installer. VLC and mpv are available in both Lightweight and Full. I can install and remove those same packages from Ace Store after setup. The installer offers offline installation when the image carries the app bundle. I verified all six dependency sets with APT against the Ace image.
 
-I put the official Vivaldi Browser download in Ace Store. The uConsole Ops GUI also has its own Qt Media tab, with a local music library and dither visualisers. I want to reuse that tab as a standalone Ace app alongside the existing IGA browser port.
+I put the official Vivaldi Browser download in Ace Store. Ace Media Player is
+a separate optional package built from the uConsole Ops Media tab. It keeps the
+local music library and visualisers, follows the Ace desktop colour mode and
+lets me change the audio output from its menu.
+
+I build the package on a Linux packaging host and install it on a disposable
+test machine:
+
+```bash
+bash scripts/package-ace-media.sh 0.1.0 /tmp/ace-os-media.deb
+sudo apt install /tmp/ace-os-media.deb
+ace-media
+```
+
+The package includes the pinned uConsole source revision and its licence.
+I verified dark and light startup after installing the package on a Linux
+runner. I still have the Ace OS VM playback and hardware output checks open.
 
 Skully's button is a 42 by 42 square on each taskbar edge. I set the default window radius to seven pixels, removed the separate lower window handle and added a final one-pixel divider to the open-app group. Ace Files puts the navigation, actions, Places and list directly against the window frame.
