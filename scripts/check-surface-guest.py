@@ -46,10 +46,12 @@ class Guest:
         qmp.unlink(missing_ok=True)
         self.log = (trace / f"{phase}.log").open("w")
         fast = os.access("/dev/kvm", os.R_OK | os.W_OK)
+        virtio = phase == "updated" and os.environ.get("ACE_QA_IGA_VIRTIO") == "true"
+        display = "virtio-vga" if virtio else "VGA"
         base = [
             "qemu-system-x86_64", "-machine", "q35,smm=on", "-accel", "kvm" if fast else "tcg",
             "-cpu", "host" if fast else "max", "-smp", "2", "-m", "2304", "-no-reboot",
-            "-nodefaults", "-display", "none", "-device", "VGA", "-device", "qemu-xhci",
+            "-nodefaults", "-display", "none", "-device", display, "-device", "qemu-xhci",
             "-device", "usb-tablet", "-serial", f"file:{self.serial}",
             "-qmp", f"unix:{qmp},server=on,wait=off",
             "-global", "driver=cfi.pflash01,property=secure,value=on",
@@ -555,6 +557,8 @@ with tempfile.TemporaryDirectory(prefix="ace-install-qa-") as tmp:
                 updated.type(password)
                 updated.key("ret")
                 updated.wait_serial(f"ACE QA {iga_marker} VERIFIED: {iga_version}", 675)
+                updated.type("DISPLAY=:0 LIBGL_DEBUG=verbose glxinfo -B >/tmp/ace-iga-glx.log 2>&1")
+                updated.key("ret")
                 graphics = "QT_XCB_GL_INTEGRATION=xcb_egl " if os.environ.get("ACE_QA_IGA_EGL") == "true" else ""
                 updated.type(f"DISPLAY=:0 LIBGL_DEBUG=verbose {graphics}"
                              "/opt/ace-os/iga/IGA/IGA http://10.0.2.2:8088/iga-check.html "
@@ -566,7 +570,7 @@ with tempfile.TemporaryDirectory(prefix="ace-install-qa-") as tmp:
                 except RuntimeError:
                     shutil.copyfile(updated.screenshot, trace / "official-iga-failed.png")
                     updated.key("ctrl+alt+f3")
-                    updated.type("sudo -n sh -c 'cat /tmp/ace-iga-qa.log >/dev/ttyS0'")
+                    updated.type("sudo -n sh -c 'cat /tmp/ace-iga-glx.log /tmp/ace-iga-qa.log >/dev/ttyS0'")
                     updated.key("ret")
                     time.sleep(2)
                     raise

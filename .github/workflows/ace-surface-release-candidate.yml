@@ -22,6 +22,10 @@ on:
         description: Prebundle official IGA and verify the browser on a fresh installation
         type: boolean
         default: false
+      iga_virtio_display:
+        description: Try VirtIO VGA on the installed IGA guest
+        type: boolean
+        default: false
       iga_egl:
         description: Compare IGA with Qt's X11 EGL integration in the installed guest
         type: boolean
@@ -75,6 +79,7 @@ jobs:
           ACE_QA_OPTICAL_EXITRD: ${{ inputs.optical_exitrd }}
           ACE_QA_IGA: ${{ inputs.iga || inputs.iga_offline }}
           ACE_IGA_TAG: ${{ inputs.iga_tag }}
+          ACE_QA_IGA_VIRTIO: ${{ inputs.iga_virtio_display }}
           ACE_QA_IGA_EGL: ${{ inputs.iga_egl }}
           ACE_QA_IGA_OFFLINE: ${{ inputs.iga_offline }}
           ACE_QA_MEDIA: ${{ inputs.media }}
