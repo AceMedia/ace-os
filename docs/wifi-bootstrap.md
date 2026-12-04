@@ -30,6 +30,21 @@ The default boot entry waits for late Wi-Fi devices and follows interface rename
 The early drivers cover Marvell USB, PCIe and SDIO, including USB8797 and PCIe8897 firmware, plus selected Intel 7265, 8265, 9000, AX200 and AX201 firmware. USB HID and common Surface keyboard drivers are included. On the retry prompt, press **u** for the offline signed firmware companion. Attach the companion as a separate FAT USB volume labelled ACE_WIFI. It is checked against the embedded public key, running kernel and pinned release. A new kernel driver requires an updated bootstrap. The Wi-Fi adapter and input hardware determine which of these drivers the computer uses.
 
 
+## Stage a Mini release from a verified offline installer
+
+I run the Surface release check with `installer_artifact=true`, then pass its
+successful run ID and the intended GitHub release tag to the Mini staging workflow:
+
+    gh workflow run ace-mini-release.yml -f surface_run=RUN_ID -f release_tag=RELEASE_TAG
+
+The workflow checks the offline ISO against the VM evidence, extracts its exact
+`filesystem.squashfs`, and builds Mini with the SHA-256 and HTTPS URL of that
+payload. It boots the staged image in a 768 MiB Secure Boot VM and checks that the
+offline guidance appears before a download. It saves the image, payload and
+checksums together. The hosted path is a separate check after the release assets
+are available. I boot Mini again with enough RAM to confirm the exact HTTPS
+download reaches Ace Setup and carries through my chosen edition.
+
 ## Check a Mini build in a VM
 
 I can run the **Ace Mini network boot** workflow on the revision I want to check:
