@@ -47,10 +47,18 @@ losetup --list --noheadings --output NAME,BACK-FILE || :
 if [ -x /opt/ace-os/exitrd-qa/shutdown ]; then
     loop=$(findmnt -rn -o SOURCE --mountpoint /run/live/rootfs/filesystem.squashfs)
     if printf '%s\n' "$loop" | grep -Exq '/dev/loop[0-9]+'; then
-        install -d -m755 /run/initramfs
-        install -m755 /opt/ace-os/exitrd-qa/busybox /opt/ace-os/exitrd-qa/shutdown /run/initramfs/
-        printf '%s\n' "$loop" >/run/initramfs/ace-live-loop
-        echo "Ace exitrd QA: prepared for $loop."
+        # Give systemd a separate, executable shutdown root in this VM.
+        if install -d -m755 /run/initramfs &&
+            mount -t tmpfs -o mode=0755,exec,nosuid,nodev,size=8m ace-exitrd /run/initramfs &&
+            install -m755 /opt/ace-os/exitrd-qa/busybox /opt/ace-os/exitrd-qa/shutdown /run/initramfs/ &&
+            printf '%s\n' "$loop" >/run/initramfs/ace-live-loop &&
+            /run/initramfs/busybox true && [ -x /run/initramfs/shutdown ]; then
+            echo "Ace exitrd QA: prepared for $loop."
+        else
+            echo 'Ace exitrd QA: could not stage an executable shutdown root.'
+            findmnt -T /run/initramfs || :
+            ls -ld /run/initramfs /run/initramfs/shutdown || :
+        fi
     else
         echo 'Ace exitrd QA: expected one SquashFS loop mount.'
     fi
