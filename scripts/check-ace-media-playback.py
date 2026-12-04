@@ -26,7 +26,7 @@ output = body.player.audioOutput()
 launcher.audio_menu(window, output)
 menu = window.menuBar().actions()[0].menu()
 outputs = [device for device in QMediaDevices.audioOutputs()
-           if device.description().startswith("Ace QA ")]
+           if device.description().startswith("AceQA-")]
 assert len(outputs) == 2, [device.description() for device in outputs]
 actions = {action.text(): action for action in menu.actions()}
 positions = []

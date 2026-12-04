@@ -36,6 +36,6 @@ jobs:
           export HOME=$(mktemp -d)
           pulseaudio --start --exit-idle-time=-1
           trap 'pulseaudio --kill || true' EXIT
-          pactl load-module module-null-sink sink_name=ace_qa_a sink_properties=device.description=Ace\ QA\ A
-          pactl load-module module-null-sink sink_name=ace_qa_b sink_properties=device.description=Ace\ QA\ B
+          pactl load-module module-null-sink sink_name=ace_qa_a sink_properties=device.description=AceQA-A
+          pactl load-module module-null-sink sink_name=ace_qa_b sink_properties=device.description=AceQA-B
           timeout 20s python3 scripts/check-ace-media-playback.py
