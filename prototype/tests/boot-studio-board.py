@@ -1,4 +1,5 @@
 """Structural fixtures only. These tiny images are never presented as native releases."""
+import gzip
 import hashlib
 import json
 from pathlib import Path
@@ -62,7 +63,7 @@ def fixture(folder,hardware,model,variant=""):
                 fat.makedirs('/overlays');fat.writebytes('/overlays/devterm-panel-uc.dtbo',dtb())
             fat.writebytes('/config.txt',cfg.encode());fat.writebytes('/cmdline.txt',b'root=/dev/mmcblk0p2 rw')
             k=bytearray(128);k[56:60]=b'ARM\x64'
-            fat.writebytes('/kernel8.img',bytes(k))
+            fat.writebytes('/kernel8.img',gzip.compress(bytes(k), mtime=0) if model == 'pi-4b' else bytes(k))
             name,compat=DTBS[model]
             fat.writebytes('/'+name+'.dtb',dtb(compat if variant!="other-board" else "wrong,board"))
             for name in ("start4.elf","fixup4.dat"): fat.writebytes('/'+name,b'fixture')

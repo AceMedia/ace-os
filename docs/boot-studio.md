@@ -22,6 +22,16 @@ I choose **Auto-detect**, then **Everything**, supply both release files and wri
 
 Ace Mini boots on compatible x86-64 UEFI hardware from ordinary USB storage. Boot Studio also recognises the original Surface downloads, `Ace-Surface-WiFi.img` and `Ace-Surface-Installer.img`, using their respective published checksums. Flipper Mass Storage can present the same image. I use a board-specific release for a different boot architecture. The combined image shares one boot menu and its files across the selected modes.
 
+## Raspberry Pi Console preview
+
+I build the experimental Pi 4B and Pi 5B Console images from the 64-bit Raspberry Pi OS Lite release dated 3 December 2026. I keep the upstream firmware, device trees and first-boot account setup, then add the Ace console banner and `ace-info`. The builder verifies the original compressed image before editing a disposable copy.
+
+    sudo scripts/build-pi-console-preview.sh 2026-12-03-raspios-trixie-arm64-lite.img.xz pi-4b "$HOME/ace-pi-console-4b"
+
+Use `pi-5b` and a different output directory for a Pi 5B. Keep `manifest.json` beside the resulting image. In Boot Studio, choose Raspberry Pi and open the manifest to review and verify the Console image. The output also includes the package list, source revision and image checksum.
+
+I keep the Pi preview separate from uConsole and x64. The uConsole needs its own carrier and display overlays. Physical boot and first sign-in on either Pi still need a device test. [Upstream 64-bit Lite download](https://www.raspberrypi.com/software/operating-systems/#raspberry-pi-os-64-bit)
+
 ## Run from source
 
 Use Python 3.11 or newer with Tk. On Debian or Ubuntu, install the distribution's `python3-tk` and `python3-venv` packages. From the repository root, create a virtual environment, activate it and run:
