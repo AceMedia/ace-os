@@ -23,6 +23,7 @@ def search_apt(text, limit=80):
     return matches[:limit]
 
 APPS = {
+    "ace-os-media": ("Ace Media Player", "Local music, videos and dither visualisers", "ace-media"),
     "steam-installer": ("Steam", "Install Steam to manage games and Valve Proton. GE-Proton is an optional extra.", "steam"),
     "galculator": ("Calculator Plus", "Scientific calculator", "galculator"),
     "mousepad": ("Mousepad", "Tabbed plain-text editor", "mousepad"),
@@ -42,6 +43,7 @@ APPS = {
 GAMES = ("steam-installer", "supertuxkart", "wesnoth")
 
 MODULES = {
+    "ace-os-media": "Ace Media Player",
     "ace-iga": "IGA browser",
     "ace-ge-proton": "GE-Proton setup",
     "ace-nexus": "Nexus Launcher",
