@@ -59,8 +59,16 @@ server=$!
 digest=$(sha256sum candidate.iso | cut -d' ' -f1)
 cd "$repo"
 mkdir -p surface-vm-evidence
-sha256sum "$work/desktop.deb" >surface-vm-evidence/desktop.sha256
+package="ace-os-desktop_${candidate}_all.deb"
+package_digest=$(sha256sum "$work/desktop.deb" | cut -d' ' -f1)
+printf '%s  %s\n' "$package_digest" "$package" >surface-vm-evidence/desktop.sha256
 printf '%s  %s\n' "$digest" candidate.iso >surface-vm-evidence/installer.sha256
+{
+    printf 'Source: %s\n' "$(git rev-parse HEAD)"
+    printf 'Upgrade: %s to %s\n' "$baseline" "$candidate"
+    printf 'Channel: isolated VM archive with temporary QA signing key\n'
+} >surface-vm-evidence/build.txt
 python3 scripts/check-surface-guest.py "$work/candidate.iso" --sha256 "$digest" --candidate "$candidate" --baseline "$baseline" --ui-log "$work/server.log"
-cp "$work/desktop.deb" "surface-vm-evidence/ace-os-desktop_${candidate}_all.deb"
+cp "$work/desktop.deb" "surface-vm-evidence/$package"
+(cd surface-vm-evidence && sha256sum -c desktop.sha256)
 
