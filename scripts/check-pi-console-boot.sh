@@ -11,7 +11,7 @@ cleanup() {
     rm -rf -- "$work"
 }
 trap cleanup EXIT
-qemu-system-aarch64 -machine help | grep -q '^raspi4b[[:space:]]'
+qemu-system-aarch64 -machine help | grep '^raspi4b[[:space:]]' >/dev/null
 offset=$(sfdisk --json "$image" | python3 -c 'import json,sys; p=json.load(sys.stdin)["partitiontable"]; print(p["sectorsize"] * p["partitions"][0]["start"])')
 fat="$image@@$offset"
 cd "$work"
