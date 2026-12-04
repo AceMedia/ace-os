@@ -19,9 +19,16 @@ jobs:
     timeout-minutes: 12
     steps:
       - name: Install test dependencies
+        id: dependencies
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends ca-certificates git python3 python3-tk \
+          for sources in /etc/apt/sources.list.d/ubuntu.sources /etc/apt/apt-mirrors.txt; do
+            if [ -f "$sources" ]; then
+              sudo sed -i 's|http://azure.archive.ubuntu.com/ubuntu|https://archive.ubuntu.com/ubuntu|g' "$sources"
+            fi
+          done
+          apt_options=(-o Acquire::Retries=2 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20)
+          sudo timeout --kill-after=10s 120s apt-get "${apt_options[@]}" update -qq
+          sudo timeout --kill-after=10s 180s apt-get "${apt_options[@]}" install -y --no-install-recommends ca-certificates git python3 python3-tk \
             python3-dbus python3-gi gir1.2-gtk-3.0 network-manager fonts-dejavu-core xvfb xauth \
             x11-utils x11-xserver-utils x11-xkb-utils xinput libxi6 libxtst6 openbox wmctrl xdotool xcape
       - name: Fetch the exact public source revision
@@ -58,6 +65,7 @@ jobs:
       - name: Record host check results
         if: always()
         env:
+          DEPENDENCIES_RESULT: ${{ steps.dependencies.outcome }}
           SOURCE_RESULT: ${{ steps.source.outcome }}
           FIXTURE_RESULT: ${{ steps.fixtures.outcome }}
           DESKTOP_RESULT: ${{ steps.desktop.outcome }}
@@ -65,6 +73,7 @@ jobs:
         run: |
           {
             printf 'Source requested: %s\n' "$GITHUB_SHA"
+            printf 'Test dependencies: %s\n' "$DEPENDENCIES_RESULT"
             printf 'Source checkout: %s\n' "$SOURCE_RESULT"
             printf 'Host-safe fixtures: %s\n' "$FIXTURE_RESULT"
             printf 'Greeter and desktop: %s\n' "$DESKTOP_RESULT"
