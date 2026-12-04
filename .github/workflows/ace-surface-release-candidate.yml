@@ -1,6 +1,11 @@
 name: Ace Surface release candidate
 on:
   workflow_dispatch:
+    inputs:
+      development_build:
+        description: Use a QA-only version for the current development revision
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -25,6 +30,8 @@ jobs:
           curl --fail --location --retry 3 --output installer.iso \
             https://github.com/AceMedia/ace-os/releases/download/network-installer-preview-3/Ace-installer-preview.iso
       - name: Build and test the proposed installer and package
+        env:
+          ACE_QA_DEVELOPMENT: ${{ inputs.development_build }}
         run: bash scripts/test-surface-release-candidate.sh installer.iso
       - name: Save evidence and the package only if verified
         if: always()
