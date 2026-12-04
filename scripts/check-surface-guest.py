@@ -265,10 +265,11 @@ def check_recovery(folder):
         width, screen_height = guest.snap()
         inset = 42 if screen_height >= 565 else 20
         guest.click(width - inset - 12, y + height + 12)
-        guest.wait_screen("ACE_SOURCE", 20)
-        x, y, height = guest.find_text("ACE_SOURCE")
-        guest.click(x, y + height // 2)
-        guest.wait_screen("ACE_SOURCE", 20)
+        guest.snap()
+        shutil.copyfile(guest.screenshot, trace / "recovery-source-picker.png")
+        # The disposable NTFS fixture is the first drive in the open list.
+        guest.key("home")
+        guest.key("ret")
         guest.key("ctrl+b")
         guest.wait_screen("Notes.txt", 90)
         guest.key("ctrl+c")
