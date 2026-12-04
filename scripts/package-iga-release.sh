@@ -24,9 +24,11 @@ tag = re.fullmatch(r"v(\d+\.\d+\.\d+)(?:-preview\.(\d+))?", release["tag"])
 if not tag:
     raise ValueError("Invalid IGA release tag.")
 archive = source / "IGA-linux-x64.tar.gz"
+digest = hashlib.sha256()
 with archive.open("rb") as data:
-    digest = hashlib.file_digest(data, "sha256").hexdigest()
-if archive.stat().st_size != release["size"] or digest != release["sha256"]:
+    for block in iter(lambda: data.read(1024**2), b""):
+        digest.update(block)
+if archive.stat().st_size != release["size"] or digest.hexdigest() != release["sha256"]:
     raise ValueError("IGA archive does not match its manifest.")
 with tarfile.open(archive) as data:
     members = data.getmembers()
