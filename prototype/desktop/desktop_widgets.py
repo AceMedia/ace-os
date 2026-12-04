@@ -69,13 +69,15 @@ class DesktopWidgets:
         self.samples = {kind: deque(maxlen=40) for kind in KINDS}
         self.values = {}
         self.cpu = None
+        self.sample_timer = None
         self.editing = False
         self.drag = None
         self.editor_update = lambda: None
         self.backdrop.bind("<Configure>", lambda _: self.place(), add="+")
         self.backdrop.winfo_toplevel().bind("<<AcePanelReservation>>", lambda _: self.place(), add="+")
+        self.backdrop.bind("<Map>", self.refresh_sampling, add="+")
+        self.backdrop.bind("<Unmap>", self.refresh_sampling, add="+")
         self.update()
-        self.sample()
 
     @property
     def records(self):
@@ -85,7 +87,16 @@ class DesktopWidgets:
         self.appearance.update("desktop_widgets", records)
         self.editor_update()
 
+    def refresh_sampling(self, _event=None):
+        if self.records and self.backdrop.winfo_viewable():
+            if self.sample_timer is None:
+                self.sample_timer = self.backdrop.after_idle(self.sample)
+        elif self.sample_timer is not None:
+            self.backdrop.after_cancel(self.sample_timer)
+            self.sample_timer = None
+
     def sample(self):
+        self.sample_timer = None
         if self.records and self.backdrop.winfo_viewable():
             readers = {"CPU": self.read_cpu, "Memory": self.read_memory, "Storage": self.read_storage}
             for kind in {item["kind"] for item in self.records}:
@@ -97,7 +108,7 @@ class DesktopWidgets:
                 except (OSError, ValueError, KeyError, ZeroDivisionError):
                     continue
             self.paint()
-        self.backdrop.after(1500, self.sample)
+            self.sample_timer = self.backdrop.after(1500, self.sample)
 
     def read_cpu(self):
         with Path("/proc/stat").open() as stats:
@@ -213,6 +224,7 @@ class DesktopWidgets:
                 control.bind("<ButtonRelease-1>", self.end)
         self.place()
         self.paint()
+        self.refresh_sampling()
 
     def context(self, event):
         self.drag = None

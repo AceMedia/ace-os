@@ -47,11 +47,28 @@ with patch.object(desktop_widgets.DesktopWidgets, "read_memory", return_value=(.
     chart = widgets.cards["fixture"][-1]
     initial = chart.find_all()
     assert len(initial) == 2
+    canvas.after_cancel(widgets.sample_timer)
     widgets.sample()
     root.update()
     assert chart.find_all() == initial
     assert memory.call_count == 2
     assert cpu.call_count == storage.call_count == 0
+    assert widgets.sample_timer is not None
+    appearance.values["desktop_widgets"] = []
+    widgets.update()
+    assert widgets.sample_timer is None
+    appearance.values["desktop_widgets"] = [record]
+    widgets.update()
+    root.update()
+    assert memory.call_count == 3
+    assert widgets.sample_timer is not None
+    canvas.pack_forget()
+    root.update()
+    assert widgets.sample_timer is None
+    canvas.pack(fill="both", expand=True)
+    root.update()
+    assert memory.call_count == 4
+    assert widgets.sample_timer is not None
 root.destroy()
 print("Battery telemetry and widget source and repaint checks passed.")
 
