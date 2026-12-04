@@ -89,3 +89,7 @@ The USB-backed baseline reproduced the busy live mount and loop warnings at shut
 ### Native Terminal from the live installer
 
 I opened Utilities from the live chooser, selected Terminal and ran a shell command in the native Ace Terminal window. The test capture shows the command and its output below the system status display. The same development candidate verified the signed desktop update after reboot. [Native Terminal VM results](https://github.com/AceMedia/ace-os/actions/runs/47303377463)
+
+### Signed desktop preview 0.1.23
+
+I tested the exact 0.1.23 desktop package in an AMD64 VM. The clean installation and first sign-in passed, the test archive rejected modified metadata, and the signed upgrade from 0.1.22 remained installed after reboot. I signed in to a second account and returned to the first session with its Accounts window still open. I signed the tested package on my Pi, then verified the public signature, package index and package bytes over HTTPS. The IGA browser and revised installer media have separate release checks. [Exact desktop verification](https://github.com/AceMedia/ace-os/actions/runs/47305882180)
