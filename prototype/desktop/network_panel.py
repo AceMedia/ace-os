@@ -170,22 +170,21 @@ class Connections:
         w = self.window = t.app_window(parent)
         w.title("Network connections")
         w.geometry(f"{min(565, w.winfo_screenwidth()-20)}x{min(465,w.winfo_screenheight()-55)}")
-        self.frame = body = tk.Frame(w, padx=12, pady=12)
+        self.frame = body = tk.Frame(w, borderwidth=0, highlightthickness=0)
         body.pack(fill="both", expand=True)
         self.status = tk.StringVar(w, "Reading network status…")
         self.summary = tk.StringVar(w)
-        tk.Label(body, textvariable=self.summary, anchor="w", justify="left", wraplength=510).pack(fill="x")
-        self.book = ttk.Notebook(body)
-        self.book.pack(fill="both", expand=True, pady=6)
+        tk.Label(body, textvariable=self.summary, anchor="w", justify="left", wraplength=510).pack(fill="x", padx=10, pady=(8, 6))
+        self.book, add_page = t.app_tabs(body)
         self.lists = []
         self.rows = [[], []]
         self.state = {}
         self.busy = False
         self.actions = []
         for title in ("Nearby Wi-Fi", "Saved connections"):
-            tab = tk.Frame(self.book)
-            self.book.add(tab, text=title)
-            box = tk.Listbox(tab, height=6, exportselection=False, activestyle="dotbox")
+            tab = add_page(title)
+            box = tk.Listbox(tab, height=6, exportselection=False, activestyle="dotbox",
+                             borderwidth=0, highlightthickness=0)
             scroll = ttk.Scrollbar(tab, command=box.yview)
             box.configure(yscrollcommand=scroll.set)
             scroll.pack(side="right", fill="y")
@@ -194,7 +193,7 @@ class Connections:
             box.bind("<Return>", lambda _: self.connect())
             self.lists.append(box)
         self.toolbar = tk.Frame(body)
-        self.toolbar.pack(fill="x")
+        self.toolbar.pack(fill="x", padx=8, pady=(6, 0))
         buttons = (("Connect", self.connect), ("Rescan", self.refresh), ("Hidden Wi-Fi", lambda: self.prompt()),
                    ("Ethernet", self.wired), ("Wi-Fi on/off", self.toggle), ("Disconnect", self.disconnect),
                    ("Forget saved", self.forget), ("IPv4 settings", self.ip_settings))
@@ -204,7 +203,7 @@ class Connections:
             b.grid(row=i//3, column=i%3, sticky="ew", padx=2, pady=2)
             self.toolbar.columnconfigure(i%3, weight=1)
             self.actions.append(b)
-        tk.Label(body,textvariable=self.status, anchor="w", justify="left", wraplength=500).pack(fill="x")
+        tk.Label(body,textvariable=self.status, anchor="w", justify="left", wraplength=500).pack(fill="x", padx=10, pady=(2, 8))
         self.refresh()
 
     def action(self, fn):
