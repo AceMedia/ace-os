@@ -126,9 +126,16 @@ class Guest:
                 lines.setdefault(key, []).append(word)
         for words in lines.values():
             text = " ".join(word["text"] for word in words)
-            if phrase.casefold() in text.casefold():
-                first = words[0]
-                return int(first["left"]) + 15, int(first["top"]), int(first["height"])
+            start = text.casefold().find(phrase.casefold())
+            if start < 0:
+                continue
+            offset = 0
+            for word in words:
+                offset += len(word["text"].casefold())
+                if start < offset:
+                    return (int(word["left"]) + int(word["width"]) // 2,
+                            int(word["top"]), int(word["height"]))
+                offset += 1
         raise RuntimeError(f"{self.phase}: could not locate {phrase}")
 
     def click_text(self, phrase, timeout=30):
