@@ -2,12 +2,12 @@
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/.." && pwd)
 base=$(realpath -e "$1")
-baseline=0.1.18
-candidate=0.1.19
+baseline=0.1.19
+candidate=0.1.20
 if [[ ${ACE_QA_DEVELOPMENT:-false} == true ]]; then
     candidate+="~qa+$(git -C "$repo" rev-parse --short=12 HEAD)"
 fi
-baseline_digest=db2b8e59ac1e5e6d9a66c83725c60cb11fd5765c17eb585f7554a92bf500b851
+baseline_digest=c2a93ff81a0537f2f49f48f85d19f29c957a6b214f4a745ffbbe5b1a8a0f21ba
 evidence="$repo/surface-vm-evidence"
 mkdir -p "$evidence"
 work=$(mktemp -d)
@@ -82,7 +82,7 @@ fi
 install -m644 "$repo/scripts/surface-guest-update.py" "$work/channel/guest-update.py"
 install -m644 "$repo/scripts/surface-guest-ui.py" "$work/channel/guest-ui.py"
 mkdir "$work/channel/ui-ready"
-for app in files settings capabilities; do
+for app in files settings capabilities monitor; do
     for mode in dark light; do
         touch "$work/channel/ui-ready/$app-$mode"
     done

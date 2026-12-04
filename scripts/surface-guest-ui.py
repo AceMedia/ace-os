@@ -8,14 +8,14 @@ from tkinter import ttk
 from urllib.request import urlopen
 
 sys.path.insert(0, "/opt/ace-os")
-from desktop import appearance, capabilities, desktop_widgets, files, settings, theme
+from desktop import appearance, capabilities, desktop_widgets, files, monitor, settings, theme
 
 root = tk.Tk()
 root.withdraw()
 root.ace_appearance = appearance.Appearance()
 root.ace_widgets = desktop_widgets.DesktopWidgets(tk.Frame(root), root.ace_appearance)
 window = None
-screens = [(mode, app) for mode in ("dark", "light") for app in ("Files", "Settings", "Capabilities")]
+screens = [(mode, app) for mode in ("dark", "light") for app in ("Files", "Settings", "Capabilities", "Monitor")]
 samples = tempfile.TemporaryDirectory()
 folder = Path(samples.name)
 (folder / "Documents").mkdir()
@@ -49,6 +49,14 @@ def advance(_=None):
         assert [listing.item(row, "text") for row in listing.get_children()] == ["Sample.txt"]
         field.delete(0, "end")
         assert len(listing.get_children()) == 3
+    elif app == "Monitor":
+        window = theme.app_window(root)
+        monitor.open_monitor(window)
+        table = next(controls(window, ttk.Treeview))
+        style = ttk.Style(table)
+        assert style.lookup(table["style"], "fieldbackground") == theme.BG
+        assert style.lookup(table["style"] + ".Heading", "foreground") == theme.INK
+        assert next(controls(window, ttk.Checkbutton))["text"] == "Pause"
     else:
         if app == "Settings":
             settings.open_settings(root, True, "Display")
