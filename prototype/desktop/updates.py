@@ -65,6 +65,7 @@ class Updates:
         self.announced_release = ""
         self.running_version = update_activation.desktop_version()
         self.action_row = None
+        self.release_buttons = ()
         self.root.after(6_000, self.schedule_release)
         self.root.after(60_000, self.schedule)
 
@@ -98,6 +99,7 @@ class Updates:
         elif action != "source":
             self.package_text.set("Working with the configured Debian archive…")
         self.active = True
+        self.update_release_buttons()
 
         def worker():
             package = None
@@ -186,7 +188,17 @@ class Updates:
         if package and package[0] and str(package[1]).startswith("Installed") and not update_activation.pending(self.running_version)[0]:
             self.package_text.set(f"{package[1]}\nUpdates are installed. Reopen any updated apps already in use.")
 
+    def update_release_buttons(self):
+        if not self.release_buttons:
+            return
+        check, install = self.release_buttons
+        if not check.winfo_exists():
+            return
+        check.configure(state="disabled" if self.active else "normal")
+        install.configure(state="normal" if self.release_available.get() and not self.active else "disabled")
+
     def update_actions(self):
+        self.update_release_buttons()
         mode, message = update_activation.pending(self.running_version)
         row = self.action_row
         if not row or not row.winfo_exists():
@@ -250,7 +262,8 @@ class Updates:
                      wraplength=width - 28).pack(anchor="w")
             release_row = tk.Frame(frame)
             release_row.pack(fill="x", pady=(3, 0))
-            t.secondary_button(release_row, text="Check Ace channel", command=self.check_release).pack(side="left")
+            check = t.secondary_button(release_row, text="Check Ace channel", command=self.check_release)
+            check.pack(side="left")
 
             def install_release():
                 version = self.release_available.get()
@@ -261,13 +274,11 @@ class Updates:
             install = t.primary_button(release_row, text="Install Ace update", command=install_release)
             install.pack(side="left", padx=6)
 
-            def enable_install(*_):
-                install.configure(state="normal" if self.release_available.get() else "disabled")
-
-            release_trace = self.release_available.trace_add("write", enable_install)
+            self.release_buttons = check, install
+            release_trace = self.release_available.trace_add("write", lambda *_: self.update_release_buttons())
             window.bind("<Destroy>", lambda event: self.release_available.trace_remove("write", release_trace)
                         if event.widget is window else None, add="+")
-            enable_install()
+            self.update_release_buttons()
         else:
             tk.Label(frame, text="No signed Ace channel configured for this session.",
                      fg=t.MUTED).pack(anchor="w")
