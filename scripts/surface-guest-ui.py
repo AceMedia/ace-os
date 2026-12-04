@@ -89,7 +89,18 @@ def store_lifecycle(window, search):
     wait_for(lambda: button(window, "remove"), "Mousepad could not be removed").invoke()
     wait_for(lambda: button(window, "preview"), "Mousepad removal did not finish", 120)
     assert package_status() != "installed"
-    print("Ace Store QA: Mousepad installed, opened and removed", flush=True)
+
+    def mousepad_source():
+        for label in controls(window, tk.Label):
+            if label["text"] == "Mousepad" and label.winfo_ismapped():
+                for detail in controls(label.master.master, tk.Label):
+                    text = detail["text"]
+                    if "deb.debian.org" in text and "KiB package" in text and "Not installed" in text:
+                        return text
+        return None
+
+    wait_for(mousepad_source, "Mousepad lost its source or download size after removal")
+    print("Ace Store QA: Mousepad installed, opened and removed with catalogue details intact", flush=True)
 
 
 
