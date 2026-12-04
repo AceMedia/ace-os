@@ -364,9 +364,15 @@ fetch_release() {
     mkdir -p "$media"
     # Size cap applies even where older curl lacks streaming max-filesize enforcement.
     capacity=$(( (bytes+1048575)/1048576+8 ))
-    available=$(awk '/^MemAvailable:/{print $2}' /proc/meminfo)
-    if [ "$available" -lt $((capacity*1024+192*1024)) ]; then
-        say "Insufficient available RAM for the $bytes-byte release and live filesystem."; return 1
+    available=$(awk '/^MemAvailable:/{print $2; exit}' /proc/meminfo)
+    case "$available" in
+        ''|*[!0-9]*) say 'Could not read available RAM for the live download.'; return 1 ;;
+    esac
+    needed=$((capacity+192))
+    if [ "$available" -lt $((needed*1024)) ]; then
+        say "Ace Mini needs ${needed} MiB available RAM for this release. This machine has $((available/1024)) MiB available."
+        say 'Boot from an offline installer drive to avoid keeping the download in RAM.'
+        return 1
     fi
     mount -t tmpfs -o "mode=0755,size=${capacity}m" ace-netboot "$media" || return 1
     dir=$media/$livepath; mkdir -p "$dir"
