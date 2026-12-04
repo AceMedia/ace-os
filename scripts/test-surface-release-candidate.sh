@@ -48,6 +48,7 @@ sudo install -m644 "$repo"/prototype/{installer,installer_backend,install_keyboa
 sudo install -m644 "$repo"/prototype/{shell,python_packages}.py root/opt/ace-os/
 sudo install -m644 "$repo"/prototype/desktop/*.py root/opt/ace-os/desktop/
 sudo install -m755 "$repo"/prototype/{quick_tools,recovery_backend}.py root/opt/ace-os/
+sudo install -Dm755 "$repo/prototype/ace-terminal-gui" root/usr/bin/ace-terminal
 # Use the same installer helpers as a fresh live image built from this revision.
 sudo install -m644 "$repo"/scripts/{install-to-vm-target,install-to-uefi-target,stage-installed-root,provision-local-user,package-installed-module}.sh root/opt/ace-os/
 sudo install -m644 "$repo/scripts/physical_targets.py" "$repo/prototype/ace-info" root/opt/ace-os/
