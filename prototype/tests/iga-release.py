@@ -36,3 +36,43 @@ except ValueError:
 else:
     raise AssertionError("Accepted a release without a Linux asset digest")
 print("Shared IGA release selection, numeric ordering, stable preference and digest gate passed.")
+
+import sys
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from desktop import release_channel
+
+current = "0.4"
+expected = "0.4+iga0.1.0~preview.24"
+actions = []
+with TemporaryDirectory() as folder:
+    root = Path(folder)
+    source = root / "sources.list"
+    source.touch()
+
+    def run_apt(*args, **kwargs):
+        if "download" in args:
+            (Path(kwargs["cwd"]) / "ace-iga_fixture_amd64.deb").touch()
+            actions.append("verified archive download")
+        elif args[:2] == ("dpkg-deb", "-f"):
+            return f"Package: ace-iga\nVersion: {expected}\n"
+        elif args[-1] == "update":
+            actions.append("signed refresh" if release_channel.APT[1] in args else "Debian refresh")
+        elif "install" in args:
+            actions.append("local package install")
+        return ""
+
+    with patch.multiple(release_channel, SOURCE=source, LISTS=root / "lists"), patch.object(
+        release_channel, "command", side_effect=run_apt,
+    ), patch.object(release_channel, "available_version", return_value=expected):
+        with patch.object(release_channel, "installed_iga", return_value=current):
+            assert not release_channel.update_iga("0.4+iga0.1.0~preview.23")[0]
+            assert actions == ["signed refresh"]
+        actions.clear()
+        with patch.object(release_channel, "installed_iga", side_effect=[current, expected]):
+            ok, payload = release_channel.update_iga(expected)
+        assert ok and payload["iga_installed"] == expected
+        assert actions == ["signed refresh", "verified archive download", "Debian refresh", "local package install"]
+print("Signed IGA upgrade refreshes both archives and rejects a stale confirmation.")
