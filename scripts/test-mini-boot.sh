@@ -50,7 +50,9 @@ findmnt -rn -o FSTYPE,FS-OPTIONS --target / || :
 losetup --list --noheadings --output NAME,BACK-FILE || :
 if [ -x /opt/ace-os/exitrd-qa/shutdown ]; then
     loop=$(findmnt -rn -o SOURCE --mountpoint /run/live/rootfs/filesystem.squashfs)
-    if printf '%s\n' "$loop" | grep -Exq '/dev/loop[0-9]+'; then
+    if printf '%s\n' "$loop" | grep -Exq '/dev/loop[0-9]+' &&
+        [ "$(findmnt -rn -o SOURCE,FSTYPE --mountpoint /run/live/medium)" = 'ace-netboot tmpfs' ] &&
+        [ "$(losetup -n -O BACK-FILE "$loop")" = /run/live/medium/live/filesystem.squashfs ]; then
         # Give systemd a separate, executable shutdown root in this VM.
         if install -d -m755 /run/initramfs &&
             mount -t tmpfs -o mode=0755,exec,nosuid,nodev,size=8m ace-exitrd /run/initramfs &&
@@ -64,7 +66,7 @@ if [ -x /opt/ace-os/exitrd-qa/shutdown ]; then
             ls -ld /run/initramfs /run/initramfs/shutdown || :
         fi
     else
-        echo 'Ace exitrd QA: expected one SquashFS loop mount.'
+        echo 'Ace exitrd QA: could not confirm the Mini SquashFS loop and its RAM-backed medium.'
     fi
 fi
 if [ -x /run/initramfs/shutdown ]; then
