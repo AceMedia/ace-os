@@ -65,3 +65,11 @@ The clean build completed from Debian live-build. The delivered file is `Ace-AIO
 Python 3.13 created a venv and ran its own pip 25.1.1. The Pi package index profile remains hardware-dependent.
 
 The Windows desktop launcher opens the local noVNC preview on port 6088. The viewer can reconnect to the running VM. In the Windows browser, the 1920×1080 desktop occupied about 1314×739 within a 1348×739 viewport. The same viewer opened Ace Store and launched the installed Calculator Plus. The preview advertises 1920×1080 to the guest to avoid an extra startup mode switch. An earlier VirtIO startup went black until a guest console switch refreshed the display. The final preview boot reached the desktop without that step. Only loopback is exposed and QEMU's display socket stays inside WSL. Ace's guest shutdown remains the way to close the VM. The original native SDL viewer remains available for the live and installed test launchers. See [noVNC embedding settings](https://github.com/novnc/noVNC/blob/master/docs/EMBEDDING.md).
+
+## Capturing the current preview
+
+Use the [Surface release candidate workflow](../.github/workflows/ace-surface-release-candidate.yml) for current AMD64 captures. Open the successful run for the revision being published and download its surface-vm-evidence artifact. Keep the run link and commit with the images so a reader can identify the tested build.
+
+Use setup.png for the live chooser, installer-review.png for the drive review, installed-greeter.png for sign-in, and installed-desktop.png for the first installed session. The files and settings screenshots show each theme, while recovery-verified.png shows the result of copying and verifying a backup. Inspect the pictures before publication for draw errors, temporary credentials and machine-specific identifiers. Keep the native 1280 × 800 framing and use lossless WebP for the web copies if it reduces the download.
+
+Label these as VM captures. The read-only NTFS recovery fixture, virtual disk, emulated input and guest display each have their own scope. Surface touch, Type Cover, Wi-Fi and hardware Vulkan results belong in the physical trial record.
