@@ -30,6 +30,14 @@ args = [
     "-nic", "user,model=virtio-net-pci", "-qmp", "unix:qmp,server=on,wait=off",
     "-serial", f"file:{evidence / 'boot.serial'}",
 ]
+review_disk = work / "review.raw"
+if edition == "full":
+    with review_disk.open("xb") as disk:
+        disk.truncate(16 * 1024**3)
+    args.extend([
+        "-drive", f"if=none,id=review,format=raw,file={review_disk}",
+        "-device", "virtio-blk-pci,drive=review,serial=ACE-MINI-REVIEW,bootindex=2",
+    ])
 shot = evidence / "last.png"
 with (evidence / "qemu.log").open("w") as log:
     guest = subprocess.Popen(args, cwd=work, stdout=log, stderr=log)
@@ -58,6 +66,15 @@ with (evidence / "qemu.log").open("w") as log:
                 call("send-key", keys=[{"type": "qcode", "data": code}])
                 time.sleep(.25)
 
+            def click(x, y):
+                call("input-send-event", events=[
+                    {"type": "abs", "data": {"axis": axis, "value": int(fraction * 32767)}}
+                    for axis, fraction in (("x", x), ("y", y))])
+                time.sleep(.12)
+                for down in (True, False):
+                    call("input-send-event", events=[{"type": "btn", "data": {"button": "left", "down": down}}])
+                    time.sleep(.12)
+
             def wait_screen(phrase, seconds):
                 until = time.monotonic() + seconds
                 result = ""
@@ -81,16 +98,20 @@ with (evidence / "qemu.log").open("w") as log:
             key(key_code)
             key("ret")
             wait_screen("choose how to use ace os", 300)
-            call("input-send-event", events=[
-                {"type": "abs", "data": {"axis": axis, "value": int(fraction * 32767)}}
-                for axis, fraction in (("x", .31), ("y", .665))])
-            time.sleep(.12)
-            for down in (True, False):
-                call("input-send-event", events=[{"type": "btn", "data": {"button": "left", "down": down}}])
-                time.sleep(.12)
+            click(.31, .665)
             wait_screen("selected in ace mini", 60)
             wait_screen(recommendation, 20)
             (evidence / "selected-profile.png").write_bytes(shot.read_bytes())
+            if edition == "full":
+                wait_screen("choose the target disk", 60)
+                click(1228 / 1280, 179 / 800)
+                key("down")
+                key("ret")
+                click(1186 / 1280, 770 / 800)
+                wait_screen("review installation and create your account", 60)
+                wait_screen("ace-mini-review", 20)
+                (evidence / "disk-and-account-review.png").write_bytes(shot.read_bytes())
+                key("esc")
     finally:
         guest.terminate()
         try:
@@ -99,3 +120,8 @@ with (evidence / "qemu.log").open("w") as log:
             guest.kill()
             guest.wait()
 
+if edition == "full":
+    signatures = json.loads(subprocess.check_output(["wipefs", "--no-act", "--json", str(review_disk)]))
+    if signatures["signatures"] or review_disk.stat().st_blocks:
+        raise RuntimeError("The cancelled review changed the disposable disk")
+    print("The cancelled review left the disposable disk empty", flush=True)
