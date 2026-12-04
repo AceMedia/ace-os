@@ -6,7 +6,7 @@ permissions:
 jobs:
   mini:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 40
     steps:
       - name: Check out the requested revision
         run: |

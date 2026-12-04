@@ -7,7 +7,15 @@ import subprocess
 import sys
 import time
 
-work, evidence = map(Path, sys.argv[1:])
+work, evidence = map(Path, sys.argv[1:3])
+edition = sys.argv[3]
+key_code, recommendation = {
+    "full": ("1", "recommended for pcs and tablets"),
+    "light": ("2", "recommended for low-memory computers"),
+    "console": ("3", "recommended for headless machines"),
+}[edition]
+evidence.mkdir()
+(work / "qmp").unlink(missing_ok=True)
 firmware = Path("/usr/share/OVMF")
 (work / "vars.fd").write_bytes((firmware / "OVMF_VARS_4M.ms.fd").read_bytes())
 fast = os.access("/dev/kvm", os.R_OK | os.W_OK)
@@ -71,7 +79,7 @@ with (evidence / "qemu.log").open("w") as log:
             key("ret")
             wait_screen("choose what to install", 180)
             (evidence / "edition-picker.png").write_bytes(shot.read_bytes())
-            key("2")
+            key(key_code)
             key("ret")
             wait_screen("choose how to use ace os", 300)
             call("input-send-event", events=[
@@ -81,8 +89,9 @@ with (evidence / "qemu.log").open("w") as log:
             for down in (True, False):
                 call("input-send-event", events=[{"type": "btn", "data": {"button": "left", "down": down}}])
                 time.sleep(.12)
-            wait_screen("recommended for low-memory computers", 60)
-            (evidence / "ace-lite-selected.png").write_bytes(shot.read_bytes())
+            wait_screen("selected in ace mini", 60)
+            wait_screen(recommendation, 20)
+            (evidence / "selected-profile.png").write_bytes(shot.read_bytes())
     finally:
         guest.terminate()
         try:

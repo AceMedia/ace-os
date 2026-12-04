@@ -65,12 +65,12 @@ def validate_account(username, password):
         raise AccountValidationError("password", "Use a password of 8 to 256 characters without a colon or line break.")
 
 
-def netboot_profile(path=Path("/run/live/medium/ace-install-profile")):
+def netboot_profile(path=Path("/run/live/medium/ace-install-profile"), *, default="full"):
     try:
         selection = path.read_text(encoding="ascii").strip()
     except (OSError, UnicodeError):
-        return "full"
-    return selection if selection in PROFILES else "full"
+        return default
+    return selection if selection in PROFILES else default
 
 
 def compatible(profile):

@@ -232,7 +232,8 @@ def main():
         root.after(3000, update_environment)
 
     update_environment()
-    profile = tk.StringVar(value=netboot_profile())
+    mini_profile = netboot_profile(default=None)
+    profile = tk.StringVar(value=mini_profile or "full")
     recommendation = tk.StringVar()
     def mark(selected):
         image = tk.PhotoImage(width=13, height=13)
@@ -395,7 +396,8 @@ def main():
         chosen_apps = [key for key in available if selections[key].get()]
         suggested.clear()
         suggested.update(recommendations(mode, chosen_apps, selectable))
-        recommendation.set(PROFILES[mode][1])
+        note = "Selected in Ace Mini. " if mode == mini_profile else ""
+        recommendation.set(note + PROFILES[mode][1])
         gaming_note.set("Steam includes Valve Proton setup for Windows games. Linux-native games can run directly. "
                         "GE-Proton is an optional download." if "steam" in chosen_apps else "")
         if gaming_note.get():

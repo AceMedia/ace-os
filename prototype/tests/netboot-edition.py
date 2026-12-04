@@ -16,6 +16,7 @@ with tempfile.TemporaryDirectory() as directory:
     chooser = 'say() { echo "$*"; }; ask() { IFS= read -r reply; };' + chr(10)
     program = chooser + source[start:end] + 'choose_edition && printf "%s\\n" "$edition" >"$1"'
     assert netboot_profile(handoff) == "full"
+    assert netboot_profile(handoff, default=None) is None
     for keys, expected in (("\n", "full"), ("2\n", "light"), ("invalid\n3\n", "console")):
         subprocess.run(["sh", "-c", program, "picker", str(handoff)],
                        input=keys, text=True, check=True, capture_output=True)
@@ -26,3 +27,4 @@ with tempfile.TemporaryDirectory() as directory:
     assert result.returncode == 1 and not handoff.exists()
     handoff.write_text("bad profile")
     assert netboot_profile(handoff) == "full"
+    assert netboot_profile(handoff, default=None) is None

@@ -21,4 +21,9 @@ sudo "$repo/scripts/build-netboot-image.sh" live.iso http://10.0.2.2:8098/filesy
 sudo chmod a+r mini.img
 python3 -m http.server 8098 --bind 127.0.0.1 --directory http >"$repo/mini-boot-evidence/http.log" 2>&1 &
 server=$!
-python3 "$repo/scripts/check-mini-boot.py" "$work" "$repo/mini-boot-evidence"
+status=0
+for edition in full light console; do
+    echo "Checking Ace Mini edition: $edition"
+    python3 "$repo/scripts/check-mini-boot.py" "$work" "$repo/mini-boot-evidence/$edition" "$edition" || status=1
+done
+exit "$status"
