@@ -1,0 +1,61 @@
+name: Ace Mini hosted download check
+on:
+  workflow_dispatch:
+    inputs:
+      staging_run:
+        description: Passing Ace Mini release staging run
+        required: true
+        type: string
+      release_tag:
+        description: Public GitHub tag that serves the staged Mini and payload
+        required: true
+        type: string
+permissions:
+  actions: read
+  contents: read
+jobs:
+  boot:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Check out the guest test revision
+        run: |
+          git init
+          git fetch --no-tags --depth=1 "https://github.com/$GITHUB_REPOSITORY.git" "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+      - name: Set up Linux guest tools
+        run: |
+          options=(-o Acquire::Retries=2 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20)
+          sudo timeout 150s apt-get "${options[@]}" update
+          sudo timeout 180s apt-get "${options[@]}" install -y --no-install-recommends qemu-system-x86 ovmf tesseract-ocr fdisk
+          if [ -c /dev/kvm ]; then
+            sudo chgrp "$(id -gn)" /dev/kvm
+            sudo chmod g+rw /dev/kvm
+          fi
+      - name: Boot the exact Mini from the public release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STAGING_RUN: ${{ inputs.staging_run }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          [[ "$STAGING_RUN" =~ ^[0-9]+$ && "$RELEASE_TAG" =~ ^[A-Za-z0-9][A-Za-z0-9._-]+$ ]]
+          [[ "$(gh run view "$STAGING_RUN" --repo "$GITHUB_REPOSITORY" --json conclusion --jq .conclusion)" == success ]]
+          gh run download "$STAGING_RUN" --repo "$GITHUB_REPOSITORY" -n ace-mini-release-manifest -D manifest
+          release="https://github.com/$GITHUB_REPOSITORY/releases/download/$RELEASE_TAG"
+          grep -Fx "Payload URL: $release/filesystem.squashfs" manifest/source.txt
+          work=$(mktemp -d)
+          mkdir -p hosted-mini-evidence
+          cp manifest/{source.txt,SHA256SUMS} hosted-mini-evidence/
+          curl --fail --location --proto '=https' --proto-redir '=https' --connect-timeout 15 \
+            --max-time 180 --output "$work/mini.img" "$release/Ace-Network-Installer.img"
+          expected=$(awk '$2 == "Ace-Network-Installer.img" {print $1}' manifest/SHA256SUMS)
+          printf '%s  %s\n' "$expected" "$work/mini.img" | sha256sum -c -
+          python3 scripts/check-mini-boot.py "$work" "$PWD/hosted-mini-evidence/lite" light
+      - name: Save hosted boot evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: ace-mini-hosted-evidence
+          path: hosted-mini-evidence/
+          if-no-files-found: ignore
+          retention-days: 7

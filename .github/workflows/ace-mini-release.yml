@@ -61,3 +61,12 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
+      - name: Upload the staging manifest separately
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: ace-mini-release-manifest
+          path: |
+            mini-release/SHA256SUMS
+            mini-release/source.txt
+          if-no-files-found: error
+          retention-days: 7
