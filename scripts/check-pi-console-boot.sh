@@ -35,30 +35,51 @@ mcopy -i "sd.img@@$offset" userconf.txt ::/userconf.txt
 # The test has no NIC or EEPROM. Avoid waiting for emulated hardware that
 # cannot become available, while leaving the normal first-boot service enabled.
 offline="systemd.mask=NetworkManager-wait-online.service systemd.mask=systemd-networkd-wait-online.service systemd.mask=rpi-eeprom-update.service"
-qemu-system-aarch64 -M raspi4b -display none -monitor "unix:$work/display-monitor,server=on,wait=off" -nic none -usb -device usb-kbd -d cpu_reset -D "$evidence/reset.log" \
+qemu-system-aarch64 -M raspi4b -display none -monitor none -qmp "unix:$work/display-monitor,server=on,wait=off" -nic none -usb -device usb-kbd -d cpu_reset -D "$evidence/reset.log" \
     -serial "file:$evidence/boot.serial" -serial "file:$evidence/aux.serial" -kernel kernel -dtb bcm2711-rpi-4-b.dtb -initrd initramfs8 \
     -append "earlycon=pl011,mmio32,0xfe201000 console=tty1 console=ttyAMA1,115200 root=$root rootfstype=ext4 rootwait rw $offline" \
     -drive if=sd,format=raw,file=sd.img >"$evidence/qemu.log" 2>&1 &
 guest=$!
 monitor() {
-    socat -t 1 -T 2 - "UNIX-CONNECT:$work/display-monitor" >/dev/null
-}
-type_account_input() {
-    local value=$1
-    local index
-    {
-        for ((index=0; index<${#value}; index++)); do
-            printf 'sendkey %s 70\n' "${value:index:1}"
-            sleep .14
-        done
-        printf 'sendkey ret 70\n'
-        sleep .3
-    } | monitor
+    python3 - "$work/display-monitor" "$@" <<'QMP'
+import json
+import socket
+import sys
+import time
+
+path, action, argument = sys.argv[1:]
+with socket.socket(socket.AF_UNIX) as control:
+    control.settimeout(5)
+    control.connect(path)
+    with control.makefile("rwb") as stream:
+        json.loads(stream.readline())
+
+        def command(name, arguments=None):
+            stream.write(json.dumps({"execute": name, "arguments": arguments or {}}).encode() + b"\n")
+            stream.flush()
+            while line := stream.readline():
+                response = json.loads(line)
+                if "error" in response:
+                    raise RuntimeError(response["error"])
+                if "return" in response:
+                    return
+            raise RuntimeError("QEMU closed its monitor before acknowledging the command")
+
+        command("qmp_capabilities")
+        if action == "screendump":
+            command(action, {"filename": argument})
+        else:
+            keys = ["alt+f1"] if action == "console" else [*argument, "ret"]
+            for chord in keys:
+                command("send-key", {"keys": [{"type": "qcode", "data": key} for key in chord.split("+")],
+                                     "hold-time": 70})
+                time.sleep(.16)
+QMP
 }
 phase=login
 for attempt in {1..120}; do
     if ((attempt % 6 == 0)) && [[ -S "$work/display-monitor" ]]; then
-        printf 'screendump %s\n' "$evidence/console.ppm" | monitor || :
+        monitor screendump "$evidence/console.ppm" || :
         if [[ -s "$evidence/console.ppm" ]]; then
             tesseract "$evidence/console.ppm" stdout 2>/dev/null >"$evidence/console.txt" || :
             case "$phase" in
@@ -68,17 +89,15 @@ for attempt in {1..120}; do
                        grep -aEq 'Finished .*userconfig[.]service' "$evidence/boot.serial"; then
                         cp "$evidence/console.ppm" "$evidence/login.ppm"
                         echo 'Pi 4 direct kernel boot reached the Ace framebuffer sign-in prompt.'
-                        {
-                            printf 'sendkey alt-f1 70\n'
-                            sleep .4
-                        } | monitor
-                        type_account_input aceqa
+                        monitor console tty1
+                        sleep .4
+                        monitor type aceqa
                         phase=password
                     fi
                     ;;
                 password)
                     if grep -Eiq 'password:' "$evidence/console.txt"; then
-                        type_account_input "$password"
+                        monitor type "$password"
                         unset password
                         phase=shell
                     fi
