@@ -299,11 +299,28 @@ def check_recovery(folder):
         guest.click(875, 475)
         guest.wait_screen("Open an app", 90)
         shutil.copyfile(guest.screenshot, trace / "live-lite.png")
+        check_live_poweroff(guest, "USB")
     finally:
         guest.done()
     if hashlib.sha256(source.read_bytes()).hexdigest() != source_hash:
         raise RuntimeError("Recovery changed the read-only source image")
     print("Exact candidate Recovery browse, copy and verify passed with unchanged NTFS source.", flush=True)
+
+
+def check_live_poweroff(guest, medium):
+    guest.send("system_powerdown")
+    guest.proc.wait(120)
+    shutdown = guest.serial.read_text(errors="replace")
+    if "reboot: Power down" not in shutdown:
+        raise RuntimeError(f"{medium} live guest exited without the kernel power-down marker")
+    busy_storage = [
+        line for line in shutdown.splitlines()
+        if "busy" in line.casefold() and ("/run/shutdown/mounts" in line or "/dev/loop" in line)
+    ]
+    print(f"{medium} live guest reached kernel power-down.", flush=True)
+    for line in busy_storage:
+        print(f"{medium} live storage warning (#43): {line}", flush=True)
+    return shutdown, busy_storage
 
 
 def open_install_review(guest):
@@ -356,19 +373,7 @@ with tempfile.TemporaryDirectory(prefix="ace-install-qa-") as tmp:
             optical.click(400, 475)
             optical.wait_screen("storage", 90)
             shutil.copyfile(optical.screenshot, trace / "live-full.png")
-            # Power down through ACPI so the optical log includes systemd shutdown.
-            optical.send("system_powerdown")
-            optical.proc.wait(120)
-            shutdown = optical.serial.read_text(errors="replace")
-            if "reboot: Power down" not in shutdown:
-                raise RuntimeError("Optical live guest exited without the kernel power-down marker")
-            print("Optical live guest reached kernel power-down after cancelling review.", flush=True)
-            busy_storage = [
-                line for line in shutdown.splitlines()
-                if "busy" in line.casefold() and ("/run/shutdown/mounts" in line or "/dev/loop0" in line)
-            ]
-            for line in busy_storage:
-                print(f"Optical live storage warning (#43): {line}", flush=True)
+            shutdown, busy_storage = check_live_poweroff(optical, "Optical")
             if os.environ.get("ACE_QA_OPTICAL_EXITRD") == "true":
                 if busy_storage or "Ace exitrd QA: live root, medium and backing loop released." not in shutdown:
                     raise RuntimeError("The optical exitrd did not release the live storage cleanly")
