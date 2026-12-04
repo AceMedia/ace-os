@@ -25,22 +25,48 @@ jobs:
             python3-dbus python3-gi gir1.2-gtk-3.0 network-manager fonts-dejavu-core xvfb xauth \
             x11-utils x11-xserver-utils x11-xkb-utils xinput libxi6 libxtst6 openbox wmctrl xdotool xcape
       - name: Fetch the exact public source revision
+        id: source
         run: |
           git init
           git fetch --no-tags --depth=1 "https://github.com/$GITHUB_REPOSITORY.git" "$GITHUB_SHA"
           git checkout --detach FETCH_HEAD
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
       - name: Run the host-safe preview suite
+        id: fixtures
         run: bash scripts/check-preview-host.sh
 
       - name: Check the greeter and native keyboard shortcuts
+        id: desktop
         run: |
           xvfb-run -a python3 prototype/tests/greeter-style.py
           xvfb-run -a -s '-screen 0 1280x800x24' python3 prototype/tests/settings-layout.py
           xvfb-run -a -s '-screen 0 1000x700x24' python3 prototype/tests/window-snapping.py
 
       - name: Check installer layout and progress at desktop and tablet sizes
+        id: installer
         run: |
           xvfb-run -a -s '-screen 0 1280x800x24' python3 prototype/tests/installer-layout.py
           xvfb-run -a -s '-screen 0 1024x600x24' python3 prototype/tests/installer-layout.py
           xvfb-run -a -s '-screen 0 800x480x24' python3 prototype/tests/installer-layout.py
+      - name: Record host check results
+        if: always()
+        env:
+          SOURCE_RESULT: ${{ steps.source.outcome }}
+          FIXTURE_RESULT: ${{ steps.fixtures.outcome }}
+          DESKTOP_RESULT: ${{ steps.desktop.outcome }}
+          INSTALLER_RESULT: ${{ steps.installer.outcome }}
+        run: |
+          {
+            printf 'Source requested: %s\n' "$GITHUB_SHA"
+            printf 'Source checkout: %s\n' "$SOURCE_RESULT"
+            printf 'Host-safe fixtures: %s\n' "$FIXTURE_RESULT"
+            printf 'Greeter and desktop: %s\n' "$DESKTOP_RESULT"
+            printf 'Installer layout: %s\n' "$INSTALLER_RESULT"
+            printf 'Scope: host fixtures only. VM, image checksums and physical hardware require separate evidence.\n'
+          } | tee host-checks.txt
+      - name: Save host check results
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: ace-host-checks
+          path: host-checks.txt
