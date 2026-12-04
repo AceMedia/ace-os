@@ -81,7 +81,11 @@ def manage_media(install=False):
             command("apt-get", "-o", "APT::Update::Error-Mode=any", "update", timeout=175)
             args = ("-y", "--no-remove", "--no-install-recommends", "install", "--", str(package))
             if not install:
-                plan = parse_download_plan(command("apt-get", "--print-uris", "--download-only", *args))
+                output = command("apt-get", "--print-uris", "--download-only", *args)
+                # APT can list the already downloaded local package alongside remote dependencies.
+                local_uri = f"'file:{package}' "
+                dependency_plan = "\n".join(line for line in output.splitlines() if not line.startswith(local_uri))
+                plan = parse_download_plan(dependency_plan)
                 return True, {"size": plan.size + package.stat().st_size, "downloads": plan.downloads + 1,
                               "installs": plan.installs, "upgrades": plan.upgrades}
             command("apt-get", *args, timeout=310)
