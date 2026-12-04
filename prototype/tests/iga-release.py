@@ -79,4 +79,9 @@ with TemporaryDirectory() as folder:
             ok, payload = release_channel.update_iga(expected)
         assert ok and payload["iga_installed"] == expected
         assert actions == ["signed refresh", "verified archive download", "Debian refresh", "local package install"]
-print("Signed IGA upgrade refreshes both archives and rejects a stale confirmation.")
+        actions.clear()
+        with patch.object(release_channel, "installed_iga", side_effect=["", expected]):
+            ok, payload = release_channel.update_iga(expected)
+        assert ok and payload["iga_installed"] == expected
+        assert actions == ["signed refresh", "verified archive download", "Debian refresh", "local package install"]
+print("Signed IGA install and upgrade refresh both archives and reject a stale confirmation.")

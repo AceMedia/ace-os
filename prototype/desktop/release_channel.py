@@ -68,7 +68,7 @@ def check(expected=""):
         if not expected:
             iga = installed_iga()
             return True, {"installed": current, "available": candidate,
-                          "iga_installed": iga, "iga_available": available_version("ace-iga", iga) if iga else ""}
+                          "iga_installed": iga, "iga_available": available_version("ace-iga", iga or "0")}
         if not candidate or expected != candidate:
             return False, "The available Ace release changed. Check again before installing."
         command("apt-get", *APT, "-y", "--no-remove", "--no-install-recommends",
@@ -87,11 +87,9 @@ def update_iga(expected):
         return False, "This image has no Ace release channel configured."
     try:
         current = installed_iga()
-        if not current:
-            return False, "IGA is not installed."
         LISTS.mkdir(parents=True, exist_ok=True)
         command("apt-get", *APT, "update", timeout=65)
-        if not expected or available_version("ace-iga", current) != expected:
+        if not expected or available_version("ace-iga", current or "0") != expected:
             return False, "The available IGA release changed. Check again before installing."
         with tempfile.TemporaryDirectory(prefix="ace-iga-") as directory:
             command("apt-get", *APT, "download", f"ace-iga={expected}", cwd=directory, timeout=180)

@@ -83,6 +83,15 @@ def run():
         ok, details = release_channel.update_iga(expected)
         if not ok or release_channel.installed_iga() != expected:
             raise RuntimeError(f"Signed IGA upgrade could not be verified: {details!r}")
+        release_channel.command("dpkg", "--remove", "ace-iga")
+        if release_channel.installed_iga():
+            raise RuntimeError("The disposable IGA installation fixture was not removed.")
+        ok, details = release_channel.check()
+        if not ok or details.get("iga_available") != expected or details.get("iga_installed"):
+            raise RuntimeError(f"Signed first-time IGA install unavailable: {details!r}")
+        ok, details = release_channel.update_iga(expected)
+        if not ok or release_channel.installed_iga() != expected:
+            raise RuntimeError(f"Signed first-time IGA install could not be verified: {details!r}")
         report(f"ACE QA IGA UPGRADE VERIFIED: {expected}")
         return
 

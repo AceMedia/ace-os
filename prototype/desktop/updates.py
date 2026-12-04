@@ -190,8 +190,9 @@ class Updates:
                     self.iga_available = result.get("iga_available", "")
                     if self.iga_available:
                         offered = iga_release_label(self.iga_available)
-                        installed = iga_release_label(result["iga_installed"])
-                        self.iga_text.set(f"{offered} is available from the signed channel. Installed: {installed}.")
+                        installed = result["iga_installed"]
+                        detail = f"Installed: {iga_release_label(installed)}." if installed else "IGA is not installed."
+                        self.iga_text.set(f"{offered} is available from the signed channel. {detail}")
                         if self.iga_available != self.announced_iga:
                             self.root.ace_status.set("Signed IGA update available in Ace Updates")
                     else:
@@ -339,11 +340,11 @@ class Updates:
 
             def install_iga():
                 version = self.iga_available
-                if version and dialog.confirm(window, "Install signed IGA update", f"Install {iga_release_label(version)}?",
+                if version and dialog.confirm(window, "Install signed IGA", f"Install {iga_release_label(version)}?",
                                               "Install IGA update"):
                     self.run("install-iga-update", version)
 
-            self.iga_button = t.primary_button(iga_row, text="Install IGA update", command=install_iga)
+            self.iga_button = t.primary_button(iga_row, text="Install IGA", command=install_iga)
             self.release_buttons = check, install
             release_trace = self.release_available.trace_add("write", lambda *_: self.update_release_buttons())
             window.bind("<Destroy>", lambda event: self.release_available.trace_remove("write", release_trace)
