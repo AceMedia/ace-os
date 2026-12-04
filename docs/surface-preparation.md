@@ -15,6 +15,10 @@ I record the Surface model and the kernel version from `uname -r`. In **Ace Task
 
 I booted the `469f09b` USB image in QEMU with Microsoft-enrolled OVMF. Ace Setup appeared, and Linux reported `SecureBoot = 1` and `SetupMode = 0` in its EFI variables. I check the live session on the exact model before choosing an internal drive.
 
+## Check the installed network connection
+
+I open the network icon beside the clock to see the connection name, Wi-Fi signal and the IPv4 or IPv6 addresses for each interface. I can copy an individual address or the full connection summary from that menu. **Network settings** opens the Wi-Fi chooser and saved connections. The menu and clipboard actions passed a Debian 13 Tk test in both themes. I still need to check them with the physical Surface radio and the connection carried over from setup.
+
 ## Can I boot this from a Flipper Zero?
 
 I copy the verified `Ace-Network-Installer.img` to `/ext/apps_data/mass_storage/` on the microSD. In **Apps → USB → Mass Storage → Select disk image**, I choose that file and connect the Flipper to the powered-off Surface with a USB data cable. I follow the Volume Down and Power steps above, choose Wi-Fi and select my network. I keep the Flipper connected until the desktop opens.
