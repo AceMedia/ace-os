@@ -84,3 +84,7 @@ for firmware in usb8797_uapsta.bin pcie8897_uapsta.bin sd8897_uapsta.bin; do
     test -s "/lib/firmware/mrvl/$firmware"
 done
 mkinitramfs -m list -o /boot/ace-network.initrd "$release"
+if ! lsinitramfs /boot/ace-network.initrd | grep -E '/cdc_ncm[.]ko([.](xz|zst|gz))?$'; then
+    echo 'Ace Mini initramfs is missing the USB NCM driver.' >&2
+    exit 1
+fi
