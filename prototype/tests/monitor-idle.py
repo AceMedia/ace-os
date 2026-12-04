@@ -70,6 +70,28 @@ try:
         window.deiconify()
         pump(.3)
         assert len(samples) > before, "Showing the window did not resume sampling"
+        window.destroy()
+        window = theme.app_window(root)
+        notebook = ttk.Notebook(window)
+        notebook.pack(fill="both", expand=True)
+        overview = ttk.Frame(notebook)
+        processes = ttk.Frame(notebook)
+        notebook.add(overview, text="Overview")
+        notebook.add(processes, text="Processes")
+        monitor.open_monitor(window, parent=processes)
+        before = len(samples)
+        pump(.3)
+        assert len(samples) == before, "Inactive Processes tab sampled"
+        notebook.select(processes)
+        pump(.3)
+        assert len(samples) > before, "Showing the Processes tab did not start sampling"
+        notebook.select(overview)
+        before = len(samples)
+        pump(2.2)
+        assert len(samples) == before, "Hidden Processes tab sampled"
+        notebook.select(processes)
+        pump(.3)
+        assert len(samples) > before, "Reopening the Processes tab did not resume sampling"
         assert not polls, f"Monitor scheduled {len(polls)} idle polling callbacks"
 finally:
     root.destroy()
