@@ -68,6 +68,13 @@ def run():
         report("ACE-MEDIA-PACKAGE-READY")
         return
 
+    if len(mode) == 2 and mode[0] == "iga-offline":
+        expected = mode[1]
+        if release_channel.installed_iga() != expected:
+            raise RuntimeError(f"Fresh installer did not provision official IGA {expected}")
+        report(f"ACE QA OFFLINE IGA VERIFIED: {expected}")
+        return
+
     if len(mode) == 2 and mode[0] == "iga":
         expected = mode[1]
         ok, details = release_channel.check()

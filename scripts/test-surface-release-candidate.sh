@@ -52,6 +52,22 @@ if [[ ${ACE_QA_IGA:-false} == true ]]; then
     export ACE_QA_IGA_VERSION
     ACE_QA_IGA_VERSION=$(dpkg-deb -f "$work/iga.deb" Version)
 fi
+if [[ ${ACE_QA_IGA_OFFLINE:-false} == true ]]; then
+    bundle=root/opt/ace-os/install/apps/iga
+    sudo install -m644 "$work/iga.deb" "$bundle/ace-iga.deb"
+    sudo install -m644 "$work/iga/iga-release.json" "$bundle/"
+    sudo cp -L /etc/resolv.conf root/etc/resolv.conf
+    sudo chroot root apt-get -o APT::Update::Error-Mode=any update
+    sudo chroot root apt-get -y clean
+    sudo chroot root apt-get -y --download-only --no-install-recommends install /opt/ace-os/install/apps/iga/ace-iga.deb
+    for package_file in root/var/cache/apt/archives/*.deb; do
+        [[ ! -f "$package_file" ]] || sudo cp "$package_file" "$bundle/"
+    done
+    (cd "$bundle" && sudo sh -c 'dpkg-scanpackages . >Packages')
+    sudo bash "$repo/scripts/install-live-iga.sh" root "$bundle"
+    sudo chroot root apt-get clean
+    sudo truncate -s 0 root/etc/resolv.conf
+fi
 mkdir live
 sudo mksquashfs root live/filesystem.squashfs -comp zstd -Xcompression-level 5 -processors 2 -mem 256M -no-progress
 awk '$2!="./live/filesystem.squashfs"' old.sha256 >sha256sum.txt

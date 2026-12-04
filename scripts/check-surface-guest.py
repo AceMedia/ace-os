@@ -517,15 +517,18 @@ with tempfile.TemporaryDirectory(prefix="ace-install-qa-") as tmp:
 
             iga_version = os.environ.get("ACE_QA_IGA_VERSION")
             if iga_version:
+                iga_offline = os.environ.get("ACE_QA_IGA_OFFLINE") == "true"
+                iga_mode = "iga-offline" if iga_offline else "iga"
+                iga_marker = "OFFLINE IGA" if iga_offline else "IGA UPGRADE"
                 updated.key("ctrl+alt+f3")
                 updated.wait_screen(f"{username}@ace-os", 45, layout="6")
                 updated.type(f"sudo -S /usr/bin/python3 /tmp/ace-qa-update.py "
-                             f"{options.baseline} {options.candidate} iga {iga_version}")
+                             f"{options.baseline} {options.candidate} {iga_mode} {iga_version}")
                 updated.key("ret")
                 time.sleep(2)
                 updated.type(password)
                 updated.key("ret")
-                updated.wait_serial(f"ACE QA IGA UPGRADE VERIFIED: {iga_version}", 675)
+                updated.wait_serial(f"ACE QA {iga_marker} VERIFIED: {iga_version}", 675)
                 updated.type("DISPLAY=:0 /opt/ace-os/iga/IGA/IGA http://10.0.2.2:8088/iga-check.html &")
                 updated.key("ret")
                 updated.key("ctrl+alt+f7")

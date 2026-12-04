@@ -14,6 +14,10 @@ on:
         description: Upgrade installed IGA through the signed channel and open a page
         type: boolean
         default: false
+      iga_offline:
+        description: Prebundle official IGA and verify the browser on a fresh installation
+        type: boolean
+        default: false
       accounts:
         description: Test a second account on the disposable installed guest
         type: boolean
@@ -52,7 +56,8 @@ jobs:
       - name: Build and test the proposed installer and package
         env:
           GH_TOKEN: ${{ github.token }}
-          ACE_QA_IGA: ${{ inputs.iga }}
+          ACE_QA_IGA: ${{ inputs.iga || inputs.iga_offline }}
+          ACE_QA_IGA_OFFLINE: ${{ inputs.iga_offline }}
           ACE_QA_MEDIA: ${{ inputs.media }}
           ACE_QA_ACCOUNTS: ${{ inputs.accounts }}
           ACE_QA_DEVELOPMENT: ${{ inputs.development_build }}
