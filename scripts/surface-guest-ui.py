@@ -60,7 +60,7 @@ def advance(_=None):
     elif app == "Store":
         store.open_store(root)
         window = root._ace_store
-        search = next(controls(window, tk.Entry))
+        search = next(controls(window, ttk.Entry))
         search.insert(0, "blender")
         window.update_idletasks()
         labels = {widget["text"] for widget in controls(window, tk.Label) if widget.winfo_ismapped()}

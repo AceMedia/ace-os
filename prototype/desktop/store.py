@@ -71,8 +71,8 @@ def open_store(parent):
     query = tk.StringVar()
     category = tk.StringVar(value="All apps")
     tk.Label(filters, text="Search apps", bg=t.BG, fg=t.INK).pack(side="left", padx=(8, 6))
-    search = tk.Entry(filters, textvariable=query, bg=t.PANEL, fg=t.INK, insertbackground=t.INK)
-    search.pack(side="left", fill="x", expand=True, ipady=4)
+    search = ttk.Entry(filters, textvariable=query)
+    search.pack(side="left", fill="x", expand=True)
     ttk.Combobox(filters, textvariable=category, values=("All apps", "Installed apps", *BROWSE),
                  state="readonly", width=15).pack(side="left", padx=8)
     package_service = Path("/run/ace-store.sock").is_socket()

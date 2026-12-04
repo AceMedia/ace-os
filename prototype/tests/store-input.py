@@ -41,7 +41,7 @@ with patch.object(store.subprocess, "run", side_effect=package_query), \
     view = root._ace_store
     wait_ms(700)
     assert len(root.tk.call("after", "info")) == 0
-    search = next(w for w in descend(view) if isinstance(w, tk.Entry))
+    search = next(w for w in descend(view) if isinstance(w, ttk.Entry))
     search.insert(0, "fixture")
     wait_ms(700)
     catalogue.assert_called_with("fixture")
