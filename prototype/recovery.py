@@ -173,8 +173,7 @@ def receive():
                     labels.append(label)
                 field["values"] = labels
                 current = next((label for label in labels if choices[label] == selected[key]), "")
-                default = (labels[0] if len(labels) == 1 and
-                           (key == "destination" or choices[labels[0]][1] == "ext4") else "")
+                default = labels[0] if key == "destination" and len(labels) == 1 else ""
                 field.set(current or default)
             listing.delete(0, "end")
             show_drive_help()

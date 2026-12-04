@@ -33,6 +33,9 @@ def fake_loop(root):
     assert scope["status"].get().startswith("No compatible drives found")
     assert str(buttons["devices"]["state"]) == "normal"
     assert str(buttons["browse"]["state"]) == str(buttons["backup"]["state"]) == "disabled"
+    reply([disk("/dev/only-linux-drive", "ext4")])
+    assert fields["source"].get() == ""
+    assert str(buttons["browse"]["state"]) == str(buttons["backup"]["state"]) == "disabled"
     reply([disk("/dev/fixture1", "BitLocker", True), disk("/dev/fixture2", "ext4")])
     fields["source"].current(0)
     scope["select_drive"](type("Event", (), {"widget": fields["source"]})())
