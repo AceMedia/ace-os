@@ -40,6 +40,17 @@ chroot root apt-get -o Acquire::Check-Valid-Until=false update
 chroot root env DEBIAN_FRONTEND=noninteractive apt-get -y --no-install-recommends install \
     gdisk dosfstools squashfs-tools grub-common grub-efi-amd64-bin grub-efi-amd64-signed shim-signed efibootmgr sudo systemd-timesyncd \
     python3-gi python3-gi-cairo gir1.2-gtk-3.0 gir1.2-vte-2.91
+# Extract only the shutdown binary so the installed BusyBox is untouched.
+exitrd_download=$(mktemp -d "$PWD/root/tmp/ace-exitrd.XXXXXXXX")
+chmod 755 "$exitrd_download"
+chroot root /bin/sh -ec 'cd "$1"; apt-get download busybox-static' sh "${exitrd_download#"$PWD/root"}"
+deb=( "$exitrd_download"/busybox-static_*.deb )
+[[ ${#deb[@]} -eq 1 && -f ${deb[0]} ]]
+dpkg-deb -x "${deb[0]}" exitrd-tools
+busybox=$(find exitrd-tools -type f -name busybox)
+bash "$repo/scripts/install-iso-exitrd.sh" root "$busybox"
+rm -f -- "${deb[0]}"
+rmdir "$exitrd_download"
 install -Dm644 root/usr/lib/grub/x86_64-efi-signed/grubx64.efi.signed root/opt/ace-os/install-efi/grubx64.efi
 shim=root/usr/lib/shim/shimx64.efi.signed.latest
 [[ -s $shim ]] || shim=root/usr/lib/shim/shimx64.efi.signed

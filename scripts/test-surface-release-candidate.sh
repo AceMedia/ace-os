@@ -86,23 +86,7 @@ if [[ ${ACE_QA_IGA_OFFLINE:-false} == true ]]; then
 fi
 if [[ ${ACE_QA_OPTICAL_EXITRD:-false} == true ]]; then
     [[ ${ACE_QA_DEVELOPMENT:-false} == true ]]
-    exitrd=/usr/lib/ace-optical-exitrd
-    binary=$(command -v busybox)
-    ! LC_ALL=C readelf -l "$binary" | grep -q INTERP
-    sudo install -Dm755 "$binary" "root$exitrd/busybox"
-    sudo install -m755 "$repo/scripts/netboot/stage-exitrd" "root$exitrd/stage"
-    sudo install -m755 "$repo/scripts/netboot/exitrd-shutdown" "root$exitrd/shutdown"
-    sudo tee root/etc/systemd/system/ace-optical-exitrd-qa.service >/dev/null <<'UNIT'
-[Unit]
-Description=Prepare the optical live shutdown root in Ace QA
-ConditionKernelCommandLine=boot=live
-After=local-fs.target
-
-[Service]
-Type=oneshot
-ExecStart=/bin/sh /usr/lib/ace-optical-exitrd/stage /usr/lib/ace-optical-exitrd iso-qa
-UNIT
-    sudo ln -s ../ace-optical-exitrd-qa.service root/etc/systemd/system/multi-user.target.wants/ace-optical-exitrd-qa.service
+    sudo bash "$repo/scripts/install-iso-exitrd.sh" root "$(command -v busybox)"
 fi
 mkdir live
 sudo mksquashfs root live/filesystem.squashfs -comp zstd -Xcompression-level 5 -processors 2 -mem 256M -no-progress
