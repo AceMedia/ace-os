@@ -41,6 +41,8 @@ I rebooted the VM to confirm 0.1.1 was still installed, provisioned the hosted p
 
 For the [0.1.18 release run](https://github.com/AceMedia/ace-os/actions/runs/47277489965), I verified a clean install, graphical sign-in, rejection of an invalid signature, the upgrade from 0.1.17 and the installed version after reboot. I published the exact tested package with the production key, then verified the public HTTPS signature and confirmed that APT offered 0.1.18.
 
+For [0.1.21](https://github.com/AceMedia/ace-os/actions/runs/47287911520), I tested a fresh install and graphical sign-in, rejected damaged signed metadata, upgraded from 0.1.20 and confirmed the new version after reboot. I also switched to a second account and back to the first one. I signed and published the exact tested package through the Pi, then verified the public HTTPS signature, package bytes and the version offered by APT. This check used a disposable VM.
+
 On the origin I create the replacement symlink beside the current one and give it the same owner and group as the release directory before switching it into place. I check ownership on the link itself with `ls -ld` and use `chown -h` if needed. A root-owned link to an AceMedia-owned release returned HTTP 404 on this host. I retain the previous target for rollback, then compare the public signed metadata and package bytes with staging and check the candidate using an isolated APT cache. If any public check fails, I restore the previous link and verify HTTPS again.
 
 The hosted archive advertises APT by-hash indexes. I publish the compressed and uncompressed package indexes under their signed SHA-256 and SHA-512 paths so a cached fixed-path index cannot be confused with the new release.
