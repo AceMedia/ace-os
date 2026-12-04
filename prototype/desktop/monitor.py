@@ -144,8 +144,8 @@ def open_monitor(window, parent=None):
 
     def update():
         nonlocal pending
+        pending = None
         if paused.get() or not frame.winfo_viewable():
-            pending = frame.after(500, update)
             return
         future = executor.submit(collect)
         pending = frame.after(60, finish, future)
@@ -155,8 +155,8 @@ def open_monitor(window, parent=None):
         if not future.done():
             pending = frame.after(60, finish, future)
             return
+        pending = None
         if paused.get() or not frame.winfo_viewable():
-            pending = frame.after(500, update)
             return
         try:
             (total, idle), memory, processes = future.result()
@@ -172,6 +172,14 @@ def open_monitor(window, parent=None):
             stats.set(f"System data unavailable: {error}")
         pending = frame.after(1800, update)
 
+    def resume(_event=None):
+        nonlocal pending
+        if pending is None and not paused.get() and frame.winfo_viewable():
+            pending = frame.after_idle(update)
+
+    pause.configure(command=resume)
+    frame.bind("<Map>", resume, add="+")
+    frame.bind("<Visibility>", resume, add="+")
     graph.bind("<Configure>", draw_graph)
     search.trace_add("write", display_rows)
     chooser.bind("<<ComboboxSelected>>", display_rows)
