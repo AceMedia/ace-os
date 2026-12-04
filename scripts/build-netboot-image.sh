@@ -20,6 +20,9 @@ iso=$(realpath -e "$1")
 if [[ $# == 2 ]]; then
     iso_hash=$(sha256sum < "$iso")
     case ${iso_hash%% *} in
+        19a62559f91258e257b3ec1101c3376c27d7a1c0cbc35cf648d52f15726963da)
+            tag=network-installer-preview-4
+            payload=0fe1e01597e6a88721aeb8ec06baedc8542705eb7f958a0f395812574af783ab ;;
         8c493ec2d196ab75585487599c342f0e8569afa913b68cb6799146967453fd55)
             tag=network-installer-preview-3
             payload=75b931a53be8fa149a7da016d7ef1c9d83d4fd159c866ea38348cbd5561a3279 ;;

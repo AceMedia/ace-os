@@ -12,12 +12,12 @@ Start a live session from USB, install a desktop that suits your hardware, or ke
 
 | Edition | Best for | How to get started |
 | --- | --- | --- |
-| **Ace Mini** | A compact x64 UEFI installer that downloads the verified live release over Wi-Fi or Ethernet | [Download the Ace Mini image](https://github.com/AceMedia/ace-os/releases/download/network-installer-preview-3/Ace-Network-Installer.img) · [SHA-256](https://github.com/AceMedia/ace-os/releases/download/network-installer-preview-3/Ace-Network-Installer.img.sha256) |
-| **Ace Lite** | A lightweight desktop and app launcher for a smaller session | [Download the offline ISO](https://github.com/AceMedia/ace-os/releases/download/network-installer-preview-3/Ace-installer-preview.iso) and choose the lightweight live session |
-| **Ace Full** | The complete desktop with the taskbar, searchable apps, windows, widgets, Ace Files and Ace Store | [Download the offline ISO](https://github.com/AceMedia/ace-os/releases/download/network-installer-preview-3/Ace-installer-preview.iso) and choose the full live session |
+| **Ace Mini** | A compact x64 UEFI installer that downloads the verified live release over Wi-Fi or Ethernet | [Download the Ace Mini image](https://github.com/AceMedia/ace-os/releases/download/network-installer-preview-4/Ace-Network-Installer.img) · [SHA-256](https://github.com/AceMedia/ace-os/releases/download/network-installer-preview-4/Ace-Network-Installer.img.sha256) |
+| **Ace Lite** | A lightweight desktop and app launcher for a smaller session | [Download the offline ISO](https://github.com/AceMedia/ace-os/releases/download/network-installer-preview-4/Ace-installer-preview.iso) and choose the lightweight live session |
+| **Ace Full** | The complete desktop with the taskbar, searchable apps, windows, widgets, Ace Files and Ace Store | [Download the offline ISO](https://github.com/AceMedia/ace-os/releases/download/network-installer-preview-4/Ace-installer-preview.iso) and choose the full live session |
 | **Ace Recovery and diagnostics** | Read-only file browsing, verified backup and hardware or system checks | Use the offline ISO or create a dedicated recovery image in Boot Studio |
 
-The offline ISO's [SHA-256 file](https://github.com/AceMedia/ace-os/releases/download/network-installer-preview-3/Ace-installer-preview.iso.sha256) covers both live desktop choices and the recovery toolkit.
+The offline ISO's [SHA-256 file](https://github.com/AceMedia/ace-os/releases/download/network-installer-preview-4/Ace-installer-preview.iso.sha256) covers both live desktop choices and the recovery toolkit.
 
 ## Make the boot drive you need
 
