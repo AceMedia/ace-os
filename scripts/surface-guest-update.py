@@ -1,6 +1,7 @@
 """Run the installed updater in the disposable Surface QA guest."""
 import os
 from pathlib import Path
+from subprocess import CalledProcessError
 import sys
 import tempfile
 from urllib.request import urlopen
@@ -84,6 +85,10 @@ def run():
 
 try:
     run()
+except CalledProcessError as error:
+    report(f"ACE QA stderr: {error.stderr or error.stdout}")
+    report(f"ACE QA UPDATE FAILED: {error!r}")
+    raise
 except Exception as error:
     report(f"ACE QA UPDATE FAILED: {error!r}")
     raise
