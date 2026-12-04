@@ -7,7 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from desktop import hardware_checks as hw
+from desktop import hardware_checks as hw, hardware_profile
 from desktop.capabilities import describe_vulkan
 
 
@@ -53,7 +53,8 @@ class HardwareChecks(unittest.TestCase):
     @patch.dict(hw.os.environ, {"DISPLAY": ":1"}, clear=True)
     @patch.object(hw.shutil, "which", return_value="/usr/bin/vkcube")
     @patch.object(hw.subprocess, "run")
-    def test_cube_results(self, run, which):
+    @patch.object(hardware_profile, "detect", return_value=hardware_profile.HardwareProfile("auto", "auto", (), True))
+    def test_cube_results(self, detect, run, which):
         run.return_value = subprocess.CompletedProcess([], 0, "", "Selected GPU 0: llvmpipe, type: Cpu")
         self.assertIn("Software (CPU) · llvmpipe", hw.presentation_status())
         self.assertEqual(run.call_args.args[0], ["/usr/bin/vkcube", "--c", "60"])
@@ -61,6 +62,27 @@ class HardwareChecks(unittest.TestCase):
         self.assertIn("Cube failed (exit 1)", hw.presentation_status())
         run.side_effect = subprocess.TimeoutExpired([], 12)
         self.assertIn("timed out", hw.presentation_status())
+
+    @patch.dict(hw.os.environ, {"DISPLAY": ":1"}, clear=True)
+    @patch.object(hw.shutil, "which", return_value="/usr/bin/vkcube")
+    @patch.object(hardware_profile, "detect",
+                  return_value=hardware_profile.HardwareProfile("pc-intel", "pc-intel", ("Intel",), True))
+    @patch.object(hw.subprocess, "run")
+    def test_cube_reports_explicit_gpu_selection_and_fallback(self, run, detect, which):
+        software = "GPU0:\n vendorID = 0x8086\n deviceType = PHYSICAL_DEVICE_TYPE_CPU\n"
+        hardware = "GPU1:\n vendorID = 0x8086\n deviceType = PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU\n"
+        run.side_effect = [
+            subprocess.CompletedProcess([], 0, software + hardware),
+            subprocess.CompletedProcess([], 0, "Selected GPU 1: Intel UHD, type: IntegratedGpu", ""),
+            subprocess.CompletedProcess([], 0, software),
+            subprocess.CompletedProcess([], 0, "Selected GPU 0: llvmpipe, type: Cpu", ""),
+        ]
+        self.assertIn("Integrated GPU · Intel UHD", hw.presentation_status())
+        self.assertEqual(run.call_args.args[0], ["/usr/bin/vkcube", "--c", "60", "--gpu_number", "1"])
+        result = hw.presentation_status()
+        self.assertIn("Software (CPU) · llvmpipe", result)
+        self.assertIn("No matching Intel Vulkan GPU could be selected", result)
+        self.assertEqual(run.call_args.args[0], ["/usr/bin/vkcube", "--c", "60"])
 
 
 if __name__ == "__main__":

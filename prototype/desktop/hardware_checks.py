@@ -68,6 +68,7 @@ def presentation_status():
     profile = hardware_profile.detect()
     args = [cube, "--c", "60"]
     vendor = hardware_profile.GPU_TARGETS.get(profile.active)
+    index = None
     if vendor and shutil.which("vulkaninfo"):
         try:
             summary = subprocess.run(["vulkaninfo", "--summary"], timeout=5, capture_output=True,
@@ -84,14 +85,15 @@ def presentation_status():
         return "The cube timed out after 12 seconds."
     except OSError as exc:
         return f"Could not start the cube · {exc}"
+    fallback = f" · No matching {vendor} Vulkan GPU could be selected; tested the default adapter" if vendor and index is None else ""
     output = run.stdout + "\n" + run.stderr
     if run.returncode:
         diagnostic = next((line for line in reversed(output.splitlines()) if line.strip()), "")
-        return f"Cube failed (exit {run.returncode})" + (f" · {diagnostic[:160]}" if diagnostic else "")
+        return f"Cube failed (exit {run.returncode})" + (f" · {diagnostic[:160]}" if diagnostic else "") + fallback
     adapter = re.search(r"Selected GPU \d+: (.+), type: (\w+)", output)
     if not adapter:
-        return "Cube exited successfully (60-frame limit) · adapter undisclosed"
+        return "Cube exited successfully (60-frame limit) · adapter undisclosed" + fallback
     name, kind = adapter.groups()
     classes = {"cpu": "Software (CPU)", "integratedgpu": "Integrated GPU",
                "discretegpu": "Discrete GPU", "virtualgpu": "Virtual GPU"}
-    return f"Cube exited successfully (60-frame limit) · {classes.get(kind.lower(), kind)} · {name}"
+    return f"Cube exited successfully (60-frame limit) · {classes.get(kind.lower(), kind)} · {name}" + fallback
