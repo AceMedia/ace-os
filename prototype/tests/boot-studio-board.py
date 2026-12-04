@@ -48,7 +48,8 @@ def fixture(folder,hardware,model,variant=""):
     data={"schema":1,"hardware":hardware,"model":model,"architecture":"aarch64","entries":["full"],
           "boot_abi":"asahi-u-boot-aa64" if apple else "rpi-firmware-aarch64",
           "role":"prepared-efi-disk" if apple else "sd-disk"}
-    if hardware=="uconsole-cm4": data["carrier_stack"]="clockworkpi-uconsole-cm4"
+    if hardware in {"uconsole-cm4", "uconsole-cm5"}:
+        data["carrier_stack"] = f"clockworkpi-{hardware}"
     image=folder/"native.img";image.touch()
     size=(40 if apple else 8)<<20
     fmt=PyFat(offset=OFFSET);fmt.mkfs(str(image),fat_type=32 if apple else 16,size=size,label="BOARD");fmt.close()
@@ -61,9 +62,18 @@ def fixture(folder,hardware,model,variant=""):
             if hardware=="uconsole-cm4":
                 cfg+=("[none]\n" if variant=="ignored-overlay" else "")+"dtoverlay=devterm-panel-uc\n"
                 fat.makedirs('/overlays');fat.writebytes('/overlays/devterm-panel-uc.dtbo',dtb())
+            if hardware == "uconsole-cm5":
+                fat.makedirs("/overlays")
+                cfg += "[cm5]\n"
+                for overlay in ("uconsole-cm5-base", "uconsole-audio-cm5"):
+                    if variant == "ignored-audio" and overlay == "uconsole-audio-cm5":
+                        cfg += "[none]\n"
+                    cfg += f"dtoverlay={overlay}\n"
+                    fat.writebytes(f"/overlays/{overlay}.dtbo", dtb())
             fat.writebytes('/config.txt',cfg.encode());fat.writebytes('/cmdline.txt',b'root=/dev/mmcblk0p2 rw')
             k=bytearray(128);k[56:60]=b'ARM\x64'
-            fat.writebytes('/kernel8.img',gzip.compress(bytes(k), mtime=0) if model == 'pi-4b' else bytes(k))
+            kernel = '/kernel_2712.img' if model == 'uconsole-cm5' else '/kernel8.img'
+            fat.writebytes(kernel,gzip.compress(bytes(k), mtime=0) if model == 'pi-4b' else bytes(k))
             name,compat=DTBS[model]
             fat.writebytes('/'+name+'.dtb',dtb(compat if variant!="other-board" else "wrong,board"))
             for name in ("start4.elf","fixup4.dat"): fat.writebytes('/'+name,b'fixture')
@@ -119,6 +129,15 @@ class BoardImport(unittest.TestCase):
         self.check_one("raspberry-pi","pi-4b","other-board")
     def test_cm4_carrier(self):
         self.check_one("uconsole-cm4","uconsole-cm4");self.check_one("uconsole-cm4","uconsole-cm4","ignored-overlay")
+    def test_cm5_carrier(self):
+        self.check_one("uconsole-cm5", "uconsole-cm5")
+        with tempfile.TemporaryDirectory() as temp:
+            folder = Path(temp)
+            manifest = fixture(folder, "uconsole-cm5", "uconsole-cm5", "ignored-audio")
+            with self.assertRaisesRegex(ValueError, "Missing active uconsole-audio-cm5"):
+                export_board(folder / "out.img", ["full"], hardware="uconsole-cm5", manifest=manifest)
+            self.assertFalse((folder / "out.img").exists())
+
     def test_prepared_apple_efi(self):
         self.check_one("apple-silicon","asahi-uefi");self.check_one("apple-silicon","asahi-uefi","x64")
 
