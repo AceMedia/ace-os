@@ -30,6 +30,10 @@ on:
         description: Optional published IGA tag for reproducing a particular guest result
         type: string
         default: ''
+      store_lifecycle:
+        description: Install, open and remove Mousepad through Ace Store on the disposable guest
+        type: boolean
+        default: false
       accounts:
         description: Test a second account on the disposable installed guest
         type: boolean
@@ -74,6 +78,7 @@ jobs:
           ACE_QA_IGA_EGL: ${{ inputs.iga_egl }}
           ACE_QA_IGA_OFFLINE: ${{ inputs.iga_offline }}
           ACE_QA_MEDIA: ${{ inputs.media }}
+          ACE_QA_STORE_LIFECYCLE: ${{ inputs.store_lifecycle }}
           ACE_QA_ACCOUNTS: ${{ inputs.accounts }}
           ACE_QA_DEVELOPMENT: ${{ inputs.development_build }}
           ACE_QA_KEEP_INSTALLER: ${{ inputs.installer_artifact && !inputs.development_build }}

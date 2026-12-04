@@ -466,14 +466,17 @@ with tempfile.TemporaryDirectory(prefix="ace-install-qa-") as tmp:
             updated.type(password)
             updated.key("ret")
             updated.wait_serial(f"ACE QA POST-REBOOT VERIFIED: {options.candidate}", 90)
+            store_lifecycle = os.environ.get("ACE_QA_STORE_LIFECYCLE") == "true"
+            store_flag = " store-lifecycle" if store_lifecycle else ""
             updated.type("curl --fail http://10.0.2.2:8088/guest-ui.py -o /tmp/ace-ui.py && "
-                         "DISPLAY=:0 /usr/bin/python3 /tmp/ace-ui.py >/tmp/ace-ui.log 2>&1 &")
+                         f"DISPLAY=:0 /usr/bin/python3 /tmp/ace-ui.py{store_flag} >/tmp/ace-ui.log 2>&1 &")
             updated.key("ret")
             time.sleep(3)
             updated.key("ctrl+alt+f7")
             for mode, colour in (("dark", "#1c1a20"), ("light", "#f3f0f4")):
                 for app in ("files", "settings", "capabilities", "monitor", "store"):
-                    updated.wait_ui(f"{app}-{mode}")
+                    timeout = 420 if store_lifecycle and (app, mode) == ("store", "light") else 45
+                    updated.wait_ui(f"{app}-{mode}", timeout)
                     # The guest can map the window before X finishes switching
                     # back from its console VT. Wait for the rendered palette.
                     for attempt in range(12):

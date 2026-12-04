@@ -1,5 +1,6 @@
 """Exercise the installed desktop apps on the disposable guest's X session."""
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import time
@@ -36,6 +37,52 @@ def controls(parent, kind):
         if isinstance(child, kind):
             yield child
         yield from controls(child, kind)
+
+
+def store_lifecycle(window, search):
+    def wait_for(check, description, seconds=25):
+        deadline = time.monotonic() + seconds
+        while time.monotonic() < deadline:
+            root.update()
+            result = check()
+            if result:
+                return result
+            time.sleep(.1)
+        raise RuntimeError(f"{description}: " + " ".join(
+            label["text"] for label in controls(window, tk.Label) if label.winfo_ismapped()))
+
+    def button(parent, text):
+        return next((widget for widget in controls(parent, ttk.Button)
+                     if widget["text"].casefold() == text and widget.winfo_ismapped()
+                     and not widget.instate(["disabled"])), None)
+
+    def accept_when_visible(title, action):
+        for modal in controls(window, tk.Toplevel):
+            if modal.title() == title and modal.winfo_viewable():
+                confirmation = button(modal, action)
+                if confirmation:
+                    confirmation.invoke()
+                    return
+        window.after(100, accept_when_visible, title, action)
+
+    def mousepad_window():
+        return "Mousepad" in subprocess.check_output(["wmctrl", "-l"], text=True)
+
+    search.delete(0, "end")
+    search.insert(0, "mousepad")
+    wait_for(lambda: button(window, "preview"), "Mousepad not ready for preview").invoke()
+    accept_when_visible("Install Mousepad?", "install")
+    wait_for(lambda: button(window, "open"), "Mousepad installation did not finish", 240).invoke()
+    wait_for(mousepad_window, "Mousepad did not open")
+    subprocess.run(["wmctrl", "-c", "Mousepad"], check=True)
+    wait_for(lambda: not mousepad_window(), "Mousepad did not close")
+    window.after(100, accept_when_visible, "Remove app", "remove")
+    wait_for(lambda: button(window, "remove"), "Mousepad could not be removed").invoke()
+    wait_for(lambda: button(window, "preview"), "Mousepad removal did not finish", 120)
+    result = subprocess.run(["dpkg-query", "-W", "-f=${db:Status-Status}", "mousepad"],
+                            capture_output=True, text=True, check=False)
+    assert result.stdout != "installed"
+
 
 
 def advance(_=None):
@@ -97,6 +144,8 @@ def advance(_=None):
     window.focus_force()
     root.update()
     assert window.winfo_viewable()
+    if (app, mode) == ("Store", "light") and sys.argv[1:] == ["store-lifecycle"]:
+        store_lifecycle(window, search)
     if app == "Monitor":
         graph = next(controls(window, tk.Canvas))
         deadline = time.monotonic() + 10
