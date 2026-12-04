@@ -224,7 +224,7 @@ def inspect_board(stream,data):
             hdr=f.read(64)
             if hdr[:2]==b'\x1f\x8b':
                 f.seek(0)
-                with gzip.GzipFile(fileobj=f) as decompressed: hdr=decompressed.read(64)
+                with gzip.GzipFile(fileobj=f, mode="rb") as decompressed: hdr=decompressed.read(64)
         require(hdr[56:60]==b'ARM\x64',"Expected a Linux AArch64 kernel image.")
         dtb,compat=DTBS[model]
         fdt(fat,safe_name(settings.get("device_tree",dtb+".dtb")),compat)
