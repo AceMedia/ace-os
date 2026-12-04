@@ -5,6 +5,7 @@ import subprocess
 import sys
 import tempfile
 import tkinter as tk
+from tkinter import ttk
 from . import power, theme as t
 from .catalogue import APPS as STORE_APPS
 from .xdg_apps import applications
@@ -110,17 +111,17 @@ class Launcher(tk.Frame):
         self.search = tk.StringVar()
         self.search.trace_add("write", lambda *_: self.refresh())
         power.add_controls(self, "APPLICATIONS", on_launch)
-        self.entry = tk.Entry(self, textvariable=self.search, bg=t.BG, fg=t.INK,
-                              insertbackground=t.INK, font=(t.BODY, 15))
+        self.entry = ttk.Entry(self, textvariable=self.search, font=(t.BODY, 15))
         self.entry.pack(fill="x", ipady=5)
         self.entry.bind("<Down>", self.focus_results)
         self.entry.bind("<Return>", lambda _: self.launch())
         scroll_area = tk.Frame(self, bg=t.PANEL)
         self.results = tk.Listbox(scroll_area, bg=t.PANEL, fg=t.INK, selectbackground=t.ORANGE,
-                                  selectforeground=t.BG, activestyle="none", exportselection=False,
-                                  borderwidth=0, height=5, font=(t.BODY, 15))
+                                  selectforeground=t.ON_ACCENT, activestyle="none", exportselection=False,
+                                  borderwidth=0, highlightthickness=1, highlightbackground=t.LINE,
+                                  highlightcolor=t.FIELD_COLOURS[t.mode][1], height=5, font=(t.BODY, 15))
         scroll_area.pack(fill="x", pady=8)
-        scrollbar = tk.Scrollbar(scroll_area, command=self.results.yview)
+        scrollbar = ttk.Scrollbar(scroll_area, orient="vertical", command=self.results.yview)
         scrollbar.pack(side="right", fill="y")
         self.results.configure(yscrollcommand=scrollbar.set)
         self.results.pack(side="left", fill="x", expand=True)
@@ -142,6 +143,9 @@ class Launcher(tk.Frame):
             self.results.insert("end", f"{name}   /   {description}")
         if self.matches:
             self.results.selection_set(0)
+            self.results.selection_anchor(0)
+            self.results.activate(0)
+            self.results.see(0)
 
     def launch(self):
         selection = self.results.curselection()
