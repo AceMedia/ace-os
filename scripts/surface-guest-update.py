@@ -1,8 +1,9 @@
 """Run the installed updater in the disposable Surface QA guest."""
+from getpass import getpass
 import json
 import os
 from pathlib import Path
-from subprocess import CalledProcessError
+from subprocess import CalledProcessError, run as run_process
 import sys
 from urllib.request import urlopen
 
@@ -36,6 +37,13 @@ def apply_version(updater, expected):
 def run():
     baseline, candidate, *mode = sys.argv[1:]
     from desktop import release_channel
+
+    if mode == ["second-account"]:
+        secret = getpass("Disposable account password: ")
+        run_process(["/bin/bash", "/opt/ace-os/provision-local-user.sh", "/",
+                     "secondqa", "", "password"], input=secret + "\n", text=True, check=True)
+        report("ACE QA SECOND ACCOUNT READY")
+        return
 
     if mode == ["media"]:
         # Exercise the installed Store socket as the newly created administrator.

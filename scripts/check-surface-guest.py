@@ -163,9 +163,9 @@ class Guest:
             key = keyboard.get(char, char.lower())
             self.key(f"shift+{key}" if char.isupper() else key)
 
-    def sign_in(self):
+    def sign_in(self, account=username, secret=password, screenshot=None):
         self.wait_screen("enter your", layout="6")
-        shutil.copyfile(self.screenshot, trace / f"{self.phase}-greeter.png")
+        shutil.copyfile(self.screenshot, trace / (screenshot or f"{self.phase}-greeter.png"))
         if options.candidate:
             width, height = self.snap()
             area = f"{width * 2 // 5}x{height // 5}+{width * 3 // 10}+{height * 3 // 10}"
@@ -180,11 +180,11 @@ class Guest:
         # LightDM focuses the username on the first manual PAM prompt. Leaving it
         # starts a new conversation that can clear the password field under TCG.
         self.key("ctrl+a")
-        self.type(username)
+        self.type(account)
         self.key("ret")
         time.sleep(3)
         self.key("ctrl+a")
-        self.type(password)
+        self.type(secret)
         self.key("ret")
 
     def console_sign_in(self):
@@ -467,6 +467,30 @@ with tempfile.TemporaryDirectory(prefix="ace-install-qa-") as tmp:
                 updated.wait_desktop_palette(panel, inactive)
                 shutil.copyfile(updated.screenshot, trace / f"desktop-switch-{mode}.png")
                 print(f"Taskbar click switched native title bar and panel to {mode}.", flush=True)
+
+            if os.environ.get("ACE_QA_ACCOUNTS") == "true":
+                second_password = secrets.token_hex(8)
+                updated.key("ctrl+alt+f3")
+                updated.wait_screen(f"{username}@ace-os", 45, layout="6")
+                updated.type(f"sudo -k -S /usr/bin/python3 /tmp/ace-qa-update.py "
+                             f"{options.baseline} {options.candidate} second-account")
+                updated.key("ret")
+                time.sleep(2)
+                updated.type(password)
+                updated.key("ret")
+                updated.wait_screen("Disposable account password", 30, layout="6")
+                updated.type(second_password)
+                updated.key("ret")
+                updated.wait_serial("ACE QA SECOND ACCOUNT READY", 45)
+                updated.type("DISPLAY=:0 XDG_SEAT_PATH=/org/freedesktop/DisplayManager/Seat0 "
+                             "/usr/bin/python3 /tmp/ace-ui.py accounts >/tmp/ace-accounts.log 2>&1 &")
+                updated.key("ret")
+                updated.key("ctrl+alt+f7")
+                updated.click_text("Switch account", 60)
+                updated.sign_in("secondqa", second_password, "second-account-greeter.png")
+                updated.wait_screen("storage", 120)
+                shutil.copyfile(updated.screenshot, trace / "second-account-desktop.png")
+                print("Signed in to the second account through the Accounts switch button.", flush=True)
 
             if os.environ.get("ACE_QA_MEDIA") == "true":
                 updated.key("ctrl+alt+f3")

@@ -10,6 +10,10 @@ on:
         description: Install and open optional Ace Media on the installed guest
         type: boolean
         default: false
+      accounts:
+        description: Test a second account on the disposable installed guest
+        type: boolean
+        default: false
       installer_artifact:
         description: Retain the exact offline installer after all VM checks pass
         type: boolean
@@ -44,6 +48,7 @@ jobs:
       - name: Build and test the proposed installer and package
         env:
           ACE_QA_MEDIA: ${{ inputs.media }}
+          ACE_QA_ACCOUNTS: ${{ inputs.accounts }}
           ACE_QA_DEVELOPMENT: ${{ inputs.development_build }}
           ACE_QA_KEEP_INSTALLER: ${{ inputs.installer_artifact && !inputs.development_build }}
         run: bash scripts/test-surface-release-candidate.sh installer.iso

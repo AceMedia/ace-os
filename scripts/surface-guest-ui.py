@@ -8,9 +8,17 @@ from tkinter import ttk
 from urllib.request import urlopen
 
 sys.path.insert(0, "/opt/ace-os")
-from desktop import appearance, capabilities, desktop_widgets, files, monitor, settings, theme
+from desktop import accounts, appearance, capabilities, desktop_widgets, files, monitor, settings, theme
 
 root = tk.Tk()
+if sys.argv[1:] == ["accounts"]:
+    theme.apply(root, "dark")
+    root.title("Ace QA Accounts session")
+    page = tk.Frame(root)
+    page.pack(fill="both", expand=True)
+    accounts.controls(root, page)
+    root.mainloop()
+    sys.exit(0)
 root.withdraw()
 root.ace_appearance = appearance.Appearance()
 root.ace_widgets = desktop_widgets.DesktopWidgets(tk.Frame(root), root.ace_appearance)
