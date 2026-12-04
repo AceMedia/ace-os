@@ -15,6 +15,11 @@ def controls(window, page):
     body.pack(fill="both", expand=True, padx=16, pady=12)
     body.columnconfigure(1, weight=1)
     current = pwd.getpwuid(os.getuid()).pw_name
+    try:
+        admin_group = grp.getgrnam("sudo").gr_gid
+        admin = admin_group == os.getgid() or admin_group in os.getgroups()
+    except KeyError:
+        admin = False
     local = tk.StringVar()
     name = tk.StringVar()
     role = tk.StringVar(value="Standard")
@@ -26,7 +31,8 @@ def controls(window, page):
     users = ttk.Combobox(body, textvariable=local, state="readonly")
     row(0, "Local account", users)
     def refresh():
-        accounts = sorted(p.pw_name for p in pwd.getpwall() if 1000 <= p.pw_uid < 60000)
+        accounts = (sorted(p.pw_name for p in pwd.getpwall() if 1000 <= p.pw_uid < 60000)
+                    if admin else [current])
         users.configure(values=accounts)
         if local.get() not in accounts:
             local.set(current if current in accounts else next(iter(accounts), ""))
@@ -56,10 +62,6 @@ def controls(window, page):
             args = ["/usr/bin/passwd"] if selected == current else ["sudo", "--", "/usr/bin/passwd", selected]
             run("Change account password", args)
     t.primary_button(body, text="Change password", command=password).grid(row=1, column=1, sticky="w")
-    ttk.Separator(body).grid(row=2, columnspan=2, sticky="ew", pady=12)
-    row(3, "New username", ttk.Entry(body, textvariable=name))
-    row(4, "Account type", ttk.Combobox(body, textvariable=role, state="readonly",
-                                        values=("Standard", "Administrator")))
     def create():
         login = name.get()
         if not re.fullmatch(r"[a-z][a-z0-9_-]{0,30}", login):
@@ -67,12 +69,12 @@ def controls(window, page):
             return
         run("Create an Ace OS account", ["sudo", "--", "/usr/bin/python3", "-I",
             "/opt/ace-os/desktop/create_account.py", login, role.get().lower()])
-    t.primary_button(body, text="Create account", command=create).grid(row=5, column=1, sticky="w")
-    try:
-        admin = grp.getgrnam("sudo").gr_gid in os.getgroups()
-    except KeyError:
-        admin = False
     if admin:
+        ttk.Separator(body).grid(row=2, columnspan=2, sticky="ew", pady=12)
+        row(3, "New username", ttk.Entry(body, textvariable=name))
+        row(4, "Account type", ttk.Combobox(body, textvariable=role, state="readonly",
+                                            values=("Standard", "Administrator")))
+        t.primary_button(body, text="Create account", command=create).grid(row=5, column=1, sticky="w")
         choices = {"Type username": "manual", "List users and pictures": "list"}
         mode = tk.StringVar(value=next(name for name, key in choices.items()
                                        if key == login_configuration.read_mode()))
