@@ -1,0 +1,51 @@
+name: Ace IGA package smoke
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published IGA release tag, or leave blank for the latest compatible release
+        type: string
+        default: ''
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Get the exact source revision
+        run: |
+          git init
+          git fetch --no-tags --depth=1 "https://github.com/$GITHUB_REPOSITORY.git" "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+      - name: Package the verified Linux release
+        env:
+          IGA_TAG: ${{ inputs.tag }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/iga-source" "$RUNNER_TEMP/iga-package"
+          args=()
+          if [[ -n "$IGA_TAG" ]]; then args=(--tag "$IGA_TAG"); fi
+          python3 scripts/fetch-iga-release.py "$RUNNER_TEMP/iga-source" "${args[@]}"
+          bash scripts/package-iga-release.sh "$RUNNER_TEMP/iga-source" "$RUNNER_TEMP/iga-package/ace-iga.deb"
+          cp "$RUNNER_TEMP/iga-source/iga-release.json" "$RUNNER_TEMP/iga-package/"
+      - name: Open a local page in the packaged browser
+        run: |
+          sudo apt-get -o Acquire::Retries=2 update -qq
+          sudo apt-get install -y --no-install-recommends xvfb xauth xdotool "$RUNNER_TEMP/iga-package/ace-iga.deb"
+          export HOME=$(mktemp -d)
+          printf '<title>Ace IGA package smoke</title><h1>IGA opened a local page</h1>' >"$HOME/check.html"
+          xvfb-run -a bash -ec '
+            /opt/ace-os/iga/IGA/IGA "file://$HOME/check.html" >"$RUNNER_TEMP/iga-browser.log" 2>&1 &
+            browser=$!
+            trap "kill $browser 2>/dev/null || true" EXIT
+            timeout 45s xdotool search --sync --onlyvisible --name "Ace IGA package smoke"
+            kill -0 "$browser"
+          ' || { cat "$RUNNER_TEMP/iga-browser.log"; exit 1; }
+          (cd "$RUNNER_TEMP/iga-package" && sha256sum ace-iga.deb >SHA256SUMS)
+      - name: Retain the tested package
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: ace-iga-package
+          path: ${{ runner.temp }}/iga-package/
+          if-no-files-found: error
+          retention-days: 7
