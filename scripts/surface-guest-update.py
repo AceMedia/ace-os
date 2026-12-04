@@ -68,6 +68,17 @@ def run():
         report("ACE-MEDIA-PACKAGE-READY")
         return
 
+    if len(mode) == 2 and mode[0] == "iga":
+        expected = mode[1]
+        ok, details = release_channel.check()
+        if not ok or details.get("iga_available") != expected or not details.get("iga_installed"):
+            raise RuntimeError(f"Signed IGA upgrade unavailable: {details!r}")
+        ok, details = release_channel.update_iga(expected)
+        if not ok or release_channel.installed_iga() != expected:
+            raise RuntimeError(f"Signed IGA upgrade could not be verified: {details!r}")
+        report(f"ACE QA IGA UPGRADE VERIFIED: {expected}")
+        return
+
     if mode == ["readback"]:
         if release_channel.installed() != candidate:
             raise RuntimeError(f"Expected {candidate} after reboot, got {release_channel.installed()}")

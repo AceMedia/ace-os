@@ -69,6 +69,15 @@ if [[ ${ACE_QA_MEDIA:-false} == true ]]; then
     bash "$repo/scripts/package-ace-media.sh" 0.1.0 "$work/media.deb"
     extras+=("$work/media.deb")
 fi
+if [[ ${ACE_QA_IGA:-false} == true ]]; then
+    mkdir "$work/iga"
+    python3 "$repo/scripts/fetch-iga-release.py" "$work/iga"
+    bash "$repo/scripts/package-iga-release.sh" "$work/iga" "$work/iga.deb"
+    export ACE_QA_IGA_VERSION
+    ACE_QA_IGA_VERSION=$(dpkg-deb -f "$work/iga.deb" Version)
+    extras+=("$work/iga.deb")
+    printf '<title>Ace IGA QA</title><h1>Ace IGA QA</h1><p>Official IGA loaded this page.</p>' >"$work/channel/iga-check.html"
+fi
 bash "$repo/scripts/publish-ace-channel.sh" "$work/channel/candidate" "$key" "$work/desktop.deb" "${extras[@]}"
 # Serve the same candidate with damaged signed metadata from its own URL.
 cp -al "$work/channel/candidate" "$work/channel/tampered"

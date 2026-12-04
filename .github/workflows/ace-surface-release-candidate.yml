@@ -10,6 +10,10 @@ on:
         description: Install and open optional Ace Media on the installed guest
         type: boolean
         default: false
+      iga:
+        description: Upgrade installed IGA through the signed channel and open a page
+        type: boolean
+        default: false
       accounts:
         description: Test a second account on the disposable installed guest
         type: boolean
@@ -47,6 +51,8 @@ jobs:
             https://github.com/AceMedia/ace-os/releases/download/network-installer-preview-3/Ace-installer-preview.iso
       - name: Build and test the proposed installer and package
         env:
+          GH_TOKEN: ${{ github.token }}
+          ACE_QA_IGA: ${{ inputs.iga }}
           ACE_QA_MEDIA: ${{ inputs.media }}
           ACE_QA_ACCOUNTS: ${{ inputs.accounts }}
           ACE_QA_DEVELOPMENT: ${{ inputs.development_build }}

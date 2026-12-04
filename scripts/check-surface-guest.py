@@ -515,6 +515,24 @@ with tempfile.TemporaryDirectory(prefix="ace-install-qa-") as tmp:
                 shutil.copyfile(updated.screenshot, trace / "first-account-resumed.png")
                 print("Returned to the original account with its Accounts window still open.", flush=True)
 
+            iga_version = os.environ.get("ACE_QA_IGA_VERSION")
+            if iga_version:
+                updated.key("ctrl+alt+f3")
+                updated.wait_screen(f"{username}@ace-os", 45, layout="6")
+                updated.type(f"sudo -S /usr/bin/python3 /tmp/ace-qa-update.py "
+                             f"{options.baseline} {options.candidate} iga {iga_version}")
+                updated.key("ret")
+                time.sleep(2)
+                updated.type(password)
+                updated.key("ret")
+                updated.wait_serial(f"ACE QA IGA UPGRADE VERIFIED: {iga_version}", 675)
+                updated.type("DISPLAY=:0 /opt/ace-os/iga/IGA/IGA http://10.0.2.2:8088/iga-check.html &")
+                updated.key("ret")
+                updated.key("ctrl+alt+f7")
+                updated.wait_screen("Official IGA loaded this page", 120)
+                shutil.copyfile(updated.screenshot, trace / "official-iga.png")
+                updated.key("alt+f4")
+
             if os.environ.get("ACE_QA_MEDIA") == "true":
                 updated.key("ctrl+alt+f3")
                 updated.wait_screen(f"{username}@ace-os", 45, layout="6")
