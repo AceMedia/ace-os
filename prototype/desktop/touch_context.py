@@ -20,8 +20,8 @@ class Mask(c.Structure):
 
 
 class TouchEvents:
-    """Observe only raw XI2 touch boundaries, independently of Tk's pointer events."""
-    def __init__(self, root):
+    """Observe raw XI2 touch and input-device changes on a separate connection."""
+    def __init__(self, root, on_devices_changed=None):
         self.x = c.CDLL("libX11.so.6")
         xi = c.CDLL("libXi.so.6")
         self.x.XOpenDisplay.argtypes = [c.c_char_p]
@@ -33,6 +33,7 @@ class TouchEvents:
         self.contacts = {}
         self.taps = deque(maxlen=32)
         self.blocked = set()
+        self.on_devices_changed = on_devices_changed
         try:
             opcode, first, error = c.c_int(), c.c_int(), c.c_int()
             if not self.x.XQueryExtension(self.display, b"XInputExtension", c.byref(opcode), c.byref(first), c.byref(error)):
@@ -42,8 +43,13 @@ class TouchEvents:
             if xi.XIQueryVersion(self.display, c.byref(major), c.byref(minor)) or (major.value,minor.value)<(2,2):
                 raise OSError("XI2 touch unavailable")
             bits = (c.c_ubyte * 4)(0, 0, 64, 1)  # XI_RawTouchBegin=22, XI_RawTouchEnd=24
-            mask = Mask(1, 4, bits)  # XIAllMasterDevices
-            xi.XISelectEvents(self.display, c.c_ulong(self.x.XDefaultRootWindow(self.display)), c.byref(mask), 1)
+            masks = [Mask(1, 4, bits)]  # XIAllMasterDevices
+            if on_devices_changed is not None:
+                hierarchy = (c.c_ubyte * 2)(0, 8)  # XI_HierarchyChanged=11
+                masks.append(Mask(0, 2, hierarchy))  # XIAllDevices
+            selected = (Mask * len(masks))(*masks)
+            if xi.XISelectEvents(self.display, c.c_ulong(self.x.XDefaultRootWindow(self.display)), selected, len(masks)):
+                raise OSError("Could not subscribe to XI2 events")
             self.x.XFlush(self.display)
             fd = self.x.XConnectionNumber(self.display)
             root.tk.createfilehandler(fd, tk.READABLE, self.read)
@@ -67,6 +73,10 @@ class TouchEvents:
             if not self.x.XGetEventData(self.display, c.byref(cookie)):
                 continue
             try:
+                if cookie.kind == 11:
+                    if self.on_devices_changed is not None:
+                        self.on_devices_changed()
+                    continue
                 raw = Raw.from_address(cookie.data)
                 key = raw.source, raw.contact
                 if cookie.kind == 22:
@@ -88,7 +98,7 @@ class TouchEvents:
         return (start, end) in self.taps
 
 
-def install(root, source=None):
+def install(root, source=None, *, on_devices_changed=None):
     """Only widgets with a secondary-button binding participate."""
     if getattr(root, "_ace_touch_context", False):
         return
@@ -96,7 +106,7 @@ def install(root, source=None):
         if root.tk.call("tk", "windowingsystem") != "x11":
             return
         try:
-            source = TouchEvents(root)
+            source = TouchEvents(root, on_devices_changed)
         except (OSError, AttributeError, tk.TclError):
             return
     root._ace_touch_context = source

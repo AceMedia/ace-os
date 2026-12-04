@@ -20,7 +20,23 @@ import threading
 
 root = tk.Tk(className="AceLauncher" if light else "AceDesktop")
 preferences = None if light else appearance.Appearance()
-touch_context.install(root)
+input_restore = None
+
+
+def schedule_pointer_restore():
+    global input_restore
+    if input_restore is not None:
+        root.after_cancel(input_restore)
+    input_restore = root.after(400, restore_connected_pointers)
+
+
+def restore_connected_pointers():
+    global input_restore
+    input_restore = None
+    threading.Thread(target=input_settings.restore, kwargs={"keyboard": False}, daemon=True).start()
+
+
+touch_context.install(root, on_devices_changed=schedule_pointer_restore)
 threading.Thread(target=input_settings.restore, daemon=True).start()
 t.apply(root, preferences.values["theme"] if preferences else "dark")
 if float(root.tk.call("tk", "scaling")) < 1.1:

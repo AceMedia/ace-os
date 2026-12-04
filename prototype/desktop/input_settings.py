@@ -233,10 +233,10 @@ def apply_saved_pointer(xid, available, values):
     return errors
 
 
-def restore():
+def restore(*, keyboard=True):
     saved = read()
     errors = []
-    if saved.get("keyboard"):
+    if keyboard and saved.get("keyboard"):
         try:
             set_keyboard(saved["keyboard"])
         except (OSError, ValueError, subprocess.SubprocessError) as exc:
