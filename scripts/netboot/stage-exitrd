@@ -1,5 +1,5 @@
 #!/bin/sh
-# Prepare the shutdown root only for the verified network live image.
+# Prepare a shutdown root only for the requested, verified live medium.
 assets=${1:?Supply the directory containing BusyBox and the shutdown helper}
 shutdown_root=/run/initramfs
 if [ -x "$shutdown_root/shutdown" ] || mountpoint -q "$shutdown_root"; then
@@ -13,9 +13,25 @@ cleanup() {
     fi
 }
 trap cleanup EXIT
+medium=$(findmnt -rn -o SOURCE,FSTYPE --mountpoint /run/live/medium)
+mode=${2:-mini}
+case "$mode:$medium" in
+    "mini:ace-netboot tmpfs") ;;
+    optical-qa:*)
+        # Optical support is used only by the disposable VM trial.
+        if ! printf '%s\n' "$medium" | grep -Exq '/dev/sr[0-9]+ iso9660' ||
+           [ "$(findmnt -rn -o VFS-OPTIONS --mountpoint /run/live/medium | cut -d, -f1)" != ro ]; then
+            echo 'Ace exitrd QA: could not confirm read-only optical media.'
+            exit 1
+        fi
+        ;;
+    *)
+        echo 'Ace exitrd QA: could not confirm the Mini RAM-backed medium.'
+        exit 0
+        ;;
+esac
 loop=$(findmnt -rn -o SOURCE --mountpoint /run/live/rootfs/filesystem.squashfs)
 if printf '%s\n' "$loop" | grep -Exq '/dev/loop[0-9]+' &&
-    [ "$(findmnt -rn -o SOURCE,FSTYPE --mountpoint /run/live/medium)" = 'ace-netboot tmpfs' ] &&
     [ "$(losetup -n -O BACK-FILE "$loop")" = /run/live/medium/live/filesystem.squashfs ]; then
     # Give systemd a separate, executable shutdown root.
     if install -d -m755 /run/initramfs &&
@@ -32,5 +48,5 @@ if printf '%s\n' "$loop" | grep -Exq '/dev/loop[0-9]+' &&
         ls -ld /run/initramfs /run/initramfs/shutdown || :
     fi
 else
-    echo 'Ace exitrd QA: could not confirm the Mini SquashFS loop and its RAM-backed medium.'
+    echo 'Ace exitrd QA: could not confirm the live SquashFS backing loop.'
 fi
