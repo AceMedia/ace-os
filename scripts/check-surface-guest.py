@@ -131,6 +131,11 @@ class Guest:
                 return int(first["left"]) + 15, int(first["top"]), int(first["height"])
         raise RuntimeError(f"{self.phase}: could not locate {phrase}")
 
+    def click_text(self, phrase, timeout=30):
+        self.wait_screen(phrase, timeout)
+        x, y, height = self.find_text(phrase)
+        self.click(x, y + height // 2)
+
     def click(self, x, y):
         width, height = self.snap()
         coordinates = [("x", x, width), ("y", y, height)]
@@ -277,6 +282,11 @@ def check_recovery(folder):
         guest.key("ctrl+v")
         guest.wait_screen("Backup verified", 90)
         shutil.copyfile(guest.screenshot, trace / "recovery-verified.png")
+        guest.click_text("Open desktop setup")
+        guest.wait_screen("Choose how to use Ace OS", 60)
+        guest.click_text("Try Ace Lite")
+        guest.wait_screen("Open an app", 90)
+        shutil.copyfile(guest.screenshot, trace / "live-lite.png")
     finally:
         guest.done()
     if hashlib.sha256(source.read_bytes()).hexdigest() != source_hash:
@@ -319,6 +329,11 @@ with tempfile.TemporaryDirectory(prefix="ace-install-qa-") as tmp:
             shutil.copyfile(optical.screenshot, trace / "optical-review.png")
             optical.key("esc")
             optical.wait_screen("Installation profile", 30)
+            optical.click_text("Open live desktop")
+            optical.wait_screen("Choose how to use Ace OS", 60)
+            optical.click_text("Try Ace Full")
+            optical.wait_screen("storage", 90)
+            shutil.copyfile(optical.screenshot, trace / "live-full.png")
         finally:
             optical.done()
         subprocess.run(["qemu-img", "compare", str(disk), str(reference)], check=True)
