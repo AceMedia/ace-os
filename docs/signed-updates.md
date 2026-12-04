@@ -49,6 +49,8 @@ For [0.1.23](https://github.com/AceMedia/ace-os/actions/runs/47305882180), I ver
 
 On the origin I create the replacement symlink beside the current one and give it the same owner and group as the release directory before switching it into place. I check ownership on the link itself with `ls -ld` and use `chown -h` if needed. A root-owned link to an AceMedia-owned release returned HTTP 404 on this host. I retain the previous target for rollback, then compare the public signed metadata and package bytes with staging and check the candidate using an isolated APT cache. If any public check fails, I restore the previous link and verify HTTPS again.
 
+I keep package versions immutable. The archive builder refuses to sign different bytes for a version already present in the previous channel, or to accept two different packages with the same name, version and architecture in one build. I use a new version when the package changes.
+
 The hosted archive advertises APT by-hash indexes. I publish the compressed and uncompressed package indexes under their signed SHA-256 and SHA-512 paths so a cached fixed-path index cannot be confused with the new release.
 
 
