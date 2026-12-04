@@ -38,6 +38,20 @@ I identified the test handheld as a Compute Module 5 Lite running Debian 13 with
 
 I extracted the CM5 device tree from the 6.18.65 preview using a read-only image mount. Both pinned overlays compiled with DTC 1.6.1. The carrier overlay merged as supplied. For the offline merge, libfdt rejected the audio overlay until I removed the unused `frag0` label on its fragment body. With that local change, both overlays merged and the resulting tree contained the amplifier and RP1 sound card. I packaged the overlays and modules into a separate uConsole CM5 Console image. The builder checks the base image checksum, kernel metadata and module dependency index before producing its own checksum. Pass the Pi 5B image and its SHA-256, the pinned carrier checkout, the directory containing the nine built modules and a new output directory to `sudo scripts/build-uconsole-cm5-console-preview.sh`. The output still needs a physical boot and a check that the drivers load on the carrier. In Boot Studio, choose uConsole CM5 and open the output manifest to verify the Console image.
 
+On a disposable ARM64 Raspberry Pi OS Trixie build environment, use the Raspberry Pi APT archive for the exact headers. Use two build jobs on a small Pi. The last command assembles an ordinary image file from those modules and the verified Pi 5B preview.
+
+    sudo apt-get update
+    sudo apt-get install make git kmod device-tree-compiler fdisk udev \
+        linux-headers-6.18.65+rpt-rpi-2712=1:6.18.65-1+rpt1
+    git clone https://github.com/yota9/uconsole-cm5.git
+    git -C uconsole-cm5 checkout --detach bf7a0ab55654c96b74d013520e1196d39f66391a
+    make -j2 -C /usr/src/linux-headers-6.18.65+rpt-rpi-2712 M="$PWD/uconsole-cm5/dkms" modules
+    sudo scripts/build-uconsole-cm5-console-preview.sh \
+        "$PI5_OUTPUT/Ace-Console-pi-5b.img" "$(cut -d ' ' -f 1 "$PI5_OUTPUT/SHA256SUMS")" \
+        "$PWD/uconsole-cm5" "$PWD/uconsole-cm5/dkms" "$HOME/ace-uconsole-cm5"
+
+Set `PI5_OUTPUT` to the Pi 5B builder's output directory first. Keep `manifest.json`, `SHA256SUMS`, `module-resolution.txt` and `build.txt` with the image.
+
 The [ClockworkPi April 2026 kernel recipe](https://github.com/clockworkpi/uConsole/blob/9818c501e9dc9f184db5a7fcdbccf9fa917ba8d1/Code/patch/cm4/20260414/README.md) gives me a pinned 6.12.62 reference for comparing carrier support. I will qualify any Ace build on spare media with the built-in display, backlight, keyboard, trackball, Wi-Fi, speaker and headphones, battery reporting and suspend. The CM4 and CM5 hardware checks are separate.
 
 ## Run from source
