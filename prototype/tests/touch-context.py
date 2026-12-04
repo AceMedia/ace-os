@@ -1,5 +1,7 @@
 """Exercise real Tk event ordering without sending input to a physical device."""
 import sys
+import subprocess
+import time
 from pathlib import Path
 import tkinter as tk
 
@@ -7,8 +9,18 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from desktop.touch_context import TouchEvents, install
 
 root = tk.Tk()
-observer = TouchEvents(root)
+changes = []
+observer = TouchEvents(root, lambda: changes.append(True))
 assert not observer.matched(1, 2)
+subprocess.run(["xinput", "create-master", "AceQA"], check=True, timeout=5)
+try:
+    deadline = time.monotonic() + 3
+    while not changes and time.monotonic() < deadline:
+        root.update()
+        time.sleep(.02)
+    assert changes, "The live XI2 subscription missed an input hierarchy change"
+finally:
+    subprocess.run(["xinput", "remove-master", "AceQA pointer"], check=True, timeout=5)
 records = []
 class TestTouch:
     def matched(self, start, end):
