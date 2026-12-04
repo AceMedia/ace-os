@@ -4,6 +4,8 @@ import argparse
 import json
 from pathlib import Path
 from PyQt6.QtCore import QFileSystemWatcher, QTimer
+from PyQt6.QtGui import QActionGroup
+from PyQt6.QtMultimedia import QMediaDevices
 from PyQt6.QtWidgets import QApplication, QMainWindow
 from ops_gui import media, style
 
@@ -14,6 +16,42 @@ def desktop_theme(path):
     except (OSError, ValueError, AttributeError):
         mode = None
     return mode if mode in ("dark", "light") else "dark"
+
+
+def audio_menu(window, output):
+    menu = window.menuBar().addMenu("Audio output")
+    devices = QMediaDevices(window)
+    group = QActionGroup(menu)
+    selected_id = None
+
+    def select(device=None):
+        nonlocal selected_id
+        selected_id = device.id() if device is not None else None
+        output.setDevice(device if device is not None else devices.defaultAudioOutput())
+
+    def refresh():
+        outputs = devices.audioOutputs()
+        for action in group.actions():
+            group.removeAction(action)
+        menu.clear()
+        if selected_id is None or all(device.id() != selected_id for device in outputs):
+            select()
+        default = menu.addAction("System default")
+        default.setCheckable(True)
+        default.setChecked(selected_id is None)
+        default.triggered.connect(lambda: select())
+        group.addAction(default)
+        for device in outputs:
+            action = menu.addAction(device.description())
+            action.setCheckable(True)
+            action.setChecked(device.id() == selected_id)
+            action.triggered.connect(lambda _checked, target=device: select(target))
+            group.addAction(action)
+        if not outputs:
+            menu.addAction("No audio outputs available").setEnabled(False)
+
+    devices.audioOutputsChanged.connect(refresh)
+    refresh()
 
 
 def main():
@@ -33,6 +71,7 @@ def main():
     window.setCentralWidget(page)
     if hasattr(page, "stop"):
         app.aboutToQuit.connect(page.stop)
+        audio_menu(window, page.player.audioOutput())
     elif args.smoke:
         raise SystemExit("Qt Multimedia player controls did not initialise")
     if args.theme is None and appearance.parent.is_dir():
