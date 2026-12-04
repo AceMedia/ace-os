@@ -461,6 +461,41 @@ def open_files(parent, directory=None):
         listing.selection_set(listing.get_children())
         return "break"
 
+    def properties(_event=None):
+        choice = selected()
+        if len(choice) != 1:
+            status.set("Select one item to see its properties.")
+            return "break"
+        item = choice[0]
+        try:
+            info = item.lstat()
+            link = item.readlink() if stat.S_ISLNK(info.st_mode) else None
+        except OSError as error:
+            status.set(str(error))
+            return "break"
+        details = t.app_window(window)
+        details.title("File properties")
+        details.transient(window)
+        t.accent_rule(details).pack(fill="x")
+        body = tk.Frame(details, bg=t.BG, padx=14, pady=10)
+        body.pack(fill="both", expand=True)
+        body.columnconfigure(1, weight=1)
+        kind = "Symbolic link" if link is not None else "Folder" if stat.S_ISDIR(info.st_mode) else "File"
+        rows = [("Name", item.name), ("Type", kind), ("Path", str(item)),
+                ("Modified", datetime.fromtimestamp(info.st_mtime).strftime("%d %b %Y  %H:%M"))]
+        if stat.S_ISREG(info.st_mode):
+            rows.append(("Size", f"{size_label(info.st_size)} ({info.st_size:,} bytes)"))
+        if link is not None:
+            rows.append(("Link target", str(link)))
+        for index, (label, value) in enumerate(rows):
+            t.section_label(body, label).grid(row=index, column=0, sticky="w", padx=(0, 10), pady=4)
+            field = ttk.Entry(body, width=36)
+            field.insert(0, value)
+            field.configure(state="readonly")
+            field.grid(row=index, column=1, sticky="ew", pady=4)
+        details.bind("<Escape>", lambda _: details.destroy())
+        return "break"
+
     def context(event):
         row = listing.identify_row(event.y)
         if listing.identify_region(event.x, event.y) == "heading":
@@ -474,6 +509,8 @@ def open_files(parent, directory=None):
             if len(selected()) == 1 and selected()[0].is_dir():
                 menu.add_command(label="Open folder in new window", accelerator="Ctrl+Enter", command=new_window)
             menu.add_command(label="Quick preview", accelerator="Space", command=preview_selected,
+                             state="normal" if len(selected()) == 1 else "disabled")
+            menu.add_command(label="Properties", accelerator="Alt+Enter", command=properties,
                              state="normal" if len(selected()) == 1 else "disabled")
             menu.add_command(label="Rename", command=rename, state="normal" if len(selected()) == 1 else "disabled")
             menu.add_command(label="Copy files", command=copy,
@@ -697,6 +734,7 @@ def open_files(parent, directory=None):
     listing.bind("<<TreeviewSelect>>", selection_changed)
     listing.bind("<Button-3>", context)
     listing.bind("<Return>", open_selected)
+    listing.bind("<Alt-Return>", properties)
     listing.bind("<Control-Return>", new_window)
     listing.bind("<Control-z>", undo)
     listing.bind("<space>", preview_selected)

@@ -89,6 +89,16 @@ with tempfile.TemporaryDirectory() as temp:
     assert (directory / "photo2.jpg").read_text() == "photo2.jpg"
     assert not (directory / "renamed.jpg").exists()
 
+    select(listing, "shortcut")
+    key(listing, "<Alt-Return>")
+    properties = next(widget for widget in window.winfo_children() if isinstance(widget, tk.Toplevel))
+    assert properties.title() == "File properties"
+    fields = [widget for widget in descendants(properties) if isinstance(widget, ttk.Entry)]
+    assert all(widget.instate(["readonly"]) for widget in fields)
+    assert "Symbolic link" in [field.get() for field in fields]
+    assert "missing-target" in [field.get() for field in fields]
+    properties.destroy()
+
     select(listing, "folder")
     marker = folder / "marker"
     marker.write_bytes(b"folder contents")
