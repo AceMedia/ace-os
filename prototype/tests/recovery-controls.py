@@ -86,6 +86,10 @@ def fake_loop(root):
         time.sleep(.05)
     assert "Failed services" in report and "Detected drives" in report, report
     assert panel.cget("state") == "disabled"
+    copy = next(widget for widget in descendants(diagnostics)
+                if isinstance(widget, tk.ttk.Button) and widget["text"] == "COPY REPORT")
+    copy.invoke()
+    assert diagnostics.clipboard_get() == panel.get("1.0", "end-1c")
     diagnostics.destroy()
     assert root.winfo_exists()
     desktop = scope["desktop"]

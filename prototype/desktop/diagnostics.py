@@ -88,9 +88,11 @@ def open_diagnostics(parent, boot=False):
         result.configure(state="disabled")
         state.set("Read-only checks finished.")
         run.configure(state="normal")
+        copy.configure(state="normal")
 
     def refresh():
         run.configure(state="disabled")
+        copy.configure(state="disabled")
         state.set("Checking this session…")
         threading.Thread(target=lambda: response.put(report()), daemon=True).start()
         window.after(120, receive)
@@ -98,6 +100,14 @@ def open_diagnostics(parent, boot=False):
     run = t.primary_button(actions, text="Run checks", command=refresh,
                     padx=12, pady=4, font=(t.BODY, 13))
     run.pack(side="left")
+    def copy_report():
+        window.clipboard_clear()
+        window.clipboard_append(result.get("1.0", "end-1c"))
+        state.set("Report copied.")
+
+    copy = t.secondary_button(actions, text="Copy report", command=copy_report,
+                              padx=12, pady=4, font=(t.BODY, 13))
+    copy.pack(side="left", padx=(8, 0))
     if boot:
         def desktop():
             subprocess.Popen(["/usr/bin/python3", str(Path(__file__).parents[1] / "setup.py")])
