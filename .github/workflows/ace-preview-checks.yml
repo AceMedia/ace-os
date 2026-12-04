@@ -34,3 +34,8 @@ jobs:
           xvfb-run -a python3 prototype/tests/greeter-style.py
           xvfb-run -a -s '-screen 0 1280x800x24' python3 prototype/tests/settings-layout.py
           xvfb-run -a -s '-screen 0 1000x700x24' python3 prototype/tests/window-snapping.py
+
+      - name: Check installer layout and progress at desktop and tablet sizes
+        run: |
+          xvfb-run -a -s '-screen 0 1280x800x24' python3 prototype/tests/installer-layout.py
+          xvfb-run -a -s '-screen 0 1024x600x24' python3 prototype/tests/installer-layout.py

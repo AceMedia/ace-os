@@ -78,8 +78,9 @@ def check(root):
     check_footer()
     name, _, detail = APPS["galculator"]
     calculator = next(w for w in widgets if isinstance(w, tk.Checkbutton) and w["text"].startswith(name))
-    assert calculator["text"] == name
-    assert sum(isinstance(w, tk.Label) and w["text"] == detail for w in widgets) == 1
+    assert calculator["text"] in {name, f"{name}  ·  {detail}"}
+    assert detail in calculator["text"] or any(
+        isinstance(w, tk.Label) and w["text"] == detail for w in widgets)
     install = next(action for action in buttons if action["text"] == "INSTALL")
     assert install.instate(["!disabled"])
     with patch.object(installer.dialog, "confirm", return_value=False) as confirm:
@@ -189,7 +190,7 @@ def check(root):
 
 real_is_file = Path.is_file
 def fixture_file(path):
-    if str(path) in {"/run/live/medium/install/apps/galculator/Packages",
+    if path.as_posix() in {"/run/live/medium/install/apps/galculator/Packages",
                      "/run/live/medium/install/steam-component"}:
         return True
     return real_is_file(path)
@@ -199,6 +200,7 @@ replies.put(("disks", [disk]))
 with patch.object(Path, "is_file", fixture_file), \
         patch.object(installer.platform, "machine", return_value="x86_64"), \
         patch.object(installer.shutil, "which", return_value="/usr/games/steam"), \
+        patch.object(installer.socket, "AF_UNIX", 1, create=True), \
         patch.object(installer.socket, "socket", side_effect=lambda *_: FixtureService()), \
         patch.object(tk.Tk, "mainloop", check):
     installer.main()
