@@ -34,13 +34,14 @@ mcopy -i "sd.img@@$offset" userconf.txt ::/userconf.txt
 offline="systemd.mask=NetworkManager-wait-online.service systemd.mask=systemd-networkd-wait-online.service systemd.mask=rpi-eeprom-update.service"
 qemu-system-aarch64 -M raspi4b -display none -monitor none -nic none -d cpu_reset -D "$evidence/reset.log" \
     -serial "file:$evidence/boot.serial" -serial "file:$evidence/aux.serial" -kernel kernel -dtb bcm2711-rpi-4-b.dtb -initrd initramfs8 \
-    -append "earlycon=pl011,mmio32,0xfe201000 console=ttyAMA1,115200 root=$root rootfstype=ext4 rootwait rw $offline" \
+    -append "earlycon=pl011,mmio32,0xfe201000 console=ttyAMA1,115200 root=$root rootfstype=ext4 rootwait rw systemd.wants=serial-getty@ttyAMA1.service $offline" \
     -drive if=sd,format=raw,file=sd.img >"$evidence/qemu.log" 2>&1 &
 guest=$!
 for _ in {1..120}; do
     if [[ -f "$evidence/boot.serial" ]] &&
        grep -aFq 'ACE AIO OS  /  COMMAND LINE' "$evidence/boot.serial" &&
-       grep -aq 'login:' "$evidence/boot.serial"; then
+       grep -aq 'login:' "$evidence/boot.serial" &&
+       grep -aEq 'Finished .*userconfig[.]service' "$evidence/boot.serial"; then
         echo 'Pi 4 direct kernel boot reached the Ace Console sign-in prompt.'
         exit 0
     fi
