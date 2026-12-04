@@ -108,11 +108,13 @@ class Launcher(tk.Frame):
         super().__init__(parent, bg=t.PANEL, padx=18, pady=16)
         self.status = status
         self.on_launch = on_launch
+        self.catalogue = available_apps()
         self.search = tk.StringVar()
         self.search.trace_add("write", lambda *_: self.refresh())
         power.add_controls(self, "APPLICATIONS", on_launch)
         self.entry = ttk.Entry(self, textvariable=self.search, font=(t.BODY, 15))
         self.entry.pack(fill="x", ipady=5)
+        self.entry.bind("<FocusIn>", self.refresh_catalogue)
         self.entry.bind("<Down>", self.focus_results)
         self.entry.bind("<Return>", lambda _: self.launch())
         scroll_area = tk.Frame(self, bg=t.PANEL)
@@ -135,9 +137,15 @@ class Launcher(tk.Frame):
             self.results.focus_set()
         return "break"
 
+    def refresh_catalogue(self, _event=None):
+        catalogue = available_apps()
+        if catalogue != self.catalogue:
+            self.catalogue = catalogue
+            self.refresh()
+
     def refresh(self):
         query = self.search.get().strip().casefold()
-        self.matches = [app for app in available_apps() if query in " ".join(app[:2]).casefold()]
+        self.matches = [app for app in self.catalogue if query in " ".join(app[:2]).casefold()]
         self.results.delete(0, "end")
         for name, description, _ in self.matches:
             self.results.insert("end", f"{name}   /   {description}")

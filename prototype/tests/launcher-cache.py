@@ -46,7 +46,7 @@ with patch.object(launcher, "available_apps", return_value=apps), \
     assert len(view.matches) == 1 and view.matches[0][0] == "Alpha"
     assert images.call_count == first_count
     view.destroy()
-with patch.object(launcher, "available_apps", return_value=apps), \
+with patch.object(launcher, "available_apps", return_value=apps) as scan, \
      patch.object(launcher, "launch_app") as launch:
     for mode in ("dark", "light"):
         launcher.t.apply(root, mode)
@@ -56,7 +56,12 @@ with patch.object(launcher, "available_apps", return_value=apps), \
         assert isinstance(view.entry, ttk.Entry)
         assert view.results["selectforeground"] == launcher.t.ON_ACCENT
         assert view.results["highlightbackground"] == launcher.t.LINE
-        view.search.set("beta")
+        count = scan.call_count
+        for search in ("b", "be", "bet", "beta"):
+            view.search.set(search)
+        assert scan.call_count == count
+        view.refresh_catalogue()
+        assert scan.call_count == count + 1
         assert view.results.curselection() == (0,)
         assert view.results.index("active") == 0
         view.launch()
