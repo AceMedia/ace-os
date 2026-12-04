@@ -105,11 +105,6 @@ for file in ace-netboot 9999-ace-netboot ace-firmware prepare-initramfs; do
     install -m755 "$repo/scripts/netboot/$file" "root/usr/lib/ace-netboot/$file"
 done
 if [[ -n ${ACE_NETBOOT_EXITRD_BUSYBOX:-} ]]; then
-    headers=$(LC_ALL=C readelf --file-header --program-headers "$ACE_NETBOOT_EXITRD_BUSYBOX")
-    if [[ "$headers" != *'Advanced Micro Devices X86-64'* || "$headers" == *INTERP* ]]; then
-        echo 'Ace Mini shutdown requires an x86-64 BusyBox without an ELF interpreter.' >&2
-        exit 2
-    fi
     install -Dm755 "$ACE_NETBOOT_EXITRD_BUSYBOX" root/usr/lib/ace-netboot/exitrd/busybox
 fi
 install -Dm755 "$repo/scripts/netboot/stage-exitrd" root/usr/lib/ace-netboot/exitrd/stage
@@ -125,6 +120,11 @@ if [[ -n "$touch_deb" ]]; then
 fi
 cp -L --remove-destination /etc/resolv.conf root/etc/resolv.conf
 chroot root /usr/lib/ace-netboot/prepare-initramfs "$release"
+headers=$(LC_ALL=C readelf --file-header --program-headers root/usr/lib/ace-netboot/exitrd/busybox)
+if [[ "$headers" != *'Advanced Micro Devices X86-64'* || "$headers" == *INTERP* ]]; then
+    echo 'Ace Mini shutdown requires an x86-64 BusyBox without an ELF interpreter.' >&2
+    exit 2
+fi
 mkdir -p efi
 mcopy -i medium/boot/grub/efi.img ::/EFI/BOOT/BOOTX64.EFI efi/BOOTX64.EFI
 mcopy -i medium/boot/grub/efi.img ::/EFI/BOOT/GRUBX64.EFI efi/GRUBX64.EFI
