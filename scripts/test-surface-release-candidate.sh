@@ -49,6 +49,11 @@ sudo install -m644 "$repo"/prototype/{shell,python_packages}.py root/opt/ace-os/
 sudo install -m644 "$repo"/prototype/desktop/*.py root/opt/ace-os/desktop/
 sudo install -m755 "$repo"/prototype/{quick_tools,recovery_backend}.py root/opt/ace-os/
 sudo install -Dm755 "$repo/prototype/ace-terminal-gui" root/usr/bin/ace-terminal
+sudo cp -L /etc/resolv.conf root/etc/resolv.conf
+sudo chroot root apt-get -o APT::Update::Error-Mode=any update
+sudo chroot root env DEBIAN_FRONTEND=noninteractive apt-get -y --no-install-recommends install     python3-gi python3-gi-cairo gir1.2-gtk-3.0 gir1.2-vte-2.91
+sudo chroot root apt-get clean
+sudo truncate -s 0 root/etc/resolv.conf
 # Use the same installer helpers as a fresh live image built from this revision.
 sudo install -m644 "$repo"/scripts/{install-to-vm-target,install-to-uefi-target,stage-installed-root,provision-local-user,package-installed-module}.sh root/opt/ace-os/
 sudo install -m644 "$repo/scripts/physical_targets.py" "$repo/prototype/ace-info" root/opt/ace-os/

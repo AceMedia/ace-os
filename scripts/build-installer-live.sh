@@ -38,7 +38,8 @@ printf '#!/bin/sh\nexit 101\n' >root/usr/sbin/policy-rc.d
 chmod 755 root/usr/sbin/policy-rc.d
 chroot root apt-get -o Acquire::Check-Valid-Until=false update
 chroot root env DEBIAN_FRONTEND=noninteractive apt-get -y --no-install-recommends install \
-    gdisk dosfstools squashfs-tools grub-common grub-efi-amd64-bin grub-efi-amd64-signed shim-signed efibootmgr sudo systemd-timesyncd
+    gdisk dosfstools squashfs-tools grub-common grub-efi-amd64-bin grub-efi-amd64-signed shim-signed efibootmgr sudo systemd-timesyncd \
+    python3-gi python3-gi-cairo gir1.2-gtk-3.0 gir1.2-vte-2.91
 install -Dm644 root/usr/lib/grub/x86_64-efi-signed/grubx64.efi.signed root/opt/ace-os/install-efi/grubx64.efi
 shim=root/usr/lib/shim/shimx64.efi.signed.latest
 [[ -s $shim ]] || shim=root/usr/lib/shim/shimx64.efi.signed

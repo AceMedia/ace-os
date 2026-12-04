@@ -357,6 +357,7 @@ with tempfile.TemporaryDirectory(prefix="ace-install-qa-") as tmp:
             optical.click_text("Utilities")
             optical.wait_screen("Hardware capabilities", 30)
             optical.click_text("Terminal")
+            optical.wait_screen("Ace Terminal", 45)
             optical.wait_screen("ace@ace-os", 45)
             optical.type("echo 'ace live ''shell ready'")
             optical.key("ret")
