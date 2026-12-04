@@ -32,7 +32,7 @@ jobs:
       - name: Open a local page in the packaged browser
         run: |
           sudo apt-get -o Acquire::Retries=2 update -qq
-          sudo apt-get install -y --no-install-recommends xvfb xauth xdotool imagemagick "$RUNNER_TEMP/iga-package/ace-iga.deb"
+          sudo apt-get install -y --no-install-recommends xvfb xauth xdotool imagemagick openbox dbus-x11 "$RUNNER_TEMP/iga-package/ace-iga.deb"
           bundle=/opt/ace-os/iga/IGA/_internal
           LD_LIBRARY_PATH="$bundle:$bundle/PyQt6/Qt6/lib" ldd "$bundle/PyQt6/Qt6/plugins/platforms/libqxcb.so"
           export HOME=$(mktemp -d)
@@ -43,12 +43,15 @@ jobs:
           server=$!
           trap 'kill "$server" 2>/dev/null || true' EXIT
           curl --fail --retry 5 --retry-connrefused --silent http://127.0.0.1:8177/ >/dev/null
-          xvfb-run -a bash -ec '
+          xvfb-run -a dbus-run-session -- bash -ec '
+            openbox >"$RUNNER_TEMP/iga-window-manager.log" 2>&1 &
+            wm=$!
+            sleep 1
             /opt/ace-os/iga/IGA/IGA "http://127.0.0.1:8177/check.html" >"$RUNNER_TEMP/iga-browser.log" 2>&1 &
             browser=$!
-            trap "kill $browser 2>/dev/null || true" EXIT
+            trap "kill $browser $wm 2>/dev/null || true" EXIT
             window=$(timeout 45s xdotool search --sync --onlyvisible --name "^IGA Browser$" | head -1)
-            xdotool windowfocus "$window" key ctrl+l
+            xdotool windowactivate --sync "$window" key ctrl+l
             xdotool type "http://127.0.0.1:8177/check.html"
             xdotool key Return
             for attempt in $(seq 1 30); do
