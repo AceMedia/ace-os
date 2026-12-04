@@ -21,6 +21,8 @@ Start a live session from USB, install a desktop that suits your hardware, or ke
 
 The offline ISO's [SHA-256 file](https://github.com/AceMedia/ace-os/releases/download/network-installer-preview-4/Ace-installer-preview.iso.sha256) covers both live desktop choices and the recovery toolkit.
 
+Already running the AMD64 preview? **Ace OS 0.1.23** is available in Ace Updates. Choose **Check Ace channel**, then **Install Ace update**. The download links above are for boot media. [Signed update verification](docs/signed-updates.md)
+
 ## Make the boot drive you need
 
 **Ace Boot Studio** makes media for individual editions or combines compatible entries in one boot menu. Choose **Auto-detect x64 UEFI** for the shared PC image, or select a target such as Microsoft Surface. Raspberry Pi and the CM4 uConsole use matching native board release media.
