@@ -155,7 +155,10 @@ class Volume:
             x += b.winfo_width()
         else:
             x -= width
-        w.geometry(f"+{max(0,min(x,b.winfo_screenwidth()-width))}+{max(0,min(y,b.winfo_screenheight()-height))}")
+        screen_width, screen_height = t.screen_size(b)
+        x = max(0, min(x, screen_width - width))
+        y = max(0, min(y, screen_height - height))
+        w.geometry(f"+{x}+{y}")
         w.bind("<Escape>", lambda _: self.close())
         def lost_focus():
             if self.popup is w and (w.focus_displayof() is None or w.focus_displayof().winfo_toplevel() != w):

@@ -17,12 +17,13 @@ def open_sidebar(panel, desktop, preferences, notes, position):
     panel.ace_notifications = sidebar
     sidebar.title("Notifications")
     sidebar.attributes("-alpha", 0.94)
-    width = min(390, desktop.winfo_screenwidth() - 20)
-    height = min(700, desktop.winfo_screenheight() - 74)
+    screen_width, screen_height = t.screen_size(desktop)
+    width = min(390, max(1, screen_width - 20))
+    height = min(700, max(1, screen_height - 74))
     edge = preferences.values["taskbar_edge"]
     x, y = position(panel, edge, width, height)
     if edge in {"top", "bottom"}:
-        x = desktop.winfo_screenwidth() - width - 12
+        x = max(0, screen_width - width - 12)
     sidebar.geometry(f"{width}x{height}+{x}+{y}")
     sidebar.bind("<Escape>", lambda _: sidebar.destroy())
 

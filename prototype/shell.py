@@ -84,7 +84,7 @@ def show_apps(event=None):
     popup = tk.Toplevel(root, bg=t.BG, highlightbackground=t.ORANGE, highlightthickness=1)
     popup.overrideredirect(True)
     popup.attributes("-topmost", True)
-    screen_width, screen_height = panel.screen_size(root)
+    screen_width, screen_height = t.screen_size(root)
     width = min(680, screen_width)
     height = min(510, screen_height)
     x, y = panel.popup_position(panel_window, preferences.values["taskbar_edge"], width, height)

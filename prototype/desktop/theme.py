@@ -192,6 +192,11 @@ def apply(root, selected):
         recolour(root)
 
 
+def screen_size(window):
+    size = getattr(window._root(), "ace_screen_size", None)
+    return size if size is not None else (window.winfo_screenwidth(), window.winfo_screenheight())
+
+
 def app_window(parent):
     window = tk.Toplevel(parent, bg=BG)
     preferences = getattr(parent._root(), "ace_appearance", None)

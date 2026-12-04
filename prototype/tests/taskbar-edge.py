@@ -6,7 +6,7 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from desktop import appearance, panel, wallpaper
+from desktop import appearance, panel, theme, wallpaper
 
 
 def settle(seconds):
@@ -115,7 +115,7 @@ try:
     print("Fixed taskbar stayed visible without polling the pointer.")
     # Tk's original screen dimensions can outlive a RandR resolution change.
     root.ace_screen_size = (480, 720)
-    assert panel.screen_size(dock) == (480, 720)
+    assert theme.screen_size(dock) == (480, 720)
     x, y = panel.popup_position(dock, "right", 320, 400)
     assert 0 <= x <= 160 and 0 <= y <= 320, (x, y)
     print("Taskbar popup stayed inside the updated portrait bounds.")

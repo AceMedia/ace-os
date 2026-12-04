@@ -161,8 +161,9 @@ class Indicator:
             x += b.winfo_width()
         else:
             x -= width
-        x = max(0, min(x, b.winfo_screenwidth() - width))
-        y = max(0, min(y, b.winfo_screenheight() - height))
+        screen_width, screen_height = t.screen_size(b)
+        x = max(0, min(x, screen_width - width))
+        y = max(0, min(y, screen_height - height))
         b.winfo_toplevel().ace_network_menu = menu
         menu.bind("<Unmap>", lambda _: menu.after_idle(menu.destroy))
         menu.tk_popup(x, y)
@@ -184,7 +185,8 @@ class Connections:
     def __init__(self, parent):
         w = self.window = t.app_window(parent)
         w.title("Network connections")
-        w.geometry(f"{min(565, w.winfo_screenwidth()-20)}x{min(465,w.winfo_screenheight()-55)}")
+        screen_width, screen_height = t.screen_size(w)
+        w.geometry(f"{min(565, screen_width - 20)}x{min(465, screen_height - 55)}")
         self.frame = body = tk.Frame(w, borderwidth=0, highlightthickness=0)
         body.pack(fill="both", expand=True)
         self.status = tk.StringVar(w, "Reading network status…")
