@@ -53,9 +53,8 @@ monitor() {
 import json
 import socket
 import sys
-import time
 
-path, action, argument = sys.argv[1:]
+path, filename = sys.argv[1:]
 with socket.socket(socket.AF_UNIX) as control:
     control.settimeout(5)
     control.connect(path)
