@@ -45,14 +45,15 @@ printf 'Root filesystem: '
 findmnt -rn -o FSTYPE,FS-OPTIONS --target / || :
 losetup --list --noheadings --output NAME,BACK-FILE || :
 if [ -x /opt/ace-os/exitrd-qa/shutdown ]; then
-    loop=$(losetup --noheadings --output NAME --associated /run/live/medium/live/filesystem.squashfs)
-    case "$loop" in
-        /dev/loop[0-9]*)
-            install -d -m755 /run/initramfs
-            install -m755 /opt/ace-os/exitrd-qa/busybox /opt/ace-os/exitrd-qa/shutdown /run/initramfs/
-            printf '%s\n' "$loop" >/run/initramfs/ace-live-loop
-            ;;
-    esac
+    loop=$(findmnt -rn -o SOURCE --mountpoint /run/live/rootfs/filesystem.squashfs)
+    if printf '%s\n' "$loop" | grep -Exq '/dev/loop[0-9]+'; then
+        install -d -m755 /run/initramfs
+        install -m755 /opt/ace-os/exitrd-qa/busybox /opt/ace-os/exitrd-qa/shutdown /run/initramfs/
+        printf '%s\n' "$loop" >/run/initramfs/ace-live-loop
+        echo "Ace exitrd QA: prepared for $loop."
+    else
+        echo 'Ace exitrd QA: expected one SquashFS loop mount.'
+    fi
 fi
 if [ -x /run/initramfs/shutdown ]; then
     echo 'Shutdown initramfs present.'
