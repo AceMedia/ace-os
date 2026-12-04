@@ -57,6 +57,12 @@ against the source and files I intend to release. The guest checks optical
 and USB boot, cancellation, Recovery on a read-only NTFS source, clean
 installation, first sign-in and a signed update that persists after reboot.
 
+To keep the exact offline ISO from a passing run, I add `-f installer_artifact=true`
+and download the `surface-offline-installer` artefact. I run
+`sha256sum -c SHA256SUMS` inside it and compare the installer digest with
+`installer.sha256` from the guest evidence. Build and test records stay with
+the source revision. A separately built ISO needs its own VM check.
+
 The temporary test signing key is scoped to the guest. The production archive
 still needs to be signed with the preview key and verified over HTTPS before
 I advertise the update. I record the Surface hardware results under #39.
