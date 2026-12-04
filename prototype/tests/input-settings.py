@@ -91,9 +91,11 @@ with tempfile.TemporaryDirectory() as temp, patch.object(Path, "home", return_va
     assert prefs.pointers()[xid][1]["scroll"] == "Off"
     target = next(w for w in walk(root) if isinstance(w, tk.Canvas)
                                       and getattr(w.master, "ace_title", "") == "Pointer click test")
-    target.event_generate("<ButtonPress-1>", x=20, y=20)
-    target.event_generate("<ButtonRelease-1>", x=24, y=18)
-    assert any("+4, -2 px" in root.getvar(w["textvariable"])
+    centre_x = target.winfo_width() // 2
+    centre_y = target.winfo_height() // 2
+    target.event_generate("<ButtonPress-1>", x=centre_x + 3, y=centre_y + 4)
+    target.event_generate("<ButtonRelease-1>", x=centre_x + 6, y=centre_y + 8)
+    assert any("press 5 px, release 10 px. Press to release: +3, +4 px" in root.getvar(w["textvariable"])
                for w in target.master.winfo_children() if isinstance(w, tk.Label))
     prefs.write({"devices": {"Xvfb mouse": {"click": "Unsupported saved method", "tap": 0}}})
     assert prefs.restore(), "A failed saved property should be reported"
