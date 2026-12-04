@@ -310,7 +310,7 @@ choose_edition() {
     while :; do
         ask 'Edition [1], [2], [3] or cancel [q]: ' || return 1
         case "$reply" in
-            1|'') edition=full; return 0 ;;
+            1) edition=full; return 0 ;;
             2) edition=light; return 0 ;;
             3) edition=console; return 0 ;;
             q) return 1 ;;

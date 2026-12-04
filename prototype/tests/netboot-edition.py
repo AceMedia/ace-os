@@ -17,7 +17,7 @@ with tempfile.TemporaryDirectory() as directory:
     program = chooser + source[start:end] + 'choose_edition && printf "%s\\n" "$edition" >"$1"'
     assert netboot_profile(handoff) == "full"
     assert netboot_profile(handoff, default=None) is None
-    for keys, expected in (("\n", "full"), ("2\n", "light"), ("invalid\n3\n", "console")):
+    for keys, expected in (("1\n", "full"), ("\n2\n", "light"), ("invalid\n3\n", "console")):
         subprocess.run(["sh", "-c", program, "picker", str(handoff)],
                        input=keys, text=True, check=True, capture_output=True)
         assert netboot_profile(handoff) == expected

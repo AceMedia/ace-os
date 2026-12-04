@@ -76,7 +76,6 @@ with (evidence / "qemu.log").open("w") as log:
             wait_screen("no usable wi-fi adapter yet", 90)
             (evidence / "ethernet-fallback.png").write_bytes(shot.read_bytes())
             key("e")
-            key("ret")
             wait_screen("choose what to install", 180)
             (evidence / "edition-picker.png").write_bytes(shot.read_bytes())
             key(key_code)
