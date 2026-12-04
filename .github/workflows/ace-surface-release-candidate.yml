@@ -10,6 +10,10 @@ on:
         description: Install and open optional Ace Media on the installed guest
         type: boolean
         default: false
+      optical_exitrd:
+        description: Test optical live storage cleanup in a development VM
+        type: boolean
+        default: false
       iga:
         description: Upgrade installed IGA through the signed channel and open a page
         type: boolean
@@ -53,9 +57,13 @@ jobs:
           fi
           curl --fail --location --retry 3 --retry-max-time 420 --connect-timeout 20 --max-time 300 --output installer.iso \
             https://github.com/AceMedia/ace-os/releases/download/network-installer-preview-3/Ace-installer-preview.iso
+      - name: Install the static shutdown helper for the optical trial
+        if: inputs.optical_exitrd
+        run: sudo apt-get install -y --no-install-recommends busybox-static
       - name: Build and test the proposed installer and package
         env:
           GH_TOKEN: ${{ github.token }}
+          ACE_QA_OPTICAL_EXITRD: ${{ inputs.optical_exitrd }}
           ACE_QA_IGA: ${{ inputs.iga || inputs.iga_offline }}
           ACE_QA_IGA_OFFLINE: ${{ inputs.iga_offline }}
           ACE_QA_MEDIA: ${{ inputs.media }}

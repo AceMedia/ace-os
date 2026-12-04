@@ -359,6 +359,10 @@ with tempfile.TemporaryDirectory(prefix="ace-install-qa-") as tmp:
             ]
             for line in busy_storage:
                 print(f"Optical live storage warning (#43): {line}", flush=True)
+            if os.environ.get("ACE_QA_OPTICAL_EXITRD") == "true":
+                if busy_storage or "Ace exitrd QA: live root, medium and backing loop released." not in shutdown:
+                    raise RuntimeError("The optical exitrd did not release the live storage cleanly")
+                print("Optical exitrd released the live root, medium and backing loop.", flush=True)
         finally:
             optical.done()
         subprocess.run(["qemu-img", "compare", str(disk), str(reference)], check=True)
