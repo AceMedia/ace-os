@@ -34,6 +34,7 @@ on:
           - default
           - egl
           - software
+          - native-runtime
       iga_tag:
         description: Optional published IGA tag for reproducing a particular guest result
         type: string

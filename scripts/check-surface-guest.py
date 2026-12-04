@@ -570,6 +570,9 @@ with tempfile.TemporaryDirectory(prefix="ace-install-qa-") as tmp:
                 graphics = {
                     "egl": "QT_XCB_GL_INTEGRATION=xcb_egl ",
                     "software": "QT_XCB_GL_INTEGRATION=none QTWEBENGINE_CHROMIUM_FLAGS=--disable-gpu ",
+                    "native-runtime": "LD_PRELOAD=" + ":".join(
+                        "/usr/lib/x86_64-linux-gnu/" + library for library in
+                        ("libstdc++.so.6", "libgcc_s.so.1", "libgbm.so.1", "libffi.so.8", "libzstd.so.1")) + " ",
                 }.get(os.environ.get("ACE_QA_IGA_RENDERING"), "")
                 updated.type(f"DISPLAY=:0 LIBGL_DEBUG=verbose {graphics}"
                              "/opt/ace-os/iga/IGA/IGA http://10.0.2.2:8088/iga-check.html "
