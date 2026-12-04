@@ -465,7 +465,8 @@ with tempfile.TemporaryDirectory(prefix="ace-install-qa-") as tmp:
                 time.sleep(2)
                 updated.type(password)
                 updated.key("ret")
-                updated.wait_serial("ACE-MEDIA-PACKAGE-READY", 360)
+                # The preview and install each refresh the signed and Debian indexes.
+                updated.wait_serial("ACE-MEDIA-PACKAGE-READY", 1000)
                 for mode in ("dark", "light"):
                     updated.type(f"DISPLAY=:0 /usr/bin/ace-media --theme {mode} &")
                     updated.key("ret")
