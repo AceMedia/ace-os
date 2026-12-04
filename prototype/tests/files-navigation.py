@@ -150,13 +150,22 @@ with tempfile.TemporaryDirectory() as temp:
     select(listing, "folder")
     key(listing, "<Control-Shift-V>")
     pasted = folder / "photo10.jpg"
+    def status_contains(phrase):
+        return any(isinstance(widget, tk.Label) and widget["textvariable"]
+                   and phrase in root.getvar(widget["textvariable"]) for widget in descendants(window))
+
     for _ in range(100):
         root.after(10)
         root.update()
-        if pasted.exists():
+        if status_contains("Copied 1 file."):
             break
+    assert status_contains("Copied 1 file.")
     assert pasted.read_text() == (directory / "photo10.jpg").read_text()
     assert names(listing, listing.selection()) == ["folder"]
+    pasted.write_text("Keep the existing file")
+    key(listing, "<Control-Shift-V>")
+    assert status_contains("A file with that name already exists here.")
+    assert pasted.read_text() == "Keep the existing file"
     pasted.unlink()
     key(listing, "<Control-n>")
     assert len(root.winfo_children()) == 3
