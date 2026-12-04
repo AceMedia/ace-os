@@ -3,7 +3,7 @@ from threading import Event
 import sys
 import tkinter as tk
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from desktop import panel, windows
@@ -12,7 +12,8 @@ root = tk.Tk()
 root.geometry("640x120")
 frame = tk.Frame(root)
 frame.pack(fill="both", expand=True)
-prefs = SimpleNamespace(values={"taskbar_pins": []})
+prefs = SimpleNamespace(values={"taskbar_pins": ["Ace Files"]})
+context = Mock()
 go, entered, finished = Event(), Event(), Event()
 callbacks = []
 watchers = []
@@ -43,20 +44,28 @@ def wait_for(check, timeout=2200):
 with patch.object(windows, "query_activity", side_effect=query), \
      patch.object(windows, "watch_root", side_effect=lambda _, __, callback: not watchers.append(callback)), \
      patch.object(windows, "window_icon", return_value=None):
-    windows.taskbar(frame, lambda _: None, prefs, tk.StringVar(root))
+    windows.taskbar(frame, context, prefs, tk.StringVar(root))
     wait_for(entered.is_set)
     assert not finished.is_set()
     go.set()
     def buttons():
         return {child["text"]: child for group in frame.winfo_children()
                 for child in group.winfo_children() if isinstance(child, tk.Button)}
-    wait_for(lambda: len(buttons()) == 2)
+    wait_for(lambda: len(buttons()) == 3)
     before = buttons()
     colours = {name: item["bg"] for name, item in before.items()}
     focused[0] = "0x2"
     watchers[0]()
     wait_for(lambda: buttons()["Next window"]["bg"] == colours["Test window"])
     assert buttons() == before
+    for label, shortcut in (("Next window", "<Shift-F10>"), ("Ace Files", "<Menu>")):
+        button = buttons()[label]
+        button.focus_force()
+        root.update()
+        button.event_generate(shortcut)
+        root.update()
+    assert context.call_args_list[0].args[1:] == ("0x2",)
+    assert context.call_args_list[1].kwargs == {"pinned": "Ace Files"}
     frame.destroy()
     root.update()
     assert not callbacks

@@ -226,7 +226,8 @@ def taskbar(frame, context, preferences, status):
                                    borderwidth=0, highlightthickness=0, relief="flat",
                                    command=lambda name=name: open_pin(name))
                 button.ace_image = icon
-                button.bind("<ButtonRelease-3>", lambda event, name=name: context(event, pinned=name))
+                for sequence in ("<ButtonRelease-3>", "<Shift-F10>", "<Menu>"):
+                    button.bind(sequence, lambda event, name=name: context(event, pinned=name))
                 button.pack(side="top" if vertical else "left", fill="x" if vertical else "y")
                 separator()
             for window_id, title in visible:
@@ -236,7 +237,8 @@ def taskbar(frame, context, preferences, status):
                                    command=lambda key=window_id: activate(key))
                 window_buttons[window_id] = button, title
                 paint(button, window_id, title)
-                button.bind("<ButtonRelease-3>", lambda event, key=window_id: context(event, key))
+                for sequence in ("<ButtonRelease-3>", "<Shift-F10>", "<Menu>"):
+                    button.bind(sequence, lambda event, key=window_id: context(event, key))
                 button.pack(side="top" if vertical else "left", fill="x" if vertical else "y")
                 separator()
             shown = state
