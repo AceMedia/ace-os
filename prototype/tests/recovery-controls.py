@@ -4,6 +4,7 @@ from pathlib import Path
 import sys
 import time
 import tkinter as tk
+from tkinter import ttk
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -86,8 +87,11 @@ def fake_loop(root):
         time.sleep(.05)
     assert "Failed services" in report and "Detected drives" in report, report
     assert panel.cget("state") == "disabled"
+    assert panel.cget("borderwidth") == 0
+    assert len([widget for widget in descendants(diagnostics)
+                if isinstance(widget, ttk.Scrollbar)]) == 2
     copy = next(widget for widget in descendants(diagnostics)
-                if isinstance(widget, tk.ttk.Button) and widget["text"] == "COPY REPORT")
+                if isinstance(widget, ttk.Button) and widget["text"] == "COPY REPORT")
     copy.invoke()
     assert diagnostics.clipboard_get() == panel.get("1.0", "end-1c")
     diagnostics.destroy()

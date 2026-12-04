@@ -4,6 +4,7 @@ import queue
 import subprocess
 import threading
 import tkinter as tk
+from tkinter import ttk
 from pathlib import Path
 
 from . import theme as t
@@ -62,13 +63,14 @@ def open_diagnostics(parent, boot=False):
     actions = tk.Frame(layout, bg=t.BG)
     actions.pack(fill="x", pady=(0, 10))
     state = tk.StringVar(value="Checking this session…")
-    area = tk.Frame(layout, bg=t.PANEL)
+    area = tk.Frame(layout, bg=t.LINE, padx=1, pady=1)
     area.pack(fill="both", expand=True)
     result = tk.Text(area, bg=t.PANEL, fg=t.INK, width=1, height=6, state="disabled",
-                     font=("DejaVu Sans Mono", 10), wrap="none", padx=10, pady=8)
-    ybar = tk.Scrollbar(area, command=result.yview)
+                     font=("DejaVu Sans Mono", 10), wrap="none", padx=10, pady=8,
+                     borderwidth=0, highlightthickness=0, relief="flat")
+    ybar = ttk.Scrollbar(area, command=result.yview)
     ybar.pack(side="right", fill="y")
-    xbar = tk.Scrollbar(area, command=result.xview, orient="horizontal")
+    xbar = ttk.Scrollbar(area, command=result.xview, orient="horizontal")
     xbar.pack(side="bottom", fill="x")
     result.configure(yscrollcommand=ybar.set, xscrollcommand=xbar.set)
     result.pack(fill="both", expand=True)
