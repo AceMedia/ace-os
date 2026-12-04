@@ -68,7 +68,15 @@ def fake_loop(root):
     update()
     assert not fields["source"]["values"]
     assert str(buttons["browse"]["state"]) == str(buttons["verify"]["state"]) == "disabled"
-    root.destroy()
+    desktop = scope["desktop"]
+    scope["busy"] = True
+    scope["update_actions"]()
+    assert desktop.instate(["disabled"])
+    scope["close_window"]()
+    assert root.winfo_exists()
+    reply([])
+    assert desktop.instate(["!disabled"])
+    scope["close_window"]()
     tested = True
 
 

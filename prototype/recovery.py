@@ -97,6 +97,7 @@ def update_actions():
         button.configure(state="normal" if allowed[action] and not busy else "disabled")
     for field in fields.values():
         field.configure(state="disabled" if busy or not field["values"] else "readonly")
+    desktop.configure(state="disabled" if busy else "normal")
 
 
 def execute(action):
@@ -261,6 +262,12 @@ def adapt(event):
     layout_actions(row.winfo_width())
 
 
+def close_window():
+    if not busy:
+        root.destroy()
+
+
+root.protocol("WM_DELETE_WINDOW", close_window)
 frame.bind("<Configure>", adapt)
 row.bind("<Configure>", lambda event: layout_actions(event.width))
 def show_drive_help():
