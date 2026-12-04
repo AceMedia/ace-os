@@ -15,6 +15,23 @@ I record the Surface model and the kernel version from `uname -r`. In **Ace Task
 
 I booted the `469f09b` USB image in QEMU with Microsoft-enrolled OVMF. Ace Setup appeared, and Linux reported `SecureBoot = 1` and `SetupMode = 0` in its EFI variables. I check the live session on the exact model before choosing an internal drive.
 
+## Measure a Type Cover click jump
+
+In **Settings > Input**, I select the Type Cover touchpad and copy its current
+device settings. In **Pointer click test**, I place the pointer on the crosshair,
+press the pad without intentionally moving it, then release. I repeat this
+several times and compare with light taps. The newer test reports the distance
+from the crosshair at both press and release, plus the movement between them.
+That helps show whether the jump happens while applying pressure before the
+click registers.
+
+I take a first reading with the existing settings, then try **Steady tap
+preset** and apply it. If movement is worse, I restore the driver defaults or
+reapply my saved settings. I record the Surface model, Ace version, device name,
+click method and distances with [issue #50](https://github.com/AceMedia/ace-os/issues/50).
+The private X11 fixture verifies the distances displayed by the test. The
+Type Cover still needs a physical test.
+
 ## Check hardware Vulkan and Valve Proton
 
 On the installed Surface I record the Ace version, kernel, GPU and driver. In **Device Capabilities > Graphics**, I run the Vulkan presentation test and record the renderer that presented the sample. A hardware GPU and a software renderer can appear in the device list together. [Khronos Vulkan Tools](https://github.com/KhronosGroup/Vulkan-Tools)
