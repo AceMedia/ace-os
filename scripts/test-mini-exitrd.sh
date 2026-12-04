@@ -40,4 +40,8 @@ else
     "$bb" losetup -a || :
 fi
 "$bb" sync
-exec "$bb" poweroff -f
+action=${1:-poweroff}
+case "$action" in
+    reboot|halt|poweroff) exec "$bb" "$action" -f ;;
+    *) exec "$bb" poweroff -f ;;
+esac

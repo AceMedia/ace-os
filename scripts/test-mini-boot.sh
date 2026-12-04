@@ -13,6 +13,10 @@ sudo install -m644 "$repo"/prototype/{setup,installer,install_keyboard,install_p
 sudo install -m644 "$repo/prototype/desktop/pixel_keys.py" root/opt/ace-os/desktop/
 sudo bash "$repo/scripts/install-greeter-style.sh" root
 if [[ ${ACE_MINI_EXITRD:-false} == true ]]; then
+    action=${ACE_MINI_EXIT_ACTION:-poweroff}
+    case "$action" in poweroff|reboot|halt) ;; *) exit 2 ;; esac
+    sudo install -d root/etc/systemd/logind.conf.d
+    printf '[Login]\nHandlePowerKey=%s\n' "$action" | sudo tee root/etc/systemd/logind.conf.d/90-ace-qa.conf >/dev/null
     mkdir exitrd-package
     (
         cd exitrd-package

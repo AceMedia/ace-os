@@ -33,7 +33,12 @@ args = [
     "-device", "usb-tablet",
     "-nic", "user,model=virtio-net-pci", "-qmp", "unix:qmp,server=on,wait=off",
 ]
+exitrd = os.environ.get("ACE_MINI_EXITRD") == "true"
+exit_action = os.environ.get("ACE_MINI_EXIT_ACTION", "poweroff") if exitrd else "poweroff"
+shutdown_markers = {"poweroff": b"reboot: Power down", "reboot": b"reboot: Restarting system",
+                    "halt": b"reboot: System halted"}
 mini_media = [
+    *(["-no-reboot"] if exit_action == "reboot" and not install else []),
     "-drive", "if=none,id=mini,format=raw,readonly=on,file=mini.img",
     "-device", "usb-storage,drive=mini,bootindex=1",
 ]
@@ -171,17 +176,24 @@ with session([*args, *mini_media, "-serial", f"file:{evidence / 'boot.serial'}"]
                 raise RuntimeError("Installed guest did not shut down cleanly")
     if not install:
         powerdown()
-        if guest.wait(120) != 0:
-            raise RuntimeError("Live Mini guest did not power down cleanly")
-        boot_log = (evidence / "boot.serial").read_bytes()
-        if b"reboot: Power down" not in boot_log:
-            raise RuntimeError("Live Mini guest exited before reporting power-off")
+        serial = evidence / "boot.serial"
+        marker = shutdown_markers[exit_action]
+        deadline = time.monotonic() + 120
+        while time.monotonic() < deadline and guest.poll() is None:
+            if exit_action == "halt" and marker in serial.read_bytes():
+                break
+            time.sleep(1)
+        boot_log = serial.read_bytes()
+        if marker not in boot_log or guest.poll() not in (None, 0):
+            raise RuntimeError(f"Live Mini guest did not report clean {exit_action}")
+        if exit_action != "halt" and guest.poll() != 0:
+            raise RuntimeError(f"QEMU did not exit after {exit_action}")
         if has_disk:
             assert_blank_disk()
-        if (os.environ.get("ACE_MINI_EXITRD") == "true"
+        if (exitrd
                 and b"Ace exitrd QA: live root, medium and backing loop released." not in boot_log):
             raise RuntimeError("The experimental exitrd did not prove live storage cleanup")
-        print("Live Mini guest reported a normal power-off", flush=True)
+        print(f"Live Mini guest reported a normal {exit_action}", flush=True)
 
 
 if install:

@@ -6,6 +6,11 @@ on:
         description: Test experimental live-root cleanup during VM shutdown
         type: boolean
         default: false
+      exit_action:
+        description: Action to test with the experimental shutdown helper
+        type: choice
+        default: poweroff
+        options: [poweroff, reboot, halt]
       install:
         description: Install the chosen profile to a disposable VM disk and sign in
         type: boolean
@@ -41,6 +46,7 @@ jobs:
       - name: Build and test Ace Mini
         env:
           ACE_MINI_EXITRD: ${{ inputs.exitrd }}
+          ACE_MINI_EXIT_ACTION: ${{ inputs.exit_action }}
           ACE_MINI_INSTALL: ${{ inputs.install }}
           ACE_MINI_INSTALL_PROFILE: ${{ inputs.install_profile }}
         run: bash scripts/test-mini-boot.sh
