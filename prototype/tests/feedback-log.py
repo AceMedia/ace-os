@@ -18,3 +18,45 @@ with TemporaryDirectory() as folder:
     report = redact_game_log("Authorization: Bearer fake-token\nDXVK: Device lost")
     assert "fake-token" not in report and "DXVK: Device lost" in report
 print("Game-log boundaries and redaction passed.")
+
+if sys.argv[1:] == ["--ui"]:
+    import tkinter as tk
+    from types import SimpleNamespace
+    from unittest.mock import patch
+
+    from desktop import feedback
+
+    def controls(parent, kind):
+        for child in parent.winfo_children():
+            if isinstance(child, kind):
+                yield child
+            yield from controls(child, kind)
+
+    root = tk.Tk()
+    prefs = SimpleNamespace(values={"theme": "dark", "taskbar_edge": "bottom"})
+    with (patch.object(feedback.effects, "screenshot", return_value=None),
+          patch.object(feedback.shutil, "which", return_value=None),
+          patch.object(feedback.subprocess, "Popen") as external):
+        feedback.open_feedback(root, prefs)
+        editor = root.ace_feedback
+        next(controls(editor, tk.Entry)).insert(0, "Game crashed")
+        attempt, expected, actual = controls(editor, tk.Text)
+        attempt.insert("1.0", "I opened a game")
+        actual.insert("1.0", "The window closed")
+        review = next(w for w in controls(editor, tk.Button) if w["text"] == "Review report")
+        review.invoke()
+        panel = next(controls(editor, tk.Toplevel))
+        body = next(controls(panel, tk.Text))
+        assert panel.title() == "Review feedback"
+        assert body["state"] == "disabled"
+        assert "I opened a game" in body.get("1.0", "end")
+        assert "Ace session diagnostics" not in body.get("1.0", "end")
+        panel.destroy()
+        opt_in = next(w for w in controls(editor, tk.Checkbutton) if w["text"] == "Include diagnostics")
+        opt_in.invoke()
+        review.invoke()
+        body = next(controls(next(controls(editor, tk.Toplevel)), tk.Text))
+        assert "Ace session diagnostics" in body.get("1.0", "end")
+        external.assert_not_called()
+    root.destroy()
+    print("Feedback preview and diagnostics opt-in passed.")
