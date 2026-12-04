@@ -429,7 +429,8 @@ while :; do
     if [ "$connected" = yes ]; then
         [ -n "$edition" ] || choose_edition || exit 1
         if fetch_release "$medium" "$path"; then
-            printf '%s\n' "$edition" >"$state/install-profile"
+            printf '%s\n' "$edition" >"$medium/ace-install-profile"
+            chmod 0644 "$medium/ace-install-profile"
             if [ "$transport" = wifi ] && [ -s "$state/saved.conf" ]; then
                 # /run moves into the live root. NetworkManager consumes this
                 # private RAM file before starting and never writes it to disk.
