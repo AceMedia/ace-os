@@ -70,9 +70,10 @@ def presentation_status():
     args = [cube, "--c", "60"]
     vendor = hardware_profile.GPU_TARGETS.get(profile.active)
     index = None
-    if vendor and shutil.which("vulkaninfo"):
+    probe = shutil.which("vulkaninfo")
+    if probe:
         try:
-            summary = subprocess.run(["vulkaninfo", "--summary"], timeout=5, capture_output=True,
+            summary = subprocess.run([probe, "--summary"], timeout=5, capture_output=True,
                                      text=True, errors="replace", env={**os.environ, "LC_ALL": "C"})
             index = hardware_profile.vulkan_gpu_index(summary.stdout, vendor) if summary.returncode == 0 else None
             if index is not None:

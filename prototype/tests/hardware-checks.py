@@ -51,6 +51,22 @@ class HardwareChecks(unittest.TestCase):
             self.assertIn("unavailable for 1 of 3", hw.input_status(root, root))
 
     @patch.dict(hw.os.environ, {"DISPLAY": ":1"}, clear=True)
+    @patch.object(hw.shutil, "which", side_effect=lambda name: f"/usr/bin/{name}")
+    @patch.object(hardware_profile, "detect",
+                  return_value=hardware_profile.HardwareProfile("auto", "auto", (), True))
+    @patch.object(hw.subprocess, "run")
+    def test_auto_cube_prefers_physical_gpu_over_software_default(self, run, detect, which):
+        summary = ("GPU0:\n deviceType = PHYSICAL_DEVICE_TYPE_CPU\n"
+                   "GPU1:\n deviceType = PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU\n")
+        run.side_effect = [
+            subprocess.CompletedProcess([], 0, summary),
+            subprocess.CompletedProcess([], 0, "Selected GPU 1: Intel UHD, type: IntegratedGpu", ""),
+        ]
+        self.assertIn("Integrated GPU · Intel UHD", hw.presentation_status())
+        self.assertEqual(run.call_args.args[0],
+                         ["/usr/bin/vkcube", "--c", "60", "--gpu_number", "1"])
+
+    @patch.dict(hw.os.environ, {"DISPLAY": ":1"}, clear=True)
     @patch.object(hw.shutil, "which", return_value="/usr/bin/vkcube")
     @patch.object(hw.subprocess, "run")
     @patch.object(hardware_profile, "detect", return_value=hardware_profile.HardwareProfile("auto", "auto", (), True))
@@ -60,7 +76,7 @@ class HardwareChecks(unittest.TestCase):
         self.assertEqual(run.call_args.args[0], ["/usr/bin/vkcube", "--c", "60"])
         run.return_value = subprocess.CompletedProcess([], 1, "", "Cannot open display")
         self.assertIn("Cube failed (exit 1)", hw.presentation_status())
-        run.side_effect = subprocess.TimeoutExpired([], 12)
+        run.side_effect = [subprocess.CompletedProcess([], 1, ""), subprocess.TimeoutExpired([], 12)]
         self.assertIn("timed out", hw.presentation_status())
 
     @patch.dict(hw.os.environ, {"DISPLAY": ":1"}, clear=True)

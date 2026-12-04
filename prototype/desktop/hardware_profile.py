@@ -71,11 +71,11 @@ def detect(cmdline=None, sysroot=Path("/sys"), architecture=None):
     return HardwareProfile(requested, active, tuple(sorted(vendors)), matched)
 
 
-def vulkan_gpu_index(summary, vendor):
-    """Use Vulkan's own device index only when it identifies a matching physical GPU."""
+def vulkan_gpu_index(summary, vendor=None):
+    """Use Vulkan's own device index for the first physical GPU matching the optional vendor."""
     for match in re.finditer(r"^GPU(\d+):\s*$(.*?)(?=^GPU\d+:\s*$|\Z)", summary, re.M | re.S):
         fields = dict(re.findall(r"^\s*(vendorID|deviceType)\s*=\s*(\S+)", match[2], re.M))
         if fields.get("deviceType", "").endswith(("INTEGRATED_GPU", "DISCRETE_GPU")):
-            if VENDORS.get(fields.get("vendorID", "").lower()) == vendor:
+            if vendor is None or VENDORS.get(fields.get("vendorID", "").lower()) == vendor:
                 return match[1]
     return None
