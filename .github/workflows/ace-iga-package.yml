@@ -44,7 +44,9 @@ jobs:
           else
             echo "Untouched upstream Linux bundle failed its renderer check (exit $?)."
           fi
-          timeout 45s env QT_QPA_PLATFORM=offscreen /opt/ace-os/iga/IGA/IGA --smoke-test
+          smoke_status=0
+          timeout 45s env QT_QPA_PLATFORM=offscreen /opt/ace-os/iga/IGA/IGA --smoke-test || smoke_status=$?
+          echo "Packaged upstream renderer check exit: $smoke_status"
           printf '<title>Ace IGA package smoke</title><h1>IGA opened a local page</h1>' >"$HOME/check.html"
           python3 -m http.server 8177 --bind 127.0.0.1 --directory "$HOME" >"$RUNNER_TEMP/iga-http.log" 2>&1 &
           server=$!
@@ -72,6 +74,7 @@ jobs:
             cat "$RUNNER_TEMP/iga-http.log"
             exit 1
           ' || { cat "$RUNNER_TEMP/iga-browser.log"; exit 1; }
+          test "$smoke_status" -eq 0
           (cd "$RUNNER_TEMP/iga-package" && sha256sum ace-iga.deb >SHA256SUMS)
       - name: Retain the tested package
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
@@ -85,6 +88,11 @@ jobs:
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: ace-iga-launch-diagnostics
-          path: ${{ runner.temp }}/iga-failure.png
+          path: |
+            ${{ runner.temp }}/iga-failure.png
+            ${{ runner.temp }}/iga-http.log
+            ${{ runner.temp }}/iga-browser.log
+            ${{ runner.temp }}/iga-window-manager.log
+            ${{ runner.temp }}/iga-package/iga-release.json
           if-no-files-found: ignore
           retention-days: 7
