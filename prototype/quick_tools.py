@@ -50,15 +50,13 @@ def files(root):
 
     if root.is_symlink():
         raise ValueError(f"Expected a real directory: {root.name}")
-    result = {}
     for directory, dirs, names in os.walk(root, followlinks=False, onerror=fail):
-        dirs[:] = sorted(name for name in dirs
-                         if not (Path(directory) / name).is_symlink())
+        parent = Path(directory)
+        dirs[:] = sorted(name for name in dirs if not (parent / name).is_symlink())
         for name in sorted(names):
-            path = Path(directory) / name
+            path = parent / name
             if stat.S_ISREG(path.lstat().st_mode):
-                result[path.relative_to(root).as_posix()] = path
-    return result
+                yield path.relative_to(root).as_posix(), path
 
 
 def digest(path):
@@ -83,9 +81,15 @@ def verify(root, expected):
         for value in expected.values()
     ):
         raise ValueError("Backup manifest must contain SHA-256 hashes")
-    actual = {name: digest(path) for name, path in files(root).items()}
-    if actual != expected:
-        raise ValueError("Verification failed: files are missing, unexpected or changed")
+    error = "Verification failed: files are missing, unexpected or changed"
+    verified = 0
+    for name, path in files(root):
+        checksum = expected.get(name)
+        if checksum is None or digest(path) != checksum:
+            raise ValueError(error)
+        verified += 1
+    if verified != len(expected):
+        raise ValueError(error)
 
 
 def interrupt(_signal, _frame):
@@ -278,11 +282,11 @@ def main():
 
             if source:
                 root = attach(source[0], "source", "ntfs3" if source[2] == "ntfs" else source[2], True)
-                entries = files(root)
                 if args.action == "browse":
-                    for name in entries:
+                    for name, _ in files(root):
                         print(json.dumps(name, ensure_ascii=False))
                     return
+                entries = list(files(root))
             target = attach(destination[0], "destination", "ext4", args.action == "verify")
             backup = target / "Ace-Backup"
             payload = backup / "files"
@@ -296,7 +300,7 @@ def main():
                 return
             if os.path.lexists(backup):
                 raise ValueError("This drive already has an Ace-Backup. Choose another backup drive.")
-            required = sum(path.stat().st_size for path in entries.values())
+            required = sum(path.stat().st_size for _, path in entries)
             if shutil.disk_usage(target).free < required:
                 raise ValueError("The backup drive needs more free space. Choose a larger destination.")
             with tempfile.TemporaryDirectory(dir=target, prefix=".ace-backup-") as temporary:
@@ -304,7 +308,7 @@ def main():
                 payload = stage / "files"
                 payload.mkdir()
                 expected = {}
-                for name, path in entries.items():
+                for name, path in entries:
                     copy = payload / name
                     copy.parent.mkdir(parents=True, exist_ok=True)
                     expected[name] = copy_with_digest(path, copy)
