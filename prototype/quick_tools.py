@@ -59,6 +59,16 @@ def digest(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
+def copy_with_digest(source, destination):
+    checksum = hashlib.sha256()
+    with source.open("rb") as reader, destination.open("xb") as writer:
+        while chunk := reader.read(256 * 1024):
+            writer.write(chunk)
+            checksum.update(chunk)
+    shutil.copystat(source, destination)
+    return checksum.hexdigest()
+
+
 def verify(root, expected):
     if not isinstance(expected, dict) or any(
         not isinstance(value, str) or len(value) != 64
@@ -290,8 +300,7 @@ def main():
                 for name, path in entries.items():
                     copy = payload / name
                     copy.parent.mkdir(parents=True, exist_ok=True)
-                    expected[name] = digest(path)
-                    shutil.copy2(path, copy)
+                    expected[name] = copy_with_digest(path, copy)
                 verify(payload, expected)
                 (stage / manifest.name).write_text(
                     json.dumps(expected, ensure_ascii=False, indent=2) + "\n")
