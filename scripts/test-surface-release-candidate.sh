@@ -45,6 +45,13 @@ sudo install -m644 "$repo"/scripts/{install-to-vm-target,install-to-uefi-target,
 sudo install -m644 "$repo/scripts/physical_targets.py" "$repo/prototype/ace-info" root/opt/ace-os/
 sudo install -m755 "$repo/prototype/ace_mcp.py" root/opt/ace-os/
 sudo bash "$repo/scripts/install-greeter-style.sh" root
+if [[ ${ACE_QA_IGA:-false} == true ]]; then
+    mkdir "$work/iga"
+    python3 "$repo/scripts/fetch-iga-release.py" "$work/iga"
+    bash "$repo/scripts/package-iga-release.sh" "$work/iga" "$work/iga.deb"
+    export ACE_QA_IGA_VERSION
+    ACE_QA_IGA_VERSION=$(dpkg-deb -f "$work/iga.deb" Version)
+fi
 mkdir live
 sudo mksquashfs root live/filesystem.squashfs -comp zstd -Xcompression-level 5 -processors 2 -mem 256M -no-progress
 awk '$2!="./live/filesystem.squashfs"' old.sha256 >sha256sum.txt
@@ -70,11 +77,6 @@ if [[ ${ACE_QA_MEDIA:-false} == true ]]; then
     extras+=("$work/media.deb")
 fi
 if [[ ${ACE_QA_IGA:-false} == true ]]; then
-    mkdir "$work/iga"
-    python3 "$repo/scripts/fetch-iga-release.py" "$work/iga"
-    bash "$repo/scripts/package-iga-release.sh" "$work/iga" "$work/iga.deb"
-    export ACE_QA_IGA_VERSION
-    ACE_QA_IGA_VERSION=$(dpkg-deb -f "$work/iga.deb" Version)
     extras+=("$work/iga.deb")
     printf '<title>Ace IGA QA</title><h1>Ace IGA QA</h1><p>Official IGA loaded this page.</p>' >"$work/channel/iga-check.html"
 fi
