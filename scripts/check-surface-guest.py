@@ -590,6 +590,8 @@ with tempfile.TemporaryDirectory(prefix="ace-install-qa-") as tmp:
                     time.sleep(2)
                     raise
                 shutil.copyfile(updated.screenshot, trace / "official-iga.png")
+                if not re.search(r'"GET /iga-check\.html HTTP/1\.[01]" 200 ', options.ui_log.read_text()):
+                    raise RuntimeError("The IGA fixture was visible but the server did not record a successful request.")
                 updated.key("alt+f4")
 
             if os.environ.get("ACE_QA_MEDIA") == "true":
