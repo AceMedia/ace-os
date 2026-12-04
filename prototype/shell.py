@@ -9,7 +9,8 @@ from pathlib import Path
 from desktop import appearance, capabilities, desktop_widgets, diagnostics, files, launcher, monitor, panel, settings, store, theme as t, updates, wallpaper, window_snap
 
 installed = Path("/etc/ace-os/installed-vm").is_file()
-persistent = installed or ("persistence-label=ACE_DESKTOP_RW" in Path("/proc/cmdline").read_text().split()
+installed_board = Path("/etc/ace-os/installed-board").is_file()
+persistent = installed or installed_board or ("persistence-label=ACE_DESKTOP_RW" in Path("/proc/cmdline").read_text().split()
               and shutil.disk_usage("/").total > 8 * 1024**3)
 restored_resolution = persistent and settings.restore_resolution()
 layout = Path.home() / ".config/ace-os/layout"
@@ -34,7 +35,8 @@ else:
     root.geometry(f"{root.winfo_screenwidth()}x{root.winfo_screenheight()}+0+0")
     root.lower()
 
-session_label = ("Installed VM test" if installed else "Persistent live session" if persistent
+session_label = ("Installed VM test" if installed else "Installed Ace OS" if installed_board
+                 else "Persistent live session" if persistent
                  else "Live session · changes are temporary")
 status = tk.StringVar(value=session_label)
 popup = None
