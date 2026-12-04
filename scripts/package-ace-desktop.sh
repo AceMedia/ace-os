@@ -8,6 +8,7 @@ scratch=$(mktemp -d)
 trap 'rm -rf -- "$scratch"' EXIT
 install -d "$scratch/DEBIAN" "$scratch/opt/ace-os/desktop"
 install -m644 "$repo"/prototype/{shell,setup,ace-gaming}.py "$scratch/opt/ace-os/"
+install -m644 "$repo/scripts/provision-local-user.sh" "$scratch/opt/ace-os/"
 install -Dm755 "$repo/prototype/ace-terminal-gui" "$scratch/usr/bin/ace-terminal"
 install -Dm755 "$repo/prototype/ace-info" "$scratch/usr/bin/ace-info"
 install -Dm755 "$repo/prototype/python_packages.py" "$scratch/opt/ace-os/python_packages.py"
@@ -26,7 +27,7 @@ Package: ace-os-desktop
 Version: $version
 Architecture: all
 Maintainer: AceMedia
-Depends: systemd-timesyncd | time-daemon, python3-tk, wmctrl, x11-utils, x11-xserver-utils
+Depends: systemd-timesyncd | time-daemon, python3-tk, wmctrl, x11-utils, x11-xserver-utils, xterm
 Recommends: python3-pil.imagetk, xcape
 Suggests: python3-yaml, poppler-utils, ffmpeg, python3-gi, python3-gi-cairo, gir1.2-gtk-3.0, gir1.2-vte-2.91
 Description: Ace AIO OS desktop applications and settings
