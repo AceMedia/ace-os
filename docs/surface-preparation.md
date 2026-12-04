@@ -36,7 +36,13 @@ Type Cover still needs a physical test.
 
 On the installed Surface I record the Ace version, kernel, GPU and driver. In **Device Capabilities > Graphics**, I run the Vulkan presentation test and record the renderer that presented the sample. A hardware GPU and a software renderer can appear in the device list together. [Khronos Vulkan Tools](https://github.com/KhronosGroup/Vulkan-Tools)
 
-In Steam I open **Properties > Compatibility** for Shredder’s Revenge and select a Valve Proton version. I install to **This device** and start a local game. I record the Proton version, title screen, gameplay, controls and sound separately. If it fails, I enable Proton logging for that game for one run and review the log for app 1361510. I clear the launch option afterwards. This game check is still open on the Surface. [Valve Proton runtime options](https://github.com/ValveSoftware/Proton#runtime-config-options)
+In Steam I open **Properties > Compatibility** for Shredder’s Revenge and select a Valve Proton version. I install to **This device** and start a local game. I record the Proton version, title screen, gameplay, controls and sound separately. To capture the renderer, I put the following in **Properties > General > Launch Options** for one run:
+
+```text
+DXVK_HUD=devinfo,api PROTON_LOG=1 %command%
+```
+
+If the game uses DXVK, its overlay shows the GPU, driver and Direct3D feature level. If the overlay is absent or the game fails to open, I check `steam-1361510.log` in my home folder for the renderer and any errors. I record the renderer as unconfirmed if neither source identifies it. I restore my previous launch options afterwards and share only the relevant log lines with personal paths removed. This game check is still open on the Surface. [DXVK overlay options](https://github.com/doitsujin/dxvk#hud) · [Valve Proton runtime options](https://github.com/ValveSoftware/Proton#runtime-config-options)
 
 ## Check the installed network connection
 
