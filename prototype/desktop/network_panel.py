@@ -85,21 +85,27 @@ class Indicator:
         _, _, _, muted, accent = self.colours
         wired = self.state.get("carrier", False)
         connected = self.state.get("wired_connected", False)
-        bars = max(1, (self.state.get("signal", 0) + 24) // 25) if self.state.get("wireless_connected") else 0
+        bars = min(4, max(1, (self.state.get("signal", 0) + 24) // 25)) if self.state.get("wireless_connected") else 0
         key = (wired, connected, bars, muted, accent)
         if key == getattr(self, "rendered", None):
             return
         self.rendered = key
         self.image.blank()
         if wired:
-            colour = accent if self.state.get("wired_connected") else muted
+            colour = accent if connected else muted
+            scale = 2 if bars else 3
+            left, top = (0, 6) if bars else (2, 2)
             for y, row in enumerate(("########", "#......#", "#.#..#.#", "#.#..#.#", "#......#", "##....##", ".##..##.", "..####..")):
                 for x, v in enumerate(row):
                     if v == "#":
-                        self.image.put(colour, to=(2+x*3, 2+y*3, 5+x*3, 5+y*3))
-        else:
+                        px, py = left + x * scale, top + y * scale
+                        self.image.put(colour, to=(px, py, px + scale, py + scale))
+        if not wired or bars:
+            left, pitch, width, step, bottom = (16, 3, 2, 3, 22) if wired else (2, 6, 4, 5, 25)
             for i in range(4):
-                self.image.put(accent if i < bars else muted, to=(2+6*i, 20-5*i, 6+6*i, 25))
+                x = left + pitch * i
+                self.image.put(accent if i < bars else muted,
+                               to=(x, bottom - (i + 1) * step, x + width, bottom))
 
     def poll(self):
         def update(state, error):

@@ -35,5 +35,12 @@ assert all(c == "grey" for c, _ in widget.image.pixels)
 widget.state = dict(carrier=True, wired_connected=True)
 widget.draw()
 assert len(widget.image.pixels) > 4 and all(c == "active" for c, _ in widget.image.pixels)
+widget.state.update(wireless_connected=True, signal=50)
+widget.draw()
+wired_cells = [(colour, rect) for colour, rect in widget.image.pixels if rect[2] <= 16]
+wifi_cells = [(colour, rect) for colour, rect in widget.image.pixels if rect[0] >= 16]
+assert len(wired_cells) > 4 and all(colour == "active" for colour, _ in wired_cells)
+assert [colour for colour, _ in wifi_cells] == ["active", "active", "grey", "grey"]
+
 assert "hardware switch" in describe(dict(wired="",wifi="wlan0",wireless_connected=False,hardware=False))
 print("Network glyph, security classification and sanitised errors passed.")
