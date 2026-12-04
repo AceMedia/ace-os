@@ -2,7 +2,7 @@
 
 Ace OS boots on x64 UEFI in the Surface-style VM. I can try Ace Full or the Ace Lite launcher, install to a drive, or open Recovery and Utilities. The full desktop uses Ace pixel type and dithered wallpaper, with Openbox managing the windows.
 
-I tested clean installation, first sign-in, recovery from a read-only NTFS fixture and a signed upgrade that persisted after reboot. The public preview channel currently offers 0.1.16, built from the exact source and package in the release-version VM check. Later changes to Lite’s taskbar, pointer reconnect and Ace Media are on main and are tested separately. [Signed updates](signed-updates.md) · [Release-version VM results](https://github.com/AceMedia/ace-os/actions/runs/47263210130)
+I tested clean installation, first sign-in, recovery from a read-only NTFS fixture and a signed upgrade that persisted after reboot. The public preview channel currently offers 0.1.17 and optional Ace Media 0.1.0. Both packages match the passing release-version VM run. I can update the desktop from Ace Updates and install the player from Ace Store. [Signed updates](signed-updates.md) · [Release-version VM results](https://github.com/AceMedia/ace-os/actions/runs/47272613604)
 
 I played The Binding of Isaac through GE-Proton in the Windows-hosted VM. This verified gameplay and keyboard input with software rendering. Valve Proton and hardware Vulkan on the Surface are separate checks. The physical Surface also installed the earlier 0.1.12 update through Ace Updates. The Pi, uConsole and Mac builds have separate test tracks. [Gaming evidence](python-and-gaming.md) · [Surface checks](surface-preparation.md)
 
