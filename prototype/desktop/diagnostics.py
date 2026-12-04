@@ -13,7 +13,12 @@ CHECKS = (
     ("Failed services", ("systemctl", "--failed", "--plain", "--no-pager")),
     ("Boot timing", ("systemd-analyze", "time")),
     ("Mounted root", ("findmnt", "-n", "-o", "SOURCE,FSTYPE,TARGET", "/")),
-    ("Detected drives", ("lsblk", "-o", "NAME,SIZE,RO,TYPE,FSTYPE,LABEL,MOUNTPOINTS")),
+    ("Detected drives and partition layout",
+     ("lsblk", "-o", "NAME,SIZE,RO,TYPE,TRAN,PTTYPE,FSTYPE,FSVER,LABEL,MOUNTPOINTS")),
+    ("Mounted filesystem free space",
+     ("df", "--local", "--human-readable", "--type=ext4", "--type=btrfs", "--type=xfs",
+      "--type=vfat", "--type=exfat", "--type=ntfs", "--type=ntfs3", "--type=fuseblk",
+      "--type=overlay")),
 )
 
 
