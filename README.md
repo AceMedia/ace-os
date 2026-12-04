@@ -21,7 +21,7 @@ Start a live session from USB, install a desktop that suits your hardware, or ke
 
 The offline ISO's [SHA-256 file](https://github.com/AceMedia/ace-os/releases/download/network-installer-preview-4/Ace-installer-preview.iso.sha256) covers both live desktop choices and the recovery toolkit.
 
-Already running the AMD64 preview? **Ace OS 0.1.24** is available in Ace Updates. Choose **Check Ace channel**, then **Install Ace update**. The download links above are for boot media. [Signed update verification](docs/signed-updates.md)
+Already running the AMD64 preview? **Ace OS 0.1.25** is available in Ace Updates. Choose **Check Ace channel**, then **Install Ace update**. The download links above are for boot media. [Signed update verification](docs/signed-updates.md)
 
 ## Make the boot drive you need
 
