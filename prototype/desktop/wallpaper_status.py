@@ -88,9 +88,15 @@ FIELD_COLOURS = {
 def fit_text(text, limit, font):
     if font.measure(text) <= limit:
         return text
-    while text and font.measure(text + "…") > limit:
-        text = text[:-1]
-    return text + "…"
+    # This layer uses a monospace font, so prefix widths are nondecreasing.
+    low, high = 0, len(text)
+    while low < high:
+        middle = (low + high + 1) // 2
+        if font.measure(text[:middle] + "…") <= limit:
+            low = middle
+        else:
+            high = middle - 1
+    return text[:low] + "…"
 
 
 
