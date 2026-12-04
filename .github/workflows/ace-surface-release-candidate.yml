@@ -61,9 +61,6 @@ jobs:
           fi
           curl --fail --location --retry 3 --retry-max-time 420 --connect-timeout 20 --max-time 300 --output installer.iso \
             https://github.com/AceMedia/ace-os/releases/download/network-installer-preview-3/Ace-installer-preview.iso
-      - name: Install the static shutdown helper for the optical trial
-        if: inputs.optical_exitrd
-        run: sudo apt-get install -y --no-install-recommends busybox-static
       - name: Build and test the proposed installer and package
         env:
           GH_TOKEN: ${{ github.token }}

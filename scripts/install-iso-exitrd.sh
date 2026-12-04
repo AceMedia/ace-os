@@ -2,9 +2,19 @@
 # Stage the shared shutdown root for verified optical and USB live media.
 set -euo pipefail
 root=$(realpath -e "${1:?live root}")
-binary=$(realpath -e "${2:?static BusyBox executable}")
 repo=$(cd "$(dirname "$0")/.." && pwd)
 [[ "$root" != / && -d "$root/etc/systemd/system" ]]
+# Extract the signed Debian package without replacing the live shell's BusyBox.
+stage=$(mktemp -d "$root/tmp/ace-exitrd.XXXXXXXX")
+trap 'rm -rf -- "$stage"' EXIT
+chmod 755 "$stage"
+chroot "$root" /bin/sh -ec 'cd "$1"; apt-get download busybox-static' sh "${stage#"$root"}"
+deb=( "$stage"/busybox-static_*.deb )
+[[ ${#deb[@]} -eq 1 && -f ${deb[0]} ]]
+dpkg-deb -x "${deb[0]}" "$stage/tools"
+binary="$stage/tools/usr/bin/busybox"
+[[ -x "$binary" ]] || binary="$stage/tools/bin/busybox"
+test -x "$binary"
 headers=$(LC_ALL=C readelf -l "$binary")
 if grep -q INTERP <<<"$headers"; then
     echo 'The live shutdown root needs a static BusyBox executable.' >&2

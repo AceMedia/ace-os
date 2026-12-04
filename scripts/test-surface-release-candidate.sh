@@ -52,6 +52,10 @@ sudo install -Dm755 "$repo/prototype/ace-terminal-gui" root/usr/bin/ace-terminal
 sudo cp -L /etc/resolv.conf root/etc/resolv.conf
 sudo chroot root apt-get -o APT::Update::Error-Mode=any update
 sudo chroot root env DEBIAN_FRONTEND=noninteractive apt-get -y --no-install-recommends install     python3-gi python3-gi-cairo gir1.2-gtk-3.0 gir1.2-vte-2.91
+if [[ ${ACE_QA_OPTICAL_EXITRD:-false} == true ]]; then
+    [[ ${ACE_QA_DEVELOPMENT:-false} == true ]]
+    sudo bash "$repo/scripts/install-iso-exitrd.sh" root
+fi
 sudo chroot root apt-get clean
 sudo truncate -s 0 root/etc/resolv.conf
 # Use the same installer helpers as a fresh live image built from this revision.
@@ -83,10 +87,6 @@ if [[ ${ACE_QA_IGA_OFFLINE:-false} == true ]]; then
     sudo bash "$repo/scripts/install-live-iga.sh" root "$bundle"
     sudo chroot root apt-get clean
     sudo truncate -s 0 root/etc/resolv.conf
-fi
-if [[ ${ACE_QA_OPTICAL_EXITRD:-false} == true ]]; then
-    [[ ${ACE_QA_DEVELOPMENT:-false} == true ]]
-    sudo bash "$repo/scripts/install-iso-exitrd.sh" root "$(command -v busybox)"
 fi
 mkdir live
 sudo mksquashfs root live/filesystem.squashfs -comp zstd -Xcompression-level 5 -processors 2 -mem 256M -no-progress
