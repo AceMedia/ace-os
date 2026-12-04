@@ -156,6 +156,18 @@ def advance(_=None):
             time.sleep(0.05)
         assert table.get_children(), "System Monitor did not show any processes"
         assert graph.find_withtag("cpu"), "System Monitor did not draw a CPU sample"
+    if app == "Capabilities":
+        graphics = window.nametowidget(tabs.select())
+        pending = "Checking the OpenGL renderer…"
+        heading = next(widget for widget in controls(graphics, tk.Label)
+                       if str(widget["text"]).casefold() == "x11 opengl")
+        report, = heading.master.grid_slaves(row=heading.grid_info()["row"], column=1)
+        deadline = time.monotonic() + 8
+        while report["text"] == pending and time.monotonic() < deadline:
+            root.update()
+            time.sleep(.05)
+        assert report["text"] != pending and "Install mesa-utils" not in report["text"], report["text"]
+        print(f"Installed guest OpenGL ({mode}): {report['text']}", flush=True)
     if (app, mode) == ("Capabilities", "dark"):
         button = next(widget for widget in controls(window, ttk.Button)
                       if widget["text"] == "TEST VULKAN PRESENTATION")
