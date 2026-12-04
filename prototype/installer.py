@@ -163,8 +163,8 @@ def main():
 
     root.bind("<FocusIn>", reveal)
     def section(parent, title):
-        card = tk.Frame(parent, bg=t.PANEL, highlightbackground=t.FIELD_COLOURS[t.mode][0], highlightthickness=2,
-                        padx=12, pady=7)
+        card = tk.Frame(parent, bg=t.PANEL, highlightbackground=t.LINE, highlightthickness=1,
+                        padx=13, pady=8)
         tk.Label(card, text=title, bg=t.PANEL, fg=t.INK, font=(t.PIXEL, 9)).pack(anchor="w", pady=(0, 5))
         return card
 
