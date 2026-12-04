@@ -197,16 +197,18 @@ ICONS = {
 }
 BG, RAIL, FACE, EDGE = "#191b1c", "#101415", "#222627", "#424a49"
 INK, MUTED, ORANGE, MINT = "#f1eee9", "#b0b9b5", "#ffa52d", "#91dece"
-RELEASES = "https://github.com/AceMedia/ace-os/releases/tag/network-installer-preview-3"
+RELEASES = "https://github.com/AceMedia/ace-os/releases/tag/network-installer-preview-4"
 # The name and byte count select the published digest. compose() checks the
 # complete file against it before reading the boot configuration or payload.
 KNOWN = {
     "full": (
+        ("Ace-installer-preview.iso", 1920925696, "19a62559f91258e257b3ec1101c3376c27d7a1c0cbc35cf648d52f15726963da"),
         ("Ace-installer-preview.iso", 1920729088, "8c493ec2d196ab75585487599c342f0e8569afa913b68cb6799146967453fd55"),
         ("Ace-installer-preview.iso", 1919221760, "f5338a0fae7771fbe1bf223c773605e6370caf578d831af513dd7ab2551cbfe6"),
         ("ace-uefi-usb-0a4b915.iso", 1915027456, "88b871a044431822fd93591079fe20b1da372267b876d6ae277b3de2a6250fd6"),
     ),
     "mini": (
+        ("Ace-Network-Installer.img", 47185920, "f01756086d5fefd145c6c5aeba659e261b9e21b5a7558771246841d7f192edc3"),
         ("Ace-Network-Installer.img", 51380224, "8c98a12b6d8583cd83979da7c71a75b99f5e6a105ecdcb8829fef3e3aaf73d69"),
         ("Ace-Surface-Installer.img", 51380224, "075772ea176cb8792c9ed9075eb78a66b6d68c4104f1e1f8cddf8080b22eea99"),
         ("Ace-Surface-WiFi.img", 51380224, "3a99acb2d603c5dee9e7587f608e1ff190e7c551116124bdf14e5626de202628"),

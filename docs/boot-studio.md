@@ -2,7 +2,7 @@
 
 Run Boot Studio on Windows, Linux or macOS to assemble an image for another computer. Select the target hardware, choose the boot modes, then choose the release files and a new output filename. The tool verifies the source files and writes an image, a SHA-256 sidecar and a build manifest.
 
-For an x64 build I use `Ace-Network-Installer.img` for Ace Mini, `Ace-installer-preview.iso` for offline modes, or both for a combined menu. Boot Studio recognises these release files and checks their pinned SHA-256 digests. For a board build I need the matching board release manifest and media. [Download the release files](https://github.com/AceMedia/ace-os/releases/tag/network-installer-preview-3)
+For an x64 build I use `Ace-Network-Installer.img` for Ace Mini, `Ace-installer-preview.iso` for offline modes, or both for a combined menu. Boot Studio from the current source recognises preview 4 and checks its pinned SHA-256 digests. The older packaged Boot Studio preview uses the [preview 3 media](https://github.com/AceMedia/ace-os/releases/tag/network-installer-preview-3). For a board build I need the matching board release manifest and media. [Download preview 4](https://github.com/AceMedia/ace-os/releases/tag/network-installer-preview-4)
 
 ## Editions and tools
 
