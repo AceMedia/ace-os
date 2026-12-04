@@ -48,6 +48,19 @@ For Recovery I run `gh workflow run ace-recovery-guest.yml --ref main`. It pins 
 I record the installer image hash and boot that exact candidate in a UEFI guest before releasing it. I review a disposable target, cancel once and compare its hash. I then install to a disposable target, detach the live media and sign in with the new account. I check Recovery with a hardware read-only fixture and a separate writable backup, then verify the backup and confirm the source hash. I record Utilities, networking and signed updates separately. The physical Surface remains its own check in #39.
 
 
+### Exact installer gate
+
+From the repository, I start the release-version VM check with
+`gh workflow run ace-surface-release-candidate.yml -f development_build=false`.
+I check the artefact's `build.txt`, `installer.sha256` and `desktop.sha256`
+against the source and files I intend to release. The guest checks optical
+and USB boot, cancellation, Recovery on a read-only NTFS source, clean
+installation, first sign-in and a signed update that persists after reboot.
+
+The temporary test signing key is scoped to the guest. The production archive
+still needs to be signed with the preview key and verified over HTTPS before
+I advertise the update. I record the Surface hardware results under #39.
+
 ## Local MCP system information
 
 Point an MCP client's stdio configuration at `/usr/bin/ace-mcp`. To try it
