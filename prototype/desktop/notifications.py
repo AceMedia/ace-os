@@ -100,8 +100,15 @@ def open_sidebar(panel, desktop, preferences, notes, position):
             if top:
                 listing.yview(top + 1)
         else:
+            selected = listing.curselection()
+            note = previous[selected[0]] if selected and selected[0] < len(previous) else None
             listing.delete(0, "end")
             listing.insert("end", *display)
+            if note in fresh:
+                row = fresh.index(note)
+                listing.selection_set(row)
+                listing.activate(row)
+                listing.see(row)
         previous = display
 
     def schedule(*_):
