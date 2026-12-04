@@ -30,6 +30,18 @@ The default boot entry waits for late Wi-Fi devices and follows interface rename
 The early drivers cover Marvell USB, PCIe and SDIO, including USB8797 and PCIe8897 firmware, plus selected Intel 7265, 8265, 9000, AX200 and AX201 firmware. USB HID and common Surface keyboard drivers are included. On the retry prompt, press **u** for the offline signed firmware companion. Attach the companion as a separate FAT USB volume labelled ACE_WIFI. It is checked against the embedded public key, running kernel and pinned release. A new kernel driver requires an updated bootstrap. The Wi-Fi adapter and input hardware determine which of these drivers the computer uses.
 
 
+## Check a Mini build in a VM
+
+I can run the **Ace Mini network boot** workflow on the revision I want to check:
+
+    gh workflow run ace-mini-boot.yml --ref main
+
+The workflow pins the source ISO hash, stages the installer source from the chosen revision and builds a Mini image. QEMU boots it with Secure Boot and serves the test payload on its own network. The VM takes the Ethernet fallback and checks Ace Full, Ace Lite and Command line in separate boots.
+
+The evidence bundle contains the picker and installer screenshots, HTTP requests and guest logs for each run. The Ace Full case also opens the disk and account review on a disposable 16 GiB disk and checks for writes after cancelling.
+
+This run covers the rebuilt test image and Ethernet path. Published release media, a completed disk installation, first sign-in, and Wi-Fi and touch on physical hardware each need their own results.
+
 ## Optional early touchscreen keyboard
 
 For an experimental Surface touchscreen build, set ACE_NETBOOT_TOUCH_DEB to a local copy of Debian's buffyboard 3.5.1+dfsg-2 amd64 package. Pass the variable through sudo with --preserve-env=ACE_NETBOOT_TOUCH_DEB. The builder checks its pinned SHA-256 and uses the live release's own Debian libraries. The touch helper starts when the firmware identifies a Surface, the local framebuffer console is active and udev reports a touchscreen. A Type Cover or USB keyboard remains available throughout.
