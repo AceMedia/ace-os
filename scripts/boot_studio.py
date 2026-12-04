@@ -93,6 +93,7 @@ FLAVOURS = {
     ),
 }
 MODE_NAMES = {
+    "console": "Command line",
     "mini": "Ace Mini · network installer",
     "full": "Ace Full · live desktop",
     "light": "Ace Lite · lightweight desktop",

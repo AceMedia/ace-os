@@ -175,4 +175,8 @@ printf '\n'
             }
     }
 '
-printf '\n%s\n\n' 'Commands   ace-info  •  btm  •  rg  •  jq  •  tmux'
+printf '\nCommands   ace-info'
+for tool in btm rg jq tmux; do
+    if command -v "$tool" >/dev/null 2>&1; then printf '  •  %s' "$tool"; fi
+done
+printf '\n\n'

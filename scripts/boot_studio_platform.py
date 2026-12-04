@@ -10,6 +10,8 @@ import tempfile
 import uuid
 
 from boot_studio_media import ENTRIES, hash_stream
+
+BOARD_ENTRIES = {*ENTRIES, "console"}
 from flipper_media import ESP, SECTOR, gpt, read_at, require
 
 MODELS = {"raspberry-pi": ("pi-4b", "pi-5b"), "uconsole-cm4": ("uconsole-cm4",),
@@ -43,7 +45,7 @@ def read_board_manifest(manifest, hardware, entries=None):
     if hardware == "uconsole-cm4":
         require(data.get("carrier_stack") == "clockworkpi-uconsole-cm4", "A uConsole CM4 carrier stack is required.")
     declared = data.get("entries")
-    require(isinstance(declared, list) and declared and all(isinstance(v, str) and v in ENTRIES for v in declared)
+    require(isinstance(declared, list) and declared and all(isinstance(v, str) and v in BOARD_ENTRIES for v in declared)
             and len(set(declared)) == len(declared), "The board release declares invalid boot modes.")
     require(entries is None or set(entries) == set(declared),
             "The board release modes changed. Review the manifest again.")
