@@ -94,13 +94,13 @@ def update_iga(expected):
         if not expected or available_version("ace-iga", current) != expected:
             return False, "The available IGA release changed. Check again before installing."
         with tempfile.TemporaryDirectory(prefix="ace-iga-") as directory:
-            command("apt-get", *APT, "download", f"ace-iga={expected}", cwd=directory, timeout=350)
+            command("apt-get", *APT, "download", f"ace-iga={expected}", cwd=directory, timeout=230)
             package, = Path(directory).glob("ace-iga_*.deb")
             metadata = command("dpkg-deb", "-f", str(package), "Package", "Version")
             if metadata.splitlines() != ["Package: ace-iga", f"Version: {expected}"]:
                 raise ValueError("The signed IGA package does not match the requested version.")
             command("apt-get", "-y", "--no-remove", "--no-install-recommends",
-                    "install", "--", str(package), timeout=350)
+                    "install", "--", str(package), timeout=270)
         if installed_iga() != expected:
             return False, "The installed IGA version could not be verified."
         return True, {"iga_installed": expected, "iga_available": ""}

@@ -63,6 +63,10 @@ class Updates:
         self.release_text = tk.StringVar(master=root, value="No Ace release check has run.")
         self.release_available = tk.StringVar(master=root)
         self.announced_release = ""
+        self.iga_text = tk.StringVar(master=root)
+        self.iga_available = ""
+        self.iga_button = None
+        self.announced_iga = ""
         self.running_version = update_activation.desktop_version()
         self.action_row = None
         self.release_buttons = ()
@@ -96,6 +100,8 @@ class Updates:
             return
         if action in {"check-ace", "install-ace"}:
             self.release_text.set("Verifying the signed Ace archive…")
+        elif action == "install-iga-update":
+            self.iga_text.set("Verifying the signed IGA update…")
         elif action != "source":
             self.package_text.set("Working with the configured Debian archive…")
         self.active = True
@@ -105,7 +111,7 @@ class Updates:
             package = None
             remote = None
             release = None
-            if action in {"check-ace", "install-ace"}:
+            if action in {"check-ace", "install-ace", "install-iga-update"}:
                 release = store.request(action, module)
             elif action != "source":
                 task = "refresh"
@@ -138,13 +144,34 @@ class Updates:
             self.root.after(120, self.poll)
             return
         self.active = False
-        if release is not None:
+        if release is not None and action == "install-iga-update":
+            ok, result = release
+            self.iga_available = ""
+            if ok:
+                self.announced_iga = ""
+                message = "IGA updated. Reopen IGA to use the new build."
+                self.iga_text.set(message)
+                self.root.ace_status.set(message)
+            else:
+                self.iga_text.set(str(result))
+        elif release is not None:
             ok, result = release
             if not ok:
                 self.release_available.set("")
                 self.release_text.set(str(result))
+                self.iga_available = ""
+                self.iga_text.set("")
             else:
                 version, available = result["installed"], result["available"]
+                if action == "check-ace" or "iga_installed" in result:
+                    self.iga_available = result.get("iga_available", "")
+                    if self.iga_available:
+                        self.iga_text.set(f"Signed IGA update available. Installed package {result['iga_installed']}.")
+                        if self.iga_available != self.announced_iga:
+                            self.root.ace_status.set("Signed IGA update available in Ace Updates")
+                    else:
+                        self.iga_text.set("")
+                    self.announced_iga = self.iga_available
                 self.release_available.set(available)
                 if available:
                     self.release_text.set(f"Signed Ace update {available} available. Installed version {version}.")
@@ -196,6 +223,12 @@ class Updates:
             return
         check.configure(state="disabled" if self.active else "normal")
         install.configure(state="normal" if self.release_available.get() and not self.active else "disabled")
+        if self.iga_button is not None and self.iga_button.winfo_exists():
+            if self.iga_available:
+                self.iga_button.pack(anchor="w", pady=(2, 0))
+                self.iga_button.configure(state="disabled" if self.active else "normal")
+            else:
+                self.iga_button.pack_forget()
 
     def update_actions(self):
         self.update_release_buttons()
@@ -274,6 +307,18 @@ class Updates:
             install = t.primary_button(release_row, text="Install Ace update", command=install_release)
             install.pack(side="left", padx=6)
 
+            iga_row = tk.Frame(frame)
+            iga_row.pack(fill="x")
+            tk.Label(iga_row, textvariable=self.iga_text, justify="left",
+                     wraplength=width - 28).pack(anchor="w")
+
+            def install_iga():
+                version = self.iga_available
+                if version and dialog.confirm(window, "Install signed IGA update", f"Install IGA package {version}?",
+                                              "Install IGA update"):
+                    self.run("install-iga-update", version)
+
+            self.iga_button = t.primary_button(iga_row, text="Install IGA update", command=install_iga)
             self.release_buttons = check, install
             release_trace = self.release_available.trace_add("write", lambda *_: self.update_release_buttons())
             window.bind("<Destroy>", lambda event: self.release_available.trace_remove("write", release_trace)
