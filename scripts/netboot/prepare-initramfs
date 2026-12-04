@@ -13,8 +13,11 @@ if [[ ! -x /usr/lib/ace-netboot/exitrd/busybox ]]; then
         cd "$stage"
         apt-get -o Acquire::Check-Valid-Until=false download busybox-static
         dpkg-deb -x busybox-static_*.deb payload
-        binary=$(find payload -type f -name busybox -print -quit)
-        install -m755 "${binary:?Missing static BusyBox}" /usr/lib/ace-netboot/exitrd/busybox
+        # The package also contains a text file named busybox under share/.
+        binary=payload/usr/bin/busybox
+        if [[ ! -x "$binary" ]]; then binary=payload/bin/busybox; fi
+        install -m755 "$binary" /usr/lib/ace-netboot/exitrd/busybox
+        /usr/lib/ace-netboot/exitrd/busybox true
     )
 fi
 mkdir -p /var/tmp/ace-netboot-debs/partial
