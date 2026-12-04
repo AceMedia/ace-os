@@ -109,8 +109,18 @@ def advance(_=None):
         window = root._ace_store
         search = next(controls(window, ttk.Entry))
         search.insert(0, "blender")
-        window.update_idletasks()
-        labels = {widget["text"] for widget in controls(window, tk.Label) if widget.winfo_ismapped()}
+        deadline = time.monotonic() + 12
+        labels = set()
+        while time.monotonic() < deadline:
+            root.update()
+            labels = {widget["text"] for widget in controls(window, tk.Label) if widget.winfo_ismapped()}
+            if not any("Searching the APT catalogue" in text or "Checking installed apps" in text
+                       for text in labels):
+                break
+            time.sleep(.05)
+        else:
+            raise RuntimeError(f"Ace Store did not finish its catalogue search: {labels}")
+        assert "Could not read the local APT catalogue." not in labels, labels
         assert {"BUILT FOR ACE", "Blender"} <= labels and "VLC" not in labels, labels
         category = next(controls(window, ttk.Combobox))
         assert {"All apps", "Installed apps", "Games"} <= set(category["values"])
