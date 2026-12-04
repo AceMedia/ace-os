@@ -97,3 +97,7 @@ When system components need a restart, Ace Updates explains why and lets me rest
 - I can pause System Monitor, sort by PID, see the filtered process count and copy selected process details.
 
 I moved process sampling off the desktop thread and changed the process list to update existing rows. Hidden monitor and widget views skip sampling. Value-only widgets skip empty chart redraws, and a still ASCII wallpaper skips repaints while the displayed data is unchanged. The audio indicator reads level and mute together. Both network and audio icons skip redundant redraws, and a disconnected Wi-Fi radio avoids an unused access-point lookup. CPU sampling reads just the aggregate line of the kernel counters.
+
+### Desktop preview 0.1.19
+
+I verified a clean VM install, graphical sign-in, rejection of tampered metadata, the upgrade from 0.1.18 and the installed version after reboot. I signed the exact tested package through the Pi, checked the public HTTPS metadata with the existing Ace key and confirmed that APT offers 0.1.19. The VM's Vulkan presentation test completed on llvmpipe. The physical Surface Vulkan and Proton checks are still open. [Exact release run](https://github.com/AceMedia/ace-os/actions/runs/47280607161)
