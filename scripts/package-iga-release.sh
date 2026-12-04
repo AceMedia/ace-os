@@ -54,6 +54,7 @@ test -x "$scratch/opt/ace-os/iga/IGA/IGA"
 test -s "$scratch/opt/ace-os/iga/IGA/_internal/iga_browser/art/iga-icon.png"
 sed -e 's|^Exec=.*|Exec=/opt/ace-os/iga/IGA/IGA %u|' \
     -e 's|^Icon=.*|Icon=/opt/ace-os/iga/IGA/_internal/iga_browser/art/iga-icon.png|' \
+    -e 's|^MimeType=text/html;|MimeType=|' \
     "$repo/prototype/iga/iga.desktop" >"$scratch/usr/share/applications/ninja.acemedia.iga.desktop"
 cat >"$scratch/DEBIAN/control" <<EOF
 Package: ace-iga
