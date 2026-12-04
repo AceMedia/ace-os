@@ -29,7 +29,15 @@ SERVICE
 sudo tee root/opt/ace-os/ace-mini-qa.sh >/dev/null <<'GUEST'
 #!/bin/sh
 echo 'Ace Mini QA: live mounts and edition marker'
-findmnt -rn -o TARGET,FSTYPE | grep -E '(^/run/live|ace-netboot)' || :
+findmnt -rn -o TARGET,SOURCE,FSTYPE | grep -E '(^/run/live|ace-netboot)' || :
+printf 'Root filesystem: '
+findmnt -rn -o FSTYPE,FS-OPTIONS --target / || :
+losetup --list --noheadings --output NAME,BACK-FILE || :
+if [ -x /run/initramfs/shutdown ]; then
+    echo 'Shutdown initramfs present.'
+else
+    echo 'No shutdown initramfs present.'
+fi
 find /run/live /lib/live/mount /run/ace-netboot -name ace-install-profile -print -exec stat -c '%A %U %n' {} \; -exec cat {} \; 2>/dev/null || :
 if getent passwd ace >/dev/null; then
     runuser -u ace -- cat /run/live/medium/ace-install-profile || :
