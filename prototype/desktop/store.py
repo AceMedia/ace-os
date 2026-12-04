@@ -154,6 +154,7 @@ def open_store(parent):
         status.set(f"Checking the full download for {name}…")
 
         def worker():
+            catalogue_refreshed = False
             try:
                 if key == "ace-os-media":
                     ok, details = request("preview-media", key)
@@ -167,11 +168,12 @@ def open_store(parent):
                         ok, message = request("refresh-catalogue", "")
                         if not ok:
                             raise ValueError(message)
+                        catalogue_refreshed = True
                         plan = download_plan(key)
             except (OSError, ValueError, subprocess.SubprocessError) as error:
                 responses.put(("done", (str(error), None)))
                 return
-            responses.put(("plan", (key, name, plan)))
+            responses.put(("plan", (key, name, plan, catalogue_refreshed)))
 
         threading.Thread(target=worker, daemon=True).start()
         schedule_poll()
@@ -435,7 +437,9 @@ def open_store(parent):
                     filter_apps()
                 refresh()
             elif kind == "plan":
-                key, name, plan = payload
+                key, name, plan, catalogue_refreshed = payload
+                if catalogue_refreshed:
+                    filter_apps()
                 total = size_label(plan.size).removesuffix(" package")
                 files = "file" if plan.downloads == 1 else "files"
                 installs = "install" if plan.installs == 1 else "installs"

@@ -117,7 +117,7 @@ with patch.object(store.Path, "is_socket", return_value=True), \
 with patch.object(store.Path, "is_socket", return_value=True), \
      patch.object(store.subprocess, "run", return_value=SimpleNamespace(stdout="")), \
      patch.object(store, "steam_install_constraint", return_value=""), \
-     patch.object(store, "app_details", return_value={}), \
+     patch.object(store, "app_details", return_value={}) as metadata, \
      patch.object(store, "download_plan", side_effect=[
          store.CatalogueMissing("Unable to locate package mousepad:amd64"),
          store.DownloadPlan(size=1024, downloads=1, installs=1, upgrades=0),
@@ -130,9 +130,11 @@ with patch.object(store.Path, "is_socket", return_value=True), \
     title = next(w for w in descend(view) if isinstance(w, tk.Label) and w["text"] == "Mousepad")
     preview = next(w for w in descend(title.master.master)
                    if isinstance(w, ttk.Button) and w["text"] == "PREVIEW")
+    metadata.reset_mock()
     preview.invoke()
-    wait_ms(650)
+    wait_ms(850)
     request.assert_called_once_with("refresh-catalogue", "")
+    metadata.assert_called_once()
     assert [call.args for call in plan.call_args_list] == [("mousepad",), ("mousepad",)]
     assert confirm.call_args.args[1] == "Install Mousepad?"
     assert preview["text"] == "PREVIEW"
