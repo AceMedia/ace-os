@@ -25,7 +25,7 @@ I can drag a titlebar to the left or right edge of a monitor, or press **Super +
 
 In Ace Files, **Ctrl + Enter** opens a selected folder beside my current view in a separate window and **Ctrl + N** opens another window on my current folder. I can then snap them to opposite sides. Clicking **Name** sorts numbered filenames naturally and keeps my selection. **Ctrl + Z** undoes the last rename in that Files window if the item is still there and the original name is free.
 
-For the Surface live check I open **Task Manager → Capabilities**. **Hardware** lists the power supplies, touchscreens and pen devices Linux can identify. **Graphics → Test Vulkan presentation** opens a rotating cube for up to 60 frames and reports the adapter selected by the sample. The result distinguishes a software renderer from a GPU.
+For the Surface live check I open **Task Manager → Capabilities**. **Hardware** lists the power supplies, touchscreens and pen devices Linux can identify. **Graphics → Test Vulkan presentation** opens a rotating cube for up to 60 frames and reports the adapter selected by the sample. The result distinguishes a software renderer from a GPU. I checked both results on the Pi’s X session. With the normal loader configuration, the sample completed on the integrated Broadcom V3D GPU. With only the Mesa software driver enabled for the test process, the sample completed on llvmpipe and reported software rendering. The mixed-device ordering is covered by a test fixture. I still need the same hardware check on the Surface.
 
 ## Linux console fallback
 
