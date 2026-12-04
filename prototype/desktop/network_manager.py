@@ -50,7 +50,7 @@ class Network:
 
     def status(self):
         manager = self.props(ROOT, SERVICE)
-        result = dict(wifi="", wired="", connected="", wireless_connected=False, signal=0,
+        result = dict(wifi="", wired="", connected="", wireless_connected=False, signal=None,
                       name="", carrier=False, wired_connected=False,
                       enabled=bool(manager["WirelessEnabled"]), hardware=bool(manager["WirelessHardwareEnabled"]))
         result["addresses"] = []
@@ -72,8 +72,7 @@ class Network:
                 if not result["wired"] or (carrier and not result["carrier"]) or connected:
                     result.update(wired=path, carrier=carrier, wired_connected=connected)
             elif int(d["DeviceType"]) == 2 and (not result["wifi"] or connected):
-                result["wifi"] = path
-                result["wireless_connected"] = connected
+                result.update(wifi=path, wireless_connected=connected, name="", signal=None)
                 ap = self.props(path, WIRELESS)["ActiveAccessPoint"] if connected else "/"
                 if str(ap) != "/":
                     attrs = self.props(ap, SERVICE + ".AccessPoint")

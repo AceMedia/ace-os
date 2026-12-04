@@ -5,7 +5,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from desktop.network_manager import security
+from desktop.network_manager import ROOT, Network, security
 from desktop.network_panel import Indicator, describe, safe_error
 
 assert security(1, 0, 0x100) == "WPA2"
@@ -14,6 +14,24 @@ assert security(1, 0, 0x200) == "Enterprise"
 assert security(0, 0, 0x800) == "Enhanced open"
 assert security(0, 0, 0) == "Open"
 assert "fixture-secret" not in safe_error(RuntimeError("fixture-secret"))
+
+
+manager = object.__new__(Network)
+manager.devices = lambda: [
+    ("/first", dict(Managed=True, State=100, DeviceType=2)),
+    ("/second", dict(Managed=True, State=100, DeviceType=2)),
+]
+properties = {
+    ROOT: dict(WirelessEnabled=True, WirelessHardwareEnabled=True),
+    "/first": dict(ActiveAccessPoint="/access-point"),
+    "/access-point": dict(Strength=75, Ssid=b"First network"),
+    "/second": dict(ActiveAccessPoint="/"),
+}
+manager.props = lambda path, _interface: properties[path]
+state = manager.status()
+assert state["wifi"] == "/second" and state["wireless_connected"]
+assert state["name"] == "" and state["signal"] is None
+assert describe(state) == "Wi-Fi connected"
 
 
 class Image:
@@ -31,7 +49,7 @@ for strength, expected in [(0, 1), (25, 1), (26, 2), (50, 2), (75, 3), (100, 4)]
     widget.state = dict(wireless_connected=True, signal=strength)
     widget.draw()
     assert sum(c == "active" for c, _ in widget.image.pixels) == expected
-widget.state = {}
+widget.state = state
 widget.draw()
 assert all(c == "grey" for c, _ in widget.image.pixels)
 widget.state = dict(carrier=True, wired_connected=True)

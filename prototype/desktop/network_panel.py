@@ -51,12 +51,19 @@ def request(widget, operation, done):
     widget.after(120, poll)
 
 
+def wifi_label(state):
+    name = state.get("name")
+    signal = state.get("signal")
+    label = f"Wi-Fi: {name}" if name else "Wi-Fi connected"
+    return f"{label} ({signal}%)" if signal is not None else label
+
+
 def describe(s):
     parts = []
     if s["wired"]:
         parts.append("Ethernet connected" if s["wired_connected"] else "Ethernet cable detected" if s["carrier"] else "Ethernet unplugged")
     if s["wireless_connected"]:
-        parts.append(f'Wi-Fi: {s["name"]} ({s["signal"]}%)')
+        parts.append(wifi_label(s))
     elif s["wifi"]:
         parts.append("Wi-Fi hardware switch is off" if not s["hardware"] else "Wi-Fi disconnected" if s["enabled"] else "Wi-Fi switched off")
     parts.extend(f"{interface}: {address}" for interface, address in (*s.get("addresses", ()), *s.get("ipv6", ())))
@@ -85,7 +92,8 @@ class Indicator:
         _, _, _, muted, accent = self.colours
         wired = self.state.get("carrier", False)
         connected = self.state.get("wired_connected", False)
-        bars = min(4, max(1, (self.state.get("signal", 0) + 24) // 25)) if self.state.get("wireless_connected") else 0
+        signal = self.state.get("signal")
+        bars = min(4, max(1, (signal + 24) // 25)) if self.state.get("wireless_connected") and signal is not None else 0
         key = (wired, connected, bars, muted, accent)
         if key == getattr(self, "rendered", None):
             return
@@ -123,7 +131,7 @@ class Indicator:
         if state.get("wired_connected"):
             menu.add_command(label="Ethernet connected", state="disabled")
         if state.get("wireless_connected"):
-            menu.add_command(label=f'{state["name"]}  ·  {state["signal"]}%', state="disabled")
+            menu.add_command(label=wifi_label(state), state="disabled")
         if not state.get("connected"):
             menu.add_command(label="No active connection" if state else "Network status unavailable", state="disabled")
         for interface, address in (*state.get("addresses", ()), *state.get("ipv6", ())):
