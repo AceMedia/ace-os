@@ -2,9 +2,9 @@
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/.." && pwd)
 base=$(realpath -e "$1")
-baseline=0.1.14
-candidate=0.1.15
-baseline_digest=159a8322b6000b397a120ef09fe9024408207cfb9fb3c5586473865e3d76e681
+baseline=0.1.15
+candidate=0.1.16
+baseline_digest=5854d1b2f07b4676717dcb0ec2ce02c8b2a65636acfd6499e7d4ac2fc68408c6
 work=$(mktemp -d)
 trap 'if [[ -n "${server:-}" ]]; then kill "$server" 2>/dev/null || true; fi; sudo rm -rf -- "$work"' EXIT
 cd "$work"
@@ -12,7 +12,8 @@ expected=8c493ec2d196ab75585487599c342f0e8569afa913b68cb6799146967453fd55
 printf '%s  %s\n' "$expected" "$base" | sha256sum -c
 xorriso -osirrox on -indev "$base" -extract /live/filesystem.squashfs original.sqfs -extract /sha256sum.txt old.sha256
 sudo unsquashfs -processors 2 -no-progress -d root original.sqfs
-sudo install -m644 "$repo"/prototype/{installer,install_keyboard,install_profiles,recovery,setup}.py root/opt/ace-os/
+sudo install -m644 "$repo"/prototype/{installer,installer_backend,install_keyboard,install_profiles,recovery,setup}.py root/opt/ace-os/
+sudo install -m755 "$repo"/prototype/{quick_tools,recovery_backend}.py root/opt/ace-os/
 sudo install -m755 "$repo/scripts/install-to-vm-target.sh" root/opt/ace-os/
 sudo bash "$repo/scripts/install-greeter-style.sh" root
 mkdir live
