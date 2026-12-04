@@ -11,7 +11,9 @@ import time
 
 work, evidence = map(Path, sys.argv[1:3])
 edition = sys.argv[3]
-install = edition == "full" and os.environ.get("ACE_MINI_INSTALL") == "true"
+install = (os.environ.get("ACE_MINI_INSTALL") == "true"
+           and edition == os.environ.get("ACE_MINI_INSTALL_PROFILE", "full"))
+has_disk = edition == "full" or install
 key_code, recommendation = {
     "full": ("1", "recommended for pcs and tablets"),
     "light": ("2", "recommended for low-memory computers"),
@@ -35,8 +37,8 @@ mini_media = [
     "-drive", "if=none,id=mini,format=raw,readonly=on,file=mini.img",
     "-device", "usb-storage,drive=mini,bootindex=1",
 ]
-review_disk = work / "review.raw"
-if edition == "full":
+review_disk = work / f"review-{edition}.raw"
+if has_disk:
     with review_disk.open("xb") as disk:
         disk.truncate(16 * 1024**3)
     args.extend([
@@ -136,7 +138,7 @@ with session([*args, *mini_media, "-serial", f"file:{evidence / 'boot.serial'}"]
     wait_screen("selected in ace mini", 60)
     wait_screen(recommendation, 20)
     (evidence / "selected-profile.png").write_bytes(shot.read_bytes())
-    if edition == "full":
+    if has_disk:
         wait_screen("choose the target disk", 60)
         click(1228 / 1280, 179 / 800)
         key("down")
@@ -169,15 +171,27 @@ if install:
     installed_args = [*args, "-serial", f"file:{evidence / 'installed.serial'}"]
     (work / "qmp").unlink(missing_ok=True)
     with session(installed_args, "installed") as (_guest, key, _click, wait_screen):
-        wait_screen("log in", 180, layout="6")
-        (evidence / "first-sign-in.png").write_bytes(shot.read_bytes())
-        key("ctrl+a")
-        type_value(username, key)
-        key("ret")
-        time.sleep(3)
-        key("ctrl+a")
-        type_value(password, key)
-        key("ret")
-        wait_screen("storage", 180)
-        (evidence / "installed-desktop.png").write_bytes(shot.read_bytes())
-        print("Signed in to Ace Full without the Mini boot disk", flush=True)
+        if edition == "console":
+            wait_screen("ace-os login", 180, layout="6")
+            (evidence / "first-sign-in.png").write_bytes(shot.read_bytes())
+            type_value(username, key)
+            key("ret")
+            wait_screen("password:", 45, layout="6")
+            type_value(password, key)
+            key("ret")
+            wait_screen(f"{username}@ace-os", 90, layout="6")
+            (evidence / "installed-console.png").write_bytes(shot.read_bytes())
+            print("Signed in to Ace Command line without the Mini boot disk", flush=True)
+        else:
+            wait_screen("log in", 180, layout="6")
+            (evidence / "first-sign-in.png").write_bytes(shot.read_bytes())
+            key("ctrl+a")
+            type_value(username, key)
+            key("ret")
+            time.sleep(3)
+            key("ctrl+a")
+            type_value(password, key)
+            key("ret")
+            wait_screen("storage", 180)
+            (evidence / "installed-desktop.png").write_bytes(shot.read_bytes())
+            print("Signed in to Ace Full without the Mini boot disk", flush=True)

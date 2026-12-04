@@ -3,9 +3,14 @@ on:
   workflow_dispatch:
     inputs:
       install:
-        description: Install Ace Full to a disposable VM disk and sign in
+        description: Install the chosen profile to a disposable VM disk and sign in
         type: boolean
         default: false
+      install_profile:
+        description: Profile for the disk installation and sign-in check
+        type: choice
+        default: full
+        options: [full, console]
 permissions:
   contents: read
 jobs:
@@ -32,6 +37,7 @@ jobs:
       - name: Build and test Ace Mini
         env:
           ACE_MINI_INSTALL: ${{ inputs.install }}
+          ACE_MINI_INSTALL_PROFILE: ${{ inputs.install_profile }}
         run: bash scripts/test-mini-boot.sh
       - name: Save boot evidence
         if: always()
