@@ -36,9 +36,13 @@ I can run the **Ace Mini network boot** workflow on the revision I want to check
 
     gh workflow run ace-mini-boot.yml --ref main
 
+To install an edition to a disposable disk and check first sign-in, run it with
+`-f install=true -f install_profile=full`. Use `light` for Ace Lite or
+`console` for Command line.
+
 The workflow pins the source ISO hash, stages the installer source from the chosen revision and builds a Mini image. QEMU boots it with Secure Boot and serves the test payload on its own network. The VM takes the Ethernet fallback and checks Ace Full, Ace Lite and Command line in separate boots.
 
-The evidence bundle contains the picker and installer screenshots, HTTP requests and guest logs for each run. The Ace Full case also opens the disk and account review on a disposable 16 GiB disk and checks for writes after cancelling.
+The evidence bundle contains the source revision, Mini and payload hashes, profile outcomes, screenshots, HTTP requests and guest logs. The Ace Full case also opens the disk and account review on a disposable 16 GiB disk and checks for writes after cancelling.
 
 This run covers the rebuilt test image and Ethernet path. Published release media, a completed disk installation, first sign-in, and Wi-Fi and touch on physical hardware each need their own results.
 
