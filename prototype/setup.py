@@ -106,8 +106,8 @@ def setup(event=None):
         actions.pack(fill="x", pady=(6, 0))
         for col in range(2):
             actions.columnconfigure(col, weight=1, uniform="actions")
-        def daughter(*args):
-            subprocess.Popen(["/usr/bin/python3", *args], cwd=Path(__file__).parent)
+        def launch_utility(*command):
+            subprocess.Popen(command, cwd=Path(__file__).parent)
 
         def leave_for(name):
             root.destroy()
@@ -115,8 +115,8 @@ def setup(event=None):
 
         menu = tk.Menu(actions, tearoff=False)
         menu.add_command(label="Hardware capabilities", command=lambda: capabilities.open_status(root))
-        menu.add_command(label="System monitor", command=lambda: daughter("-m", "desktop.monitor"))
-        menu.add_command(label="Terminal", command=lambda: daughter("/usr/bin/ace-terminal"))
+        menu.add_command(label="System monitor", command=lambda: launch_utility("/usr/bin/python3", "-m", "desktop.monitor"))
+        menu.add_command(label="Terminal", command=lambda: launch_utility("/usr/bin/ace-terminal"))
 
         def utilities():
             anchor = controls[-1]

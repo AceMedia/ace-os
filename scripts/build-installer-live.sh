@@ -24,6 +24,7 @@ install -m644 "$repo"/scripts/{stage-installed-root,provision-local-user,install
 install -m644 "$repo/scripts/physical_targets.py" root/opt/ace-os/
 install -m644 "$repo/prototype/"{ace-info,ace-terminal.sh,ace-gaming.py} root/opt/ace-os/
 install -Dm755 "$repo/prototype/ace-info" root/usr/bin/ace-info
+install -Dm755 "$repo/prototype/ace-terminal-gui" root/usr/bin/ace-terminal
 install -Dm755 "$repo/prototype/python_packages.py" root/opt/ace-os/python_packages.py
 ln -sfn ../../opt/ace-os/python_packages.py root/usr/bin/ace-pip
 install -Dm755 "$repo/prototype/ace_mcp.py" root/opt/ace-os/ace_mcp.py
