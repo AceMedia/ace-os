@@ -28,7 +28,7 @@ jobs:
           options=(-o Acquire::Retries=2 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20)
           sudo timeout 150s apt-get "${options[@]}" update
           sudo timeout 180s apt-get "${options[@]}" install -y --no-install-recommends \
-            xorriso squashfs-tools mtools grub-common gdisk fdisk openssl
+            xorriso squashfs-tools mtools grub-common gdisk fdisk openssl qemu-system-x86 ovmf tesseract-ocr
       - name: Download the verified Surface ISO and build Ace Mini
         env:
           GH_TOKEN: ${{ github.token }}
@@ -43,6 +43,16 @@ jobs:
           sudo bash scripts/stage-mini-release.sh offline/Ace-installer-preview.iso "$digest" \
             "https://github.com/$GITHUB_REPOSITORY/releases/download/$RELEASE_TAG/filesystem.squashfs" mini-release
           printf 'Surface run: %s\n' "$SURFACE_RUN" | sudo tee -a mini-release/source.txt
+      - name: Boot the exact staged Mini image in a low-memory guest
+        run: |
+          if [ -c /dev/kvm ]; then
+            sudo chgrp "$(id -gn)" /dev/kvm
+            sudo chmod g+rw /dev/kvm
+          fi
+          scratch=$(mktemp -d)
+          ln -s "$PWD/mini-release/Ace-Network-Installer.img" "$scratch/mini.img"
+          python3 scripts/check-mini-boot.py "$scratch" "$PWD/mini-release/boot-evidence" low-memory
+          (cd mini-release && sha256sum -c SHA256SUMS)
       - name: Upload Mini staging files and checksums
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
