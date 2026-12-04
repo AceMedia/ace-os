@@ -8,8 +8,28 @@ if [[ ${ACE_QA_DEVELOPMENT:-false} == true ]]; then
     candidate+="~qa+$(git -C "$repo" rev-parse --short=12 HEAD)"
 fi
 baseline_digest=5854d1b2f07b4676717dcb0ec2ce02c8b2a65636acfd6499e7d4ac2fc68408c6
+evidence="$repo/surface-vm-evidence"
+mkdir -p "$evidence"
 work=$(mktemp -d)
-trap 'if [[ -n "${server:-}" ]]; then kill "$server" 2>/dev/null || true; fi; sudo rm -rf -- "$work"' EXIT
+cleanup() {
+    local status=$?
+    {
+        printf 'Source: %s\n' "$(git -C "$repo" rev-parse HEAD)"
+        printf 'Target: x86-64 Surface preview VM\n'
+        printf 'Installer SHA256: %s\n' "${digest:-unavailable}"
+        printf 'Upgrade: %s to %s\n' "$baseline" "$candidate"
+        printf 'Channel: isolated VM archive with temporary QA signing key\n'
+        printf 'Outside this run: optical boot, recovery copy and physical hardware\n'
+        if (( status == 0 )); then
+            printf 'Result: PASS\n'
+        else
+            printf 'Result: FAIL (exit %s)\n' "$status"
+        fi
+    } >"$evidence/build.txt"
+    if [[ -n "${server:-}" ]]; then kill "$server" 2>/dev/null || true; fi
+    sudo rm -rf -- "$work" || true
+}
+trap cleanup EXIT
 cd "$work"
 expected=8c493ec2d196ab75585487599c342f0e8569afa913b68cb6799146967453fd55
 printf '%s  %s\n' "$expected" "$base" | sha256sum -c
@@ -66,11 +86,6 @@ package="ace-os-desktop_${candidate}_all.deb"
 package_digest=$(sha256sum "$work/desktop.deb" | cut -d' ' -f1)
 printf '%s  %s\n' "$package_digest" "$package" >surface-vm-evidence/desktop.sha256
 printf '%s  %s\n' "$digest" candidate.iso >surface-vm-evidence/installer.sha256
-{
-    printf 'Source: %s\n' "$(git rev-parse HEAD)"
-    printf 'Upgrade: %s to %s\n' "$baseline" "$candidate"
-    printf 'Channel: isolated VM archive with temporary QA signing key\n'
-} >surface-vm-evidence/build.txt
 python3 scripts/check-surface-guest.py "$work/candidate.iso" --sha256 "$digest" --candidate "$candidate" --baseline "$baseline" --ui-log "$work/server.log"
 cp "$work/desktop.deb" "surface-vm-evidence/$package"
 (cd surface-vm-evidence && sha256sum -c desktop.sha256)
