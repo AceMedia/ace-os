@@ -129,14 +129,34 @@ def build(parent, appearance, allow_animation=True):
         if pending is not None:
             canvas.after_cancel(pending)
         pending = canvas.after(130, draw)
+        if allow_animation:
+            sync_animation()
 
     phase = 0
     sparks = []
     last_colours = None
+    animation_timer = None
+
+    def animation_visible():
+        return canvas.winfo_viewable() and appearance.values["animated"] and not appearance.values["picture"]
+
+    def sync_animation(_event=None):
+        nonlocal animation_timer
+        if animation_visible():
+            if animation_timer is None:
+                animation_timer = canvas.after(110, animate)
+        else:
+            if animation_timer is not None:
+                canvas.after_cancel(animation_timer)
+                animation_timer = None
+            if sparks:
+                canvas.delete("spark")
+                sparks.clear()
 
     def animate():
-        nonlocal phase, last_colours
-        if canvas.winfo_viewable() and appearance.values["animated"] and not appearance.values["picture"]:
+        nonlocal phase, last_colours, animation_timer
+        animation_timer = None
+        if animation_visible():
             width, height = canvas.winfo_width(), canvas.winfo_height()
             px = canvas.winfo_pointerx() - canvas.winfo_rootx()
             py = canvas.winfo_pointery() - canvas.winfo_rooty()
@@ -157,17 +177,12 @@ def build(parent, appearance, allow_animation=True):
                     canvas.itemconfigure(sparks[index], fill=colours[index % 4])
                 canvas.coords(sparks[index], x, y, x + step, y + step)
             last_colours = colours
-        else:
-            if sparks:
-                canvas.delete("spark")
-                sparks.clear()
-            canvas.after(500, animate)
-            return
-        canvas.after(110, animate)
+        sync_animation()
 
     if allow_animation:
         parent.ace_panel_shadow = panel_shadow
-        canvas.after(110, animate)
+        canvas.bind("<Map>", sync_animation, add="+")
+        canvas.bind("<Unmap>", sync_animation, add="+")
         wallpaper_status.attach(canvas, appearance)
     canvas.bind("<Configure>", schedule)
     return canvas, schedule
