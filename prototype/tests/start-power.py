@@ -1,4 +1,5 @@
 """Exercise the Start power controls without changing the host's power state."""
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -47,7 +48,8 @@ if "--gui" in sys.argv:
 
     root = tk.Tk()
     root.geometry("360x480")
-    with patch.object(launcher, "available_apps", return_value=[]):
+    with patch.object(launcher, "available_apps", return_value=[]), \
+            patch.dict(os.environ, {"XDG_SEAT_PATH": "/org/freedesktop/DisplayManager/Seat0"}):
         for kind in ("full", "light"):
             with patch.object(power, "can_suspend", return_value=True) as check, patch.object(power, "request") as dispatch:
                 status = tk.StringVar(root)
@@ -68,6 +70,12 @@ if "--gui" in sys.argv:
                 visible(view)["power"].invoke()
                 root.update()
                 assert "standby" not in visible(view)
+                signout = visible(view)["sign out"]
+                assert signout.winfo_rootx() + signout.winfo_width() <= root.winfo_rootx() + root.winfo_width()
+                dispatch.reset_mock()
+                signout.invoke()
+                root.update()
+                dispatch.assert_called_once_with(root, "signout")
                 view.destroy()
     root.destroy()
     print("Full and Light Power controls passed on 360px display.")
