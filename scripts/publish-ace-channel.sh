@@ -11,7 +11,7 @@ for item in "$@"; do
     package=$(dpkg-deb -f "$item" Package)
     arch=$(dpkg-deb -f "$item" Architecture)
     case "$package:$arch" in
-        ace-os-desktop:all|systemd-timesyncd:amd64) ;;
+        ace-os-desktop:all|ace-os-media:all|systemd-timesyncd:amd64) ;;
         *) echo "Unexpected package: $package ($arch)" >&2; exit 1 ;;
     esac
     packages+=("$item")
