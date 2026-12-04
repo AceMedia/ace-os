@@ -61,6 +61,9 @@ class Guest:
         if phase == "installer":
             base.extend(["-drive", f"if=none,id=media,format=raw,readonly=on,file={iso}",
                          "-device", "usb-storage,drive=media,bootindex=1"])
+        elif phase == "optical":
+            base.extend(["-drive", f"if=none,id=media,format=raw,readonly=on,media=cdrom,file={iso}",
+                         "-device", "ide-cd,drive=media,bus=ide.0,bootindex=1"])
         self.proc = subprocess.Popen(base, stdout=self.log, stderr=subprocess.STDOUT)
         for _ in range(100):
             if self.proc.poll() is not None:
@@ -222,6 +225,14 @@ with tempfile.TemporaryDirectory(prefix="ace-install-qa-") as tmp:
     folder = Path(tmp)
     subprocess.run(["qemu-img", "create", "-f", "qcow2", str(folder / "disk.qcow2"), "16G"], check=True)
     (folder / "vars.fd").write_bytes((firmware / "OVMF_VARS_4M.ms.fd").read_bytes())
+    if options.candidate:
+        optical = Guest(folder, "optical")
+        try:
+            optical.wait_screen("Choose how to use Ace OS")
+            print("UEFI optical boot reached the Ace setup chooser.", flush=True)
+        finally:
+            optical.done()
+        (folder / "vars.fd").write_bytes((firmware / "OVMF_VARS_4M.ms.fd").read_bytes())
     live = Guest(folder, "installer")
     try:
         live.wait_screen("Choose how to use Ace OS")
