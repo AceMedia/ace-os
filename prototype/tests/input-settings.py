@@ -77,6 +77,11 @@ with tempfile.TemporaryDirectory() as temp, patch.object(Path, "home", return_va
         return next(w for w in walk(root) if isinstance(w, ttk.Button) and w["text"] == label)
 
     button("STEADY TAP PRESET").invoke()
+    assert speed.get() == -.35
+    button("DISCARD POINTER EDITS").invoke()
+    assert speed.get() == .55
+    assert prefs.pointers()[xid][1]["speed"] == .55
+    button("STEADY TAP PRESET").invoke()
     submit.invoke()
     assert prefs.pointers()[xid][1]["speed"] == -.35
     prefs.set_pointer(xid, prefs.pointers()[xid][1], {"speed": 0})

@@ -401,6 +401,9 @@ def populate(parent, tab):
 
         theme.secondary_button(options, text="Copy device settings",
                                command=copy_device_settings).pack(anchor="w", pady=3)
+        theme.secondary_button(options, text="Discard pointer edits", command=lambda: select_values(
+            available, "Unapplied pointer edits discarded."
+        )).pack(anchor="w", pady=3)
         if available.get("defaults"):
             theme.secondary_button(options, text="Driver defaults", command=lambda: select_values(
                 available["defaults"], "Driver defaults selected. Apply to use them."
