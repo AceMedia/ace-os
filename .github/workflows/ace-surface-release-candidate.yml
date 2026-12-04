@@ -17,7 +17,10 @@ on:
 permissions:
   contents: read
 jobs:
+  host-checks:
+    uses: ./.github/workflows/ace-preview-checks.yml
   candidate:
+    needs: host-checks
     runs-on: ubuntu-24.04
     timeout-minutes: 50
     steps:
