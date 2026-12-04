@@ -6,7 +6,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from desktop import windows
+from desktop import panel, windows
 
 root = tk.Tk()
 root.geometry("640x120")
@@ -70,3 +70,15 @@ with patch.object(windows.subprocess, "check_output", return_value=(
     items.assert_called_once_with("0x1, 0x2")
 print("Taskbar keeps processing Tk events during X queries and reads root state in one call.")
 
+
+root = tk.Tk()
+root.geometry("960x700")
+bar = panel.build(root, lambda: None, None, root)
+launcher = tk.Frame(root)
+launcher.pack(fill="both", expand=True)
+root.update()
+assert not bar.pack_info()["expand"]
+assert bar.winfo_height() == bar.winfo_reqheight()
+assert launcher.winfo_height() > root.winfo_height() * 0.85
+root.destroy()
+print("The Lite taskbar leaves the remaining height to the launcher.")
