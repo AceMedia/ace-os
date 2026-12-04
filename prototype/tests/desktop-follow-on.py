@@ -104,7 +104,11 @@ with tempfile.TemporaryDirectory() as temp:
 
 scheduled, checks = [], []
 engine = updates.Updates.__new__(updates.Updates)
-engine.root = SimpleNamespace(after=lambda timeout, callback: scheduled.append((timeout, callback)))
+def queue_check(timeout, callback):
+    scheduled.append((timeout, callback))
+    return len(scheduled)
+
+engine.root = SimpleNamespace(after=queue_check)
 engine.check_release = lambda: checks.append("signed channel")
 engine.active = True
 engine.schedule_release()
@@ -112,6 +116,18 @@ assert checks == [] and scheduled[-1][0] == 30_000
 engine.active = False
 scheduled[-1][1]()
 assert checks == ["signed channel"] and scheduled[-1][0] == 3_600_000
+
+engine.reconnect_check = None
+engine.active = True
+engine.on_reconnect()
+queued = len(scheduled)
+engine.on_reconnect()
+assert len(scheduled) == queued and scheduled[-1][0] == 3_000
+scheduled[-1][1]()
+assert len(scheduled) == queued + 1 and checks == ["signed channel"]
+engine.active = False
+scheduled[-1][1]()
+assert checks == ["signed channel", "signed channel"] and engine.reconnect_check is None
 
 root = tk.Tk()
 engine.root = root
