@@ -98,5 +98,11 @@ with tempfile.TemporaryDirectory() as temp, patch.object(Path, "home", return_va
     prefs.write({"devices": {"Xvfb mouse": {"click": "Unsupported saved method", "tap": 0}}})
     assert prefs.restore(), "A failed saved property should be reported"
     assert prefs.pointers()[xid][1]["tap"] == 0, "Remaining settings should still restore"
+    prefs.set_pointer(xid, prefs.pointers()[xid][1], {"tap": 1})
+    button("REAPPLY SAVED SETTINGS").invoke()
+    assert prefs.pointers()[xid][1]["tap"] == 0, "Reapply should also keep going after an unsupported option"
+    assert any("Could not reapply every setting" in root.getvar(w["textvariable"])
+               for w in walk(root) if isinstance(w, tk.Label) and w["textvariable"])
+
     root.destroy()
 print("Native X settings changed from Tk and restored; fixture XInput properties verified")

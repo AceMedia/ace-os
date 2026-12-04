@@ -223,6 +223,16 @@ def set_pointer(xid, available, values):
         command("xinput", "set-prop", xid, PROPERTIES[key], str(value))
 
 
+def apply_saved_pointer(xid, available, values):
+    errors = []
+    for key, value in values.items():
+        try:
+            set_pointer(xid, available, {key: value})
+        except (OSError, ValueError, subprocess.SubprocessError) as exc:
+            errors.append(f"{key}: {exc}")
+    return errors
+
+
 def restore():
     saved = read()
     errors = []
@@ -236,11 +246,7 @@ def restore():
             for xid, (name, available) in pointers().items():
                 values = saved["devices"].get(name)
                 if isinstance(values, dict):
-                    for key, value in values.items():
-                        try:
-                            set_pointer(xid, available, {key: value})
-                        except (OSError, ValueError, subprocess.SubprocessError) as exc:
-                            errors.append(f"{name}: {exc}")
+                    errors.extend(f"{name}: {error}" for error in apply_saved_pointer(xid, available, values))
         except (OSError, ValueError, subprocess.SubprocessError) as exc:
             errors.append(str(exc))
     return errors
@@ -466,9 +472,12 @@ def populate(parent, tab):
             values = {key: value for key, value in saved.items() if key in live[1]} if isinstance(saved, dict) else {}
             if not values:
                 raise ValueError("There are no saved settings for this device.")
-            set_pointer(xid, live[1], values)
+            errors = apply_saved_pointer(xid, live[1], values)
             refresh()
-            message.set("Saved settings reapplied to " + name + ".")
+            if errors:
+                message.set("Could not reapply every setting for " + name + ": " + " ".join(errors))
+            else:
+                message.set("Saved settings reapplied to " + name + ".")
         except (OSError, ValueError, subprocess.SubprocessError) as exc:
             message.set(str(exc))
 
