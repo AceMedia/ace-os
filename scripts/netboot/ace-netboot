@@ -327,7 +327,10 @@ choose_edition() {
     done
 }
 
-hand_off_exitrd() {
+hand_off_exitrd() (
+    # Runtime systemd directories must keep their standard traversal modes.
+    # This subshell leaves the enclosing Wi-Fi state at its private umask.
+    umask 022
     assets=/usr/lib/ace-netboot/exitrd
     units=/run/systemd/system
     [ -x "$assets/busybox" ] || return 0
@@ -344,7 +347,7 @@ Type=oneshot
 ExecStart=/bin/sh /run/ace-netboot/exitrd/stage /run/ace-netboot/exitrd
 UNIT
     ln -sf ../ace-mini-exitrd.service "$units/multi-user.target.wants/ace-mini-exitrd.service"
-}
+)
 
 fetch_release() {
     release=/etc/ace-netboot/release
