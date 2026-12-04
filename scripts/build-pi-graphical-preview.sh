@@ -82,7 +82,13 @@ chroot "$root" /bin/bash -e <<'INSTALL'
 export DEBIAN_FRONTEND=noninteractive
 apt_options=(-o Acquire::Retries=2 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20)
 apt-get "${apt_options[@]}" update
-apt-get "${apt_options[@]}" -y --no-install-recommends install     /tmp/ace-desktop.deb lightdm lightdm-gtk-greeter openbox dbus-x11     xserver-xorg-core xserver-xorg-input-libinput xserver-xorg-video-fbdev     xauth xinput x11-xkb-utils python3-dbus python3-pil.imagetk xcape fonts-dejavu-core
+desktop_packages=(
+    /tmp/ace-desktop.deb lightdm lightdm-gtk-greeter openbox dbus-x11
+    xserver-xorg-core xserver-xorg-input-libinput xserver-xorg-video-fbdev
+    xauth xinput x11-xkb-utils python3-dbus python3-pil.imagetk xcape fonts-dejavu-core
+    mesa-vulkan-drivers vulkan-tools
+)
+apt-get "${apt_options[@]}" -y --no-install-recommends install "${desktop_packages[@]}"
 apt-get clean
 INSTALL
 rm -f "$root/tmp/ace-desktop.deb" "$root/etc/resolv.conf" "$policy"
