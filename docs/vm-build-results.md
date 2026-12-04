@@ -73,3 +73,7 @@ Use the [Surface release candidate workflow](../.github/workflows/ace-surface-re
 Use setup.png for the live chooser, installer-review.png for the drive review, installed-greeter.png for sign-in, and installed-desktop.png for the first installed session. The files and settings screenshots show each theme, while recovery-verified.png shows the result of copying and verifying a backup. Inspect the pictures before publication for draw errors, temporary credentials and machine-specific identifiers. Keep the native 1280 × 800 framing and use lossless WebP for the web copies if it reduces the download.
 
 Label these as VM captures. The read-only NTFS recovery fixture, virtual disk, emulated input and guest display each have their own scope. Surface touch, Type Cover, Wi-Fi and hardware Vulkan results belong in the physical trial record.
+
+### Windows live check for 0.1.22
+
+I downloaded the offline ISO from the successful 0.1.22 release run and checked its SHA-256 on the Windows host. I booted that ISO in native QEMU using UEFI, with no target disk attached. I saw the branded boot menu and matrix splash, switched to the working text console, then returned to the graphical chooser. I selected Try Ace Full with Enter and reached the live desktop at 1280 × 800. The panel, clock and widgets were visible. The console switch was part of this Windows run, so this result does not establish an uninterrupted graphical hand-off on that host.
