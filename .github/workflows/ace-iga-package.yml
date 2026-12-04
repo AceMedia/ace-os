@@ -24,6 +24,7 @@ on:
         options:
           - bundled
           - cxx
+          - gbm
           - mesa
       software_rendering:
         description: Compare the official browser with GPU acceleration disabled
@@ -73,9 +74,10 @@ jobs:
           if [[ "$ACE_IGA_NATIVE_GL_RUNTIME" != bundled ]]; then
             libdir=/usr/lib/x86_64-linux-gnu
             libraries=(libstdc++.so.6 libgcc_s.so.1)
-            if [[ "$ACE_IGA_NATIVE_GL_RUNTIME" == mesa ]]; then
-              libraries+=(libgbm.so.1 libffi.so.8 libzstd.so.1)
-            fi
+            case "$ACE_IGA_NATIVE_GL_RUNTIME" in
+              gbm) libraries+=(libgbm.so.1) ;;
+              mesa) libraries+=(libgbm.so.1 libffi.so.8 libzstd.so.1) ;;
+            esac
             for lib in "${libraries[@]}"; do
               test -f "$libdir/$lib"
               LD_PRELOAD="${LD_PRELOAD:+$LD_PRELOAD:}$libdir/$lib"
