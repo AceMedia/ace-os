@@ -114,6 +114,30 @@ with patch.object(store.Path, "is_socket", return_value=True), \
     assert button["text"] == "PREVIEW"
     view.destroy()
     wait_ms(450)
+with patch.object(store.Path, "is_socket", return_value=True), \
+     patch.object(store.subprocess, "run", return_value=SimpleNamespace(stdout="")), \
+     patch.object(store, "steam_install_constraint", return_value=""), \
+     patch.object(store, "app_details", return_value={}), \
+     patch.object(store, "download_plan", side_effect=[
+         store.CatalogueMissing("Unable to locate package mousepad:amd64"),
+         store.DownloadPlan(size=1024, downloads=1, installs=1, upgrades=0),
+     ]) as plan, \
+     patch.object(store, "request", return_value=(True, "Catalogue refreshed")) as request, \
+     patch.object(store.dialog, "confirm", return_value=False) as confirm:
+    store.open_store(root)
+    view = root._ace_store
+    wait_ms(650)
+    title = next(w for w in descend(view) if isinstance(w, tk.Label) and w["text"] == "Mousepad")
+    preview = next(w for w in descend(title.master.master)
+                   if isinstance(w, ttk.Button) and w["text"] == "PREVIEW")
+    preview.invoke()
+    wait_ms(650)
+    request.assert_called_once_with("refresh-catalogue", "")
+    assert [call.args for call in plan.call_args_list] == [("mousepad",), ("mousepad",)]
+    assert confirm.call_args.args[1] == "Install Mousepad?"
+    assert preview["text"] == "PREVIEW"
+    view.destroy()
+    wait_ms(450)
 root.destroy()
 print("Store wheel scrolling, Escape to clear and zero idle package polling passed.")
 
