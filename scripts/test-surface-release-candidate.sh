@@ -27,6 +27,14 @@ cleanup() {
         fi
     } >"$evidence/build.txt"
     if [[ -n "${server:-}" ]]; then kill "$server" 2>/dev/null || true; fi
+    if [[ ${ACE_QA_IGA:-false} == true ]]; then
+        if [[ -f "$work/iga/iga-release.json" ]]; then
+            cp "$work/iga/iga-release.json" "$evidence/iga-release.json"
+        fi
+        if [[ -f "$work/server.log" ]]; then
+            grep -F ' /iga-check.html ' "$work/server.log" >"$evidence/iga-http.log" || true
+        fi
+    fi
     sudo rm -rf -- "$work" || true
 }
 trap cleanup EXIT
@@ -156,7 +164,6 @@ fi
 if [[ ${ACE_QA_IGA:-false} == true ]]; then
     iga_package="ace-iga_${ACE_QA_IGA_VERSION}_amd64.deb"
     install -m644 "$work/iga.deb" "$evidence/$iga_package"
-    install -m644 "$work/iga/iga-release.json" "$evidence/iga-release.json"
     (cd "$evidence" && sha256sum "$iga_package" >iga.sha256)
 fi
 
