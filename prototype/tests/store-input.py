@@ -67,6 +67,54 @@ with patch.object(store.subprocess, "run", side_effect=package_query), \
     view.destroy()
     wait_ms(450)
     assert len(root.tk.call("after", "info")) == 0
+media_installed = False
+media_actions = []
+
+
+def media_request(action, key):
+    global media_installed
+    media_actions.append((action, key))
+    assert key == "ace-os-media"
+    if action == "preview-media":
+        return True, {"size": 1048576, "downloads": 2, "installs": 2, "upgrades": 0}
+    assert action in ("install-media", "remove-module"), action
+    media_installed = action == "install-media"
+    return True, "Ace Media state changed."
+
+
+def media_inventory(*_args, **_options):
+    return SimpleNamespace(stdout="ace-os-media installed\n" if media_installed else "")
+
+
+with patch.object(store.Path, "is_socket", return_value=True), \
+     patch.object(store.subprocess, "run", side_effect=media_inventory), \
+     patch.object(store, "steam_install_constraint", return_value=""), \
+     patch.object(store, "app_details", return_value={}), \
+     patch.object(store, "request", side_effect=media_request), \
+     patch.object(store.dialog, "confirm", return_value=True) as confirm, \
+     patch.object(store.shutil, "which", return_value="/usr/bin/ace-media"), \
+     patch.object(store.subprocess, "Popen") as launch:
+    store.open_store(root)
+    view = root._ace_store
+    wait_ms(650)
+    title = next(w for w in descend(view) if isinstance(w, tk.Label) and w["text"] == "Ace Media Player")
+    card = title.master.master
+    button = next(w for w in descend(card) if isinstance(w, ttk.Button) and w["text"] == "PREVIEW")
+    button.invoke()
+    wait_ms(650)
+    assert media_actions == [("preview-media", "ace-os-media"), ("install-media", "ace-os-media")]
+    assert "including dependencies" in confirm.call_args.args[2]
+    assert button["text"] == "OPEN"
+    button.invoke()
+    launch.assert_called_once_with(["ace-media"])
+    remove = next(w for w in descend(card) if isinstance(w, ttk.Button) and w["text"] == "REMOVE")
+    remove.invoke()
+    wait_ms(650)
+    assert media_actions[-1] == ("remove-module", "ace-os-media")
+    assert button["text"] == "PREVIEW"
+    view.destroy()
+    wait_ms(450)
 root.destroy()
 print("Store wheel scrolling, Escape to clear and zero idle package polling passed.")
 
+print("The Media card previews, confirms, installs, opens and removes through the expected actions.")
