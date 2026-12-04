@@ -6,6 +6,13 @@ on:
         description: Published IGA release tag, or leave blank for the latest compatible release
         type: string
         default: ''
+      runner:
+        description: Linux runner for the same published bundle
+        type: choice
+        default: ubuntu-24.04
+        options:
+          - ubuntu-24.04
+          - ubuntu-22.04
       software_rendering:
         description: Compare the official browser with GPU acceleration disabled
         type: boolean
@@ -14,7 +21,7 @@ permissions:
   contents: read
 jobs:
   package:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: 15
     steps:
       - name: Get the exact source revision
