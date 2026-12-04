@@ -10,7 +10,7 @@ on:
         description: Profile for the disk installation and sign-in check
         type: choice
         default: full
-        options: [full, console]
+        options: [full, light, console]
 permissions:
   contents: read
 jobs:

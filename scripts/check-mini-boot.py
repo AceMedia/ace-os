@@ -192,6 +192,10 @@ if install:
             key("ctrl+a")
             type_value(password, key)
             key("ret")
-            wait_screen("storage", 180)
+            session = "open an app" if edition == "light" else "storage"
+            wait_screen(session, 180)
+            if edition == "light":
+                wait_screen("lightweight session", 25)
             (evidence / "installed-desktop.png").write_bytes(shot.read_bytes())
-            print("Signed in to Ace Full without the Mini boot disk", flush=True)
+            edition_name = "Ace Lite" if edition == "light" else "Ace Full"
+            print(f"Signed in to {edition_name} without the Mini boot disk", flush=True)
