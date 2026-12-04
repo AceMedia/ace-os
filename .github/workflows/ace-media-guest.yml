@@ -39,3 +39,17 @@ jobs:
           pactl load-module module-null-sink sink_name=ace_qa_a sink_properties=device.description=AceQA-A
           pactl load-module module-null-sink sink_name=ace_qa_b sink_properties=device.description=AceQA-B
           timeout 20s python3 scripts/check-ace-media-playback.py
+      - name: Save the tested Media package
+        run: |
+          mkdir -p "$RUNNER_TEMP/media-evidence"
+          install -m644 "$RUNNER_TEMP/ace-os-media.deb" "$RUNNER_TEMP/media-evidence/ace-os-media_0.1.0_all.deb"
+          cd "$RUNNER_TEMP/media-evidence"
+          sha256sum ace-os-media_0.1.0_all.deb >media.sha256
+          printf '%s\n' "$GITHUB_SHA" >source-revision.txt
+      - name: Upload the tested package with its checksum
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: ace-media-package
+          path: ${{ runner.temp }}/media-evidence/
+          if-no-files-found: error
+          retention-days: 7
