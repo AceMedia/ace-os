@@ -39,6 +39,8 @@ def main():
         watcher = QFileSystemWatcher([str(appearance.parent)], window)
 
         def follow_desktop_theme(_):
+            if appearance.is_file() and str(appearance) not in watcher.files():
+                watcher.addPath(str(appearance))
             selected = desktop_theme(appearance)
             if selected != window.theme:
                 window.theme = selected
@@ -46,6 +48,8 @@ def main():
                 window.update()
 
         watcher.directoryChanged.connect(follow_desktop_theme)
+        watcher.fileChanged.connect(follow_desktop_theme)
+        follow_desktop_theme("")
     window.show()
     if args.smoke:
         QTimer.singleShot(700, app.quit)
