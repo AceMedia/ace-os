@@ -478,7 +478,15 @@ with tempfile.TemporaryDirectory(prefix="ace-install-qa-") as tmp:
             for mode, colour in (("dark", "#1c1a20"), ("light", "#f3f0f4")):
                 for app in ("files", "settings", "capabilities", "monitor", "store"):
                     timeout = 420 if store_lifecycle and (app, mode) == ("store", "light") else 45
-                    updated.wait_ui(f"{app}-{mode}", timeout)
+                    try:
+                        updated.wait_ui(f"{app}-{mode}", timeout)
+                    except RuntimeError:
+                        shutil.copyfile(updated.screenshot, trace / f"{app}-{mode}-failed.png")
+                        updated.key("ctrl+alt+f3")
+                        updated.type("sudo -n sh -c 'cat /tmp/ace-ui.log >/dev/ttyS0'")
+                        updated.key("ret")
+                        time.sleep(2)
+                        raise
                     # The guest can map the window before X finishes switching
                     # back from its console VT. Wait for the rendered palette.
                     for attempt in range(12):
