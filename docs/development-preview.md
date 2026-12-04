@@ -57,3 +57,23 @@ from a source checkout, run `python3` with the absolute path to
 The `ace_system_info` tool returns the base OS, architecture, running kernel,
 Ace edition and installed desktop version. It runs locally over standard input
 and output without a listening port or a model service.
+
+
+### Ace Mini VM evidence
+
+The Mini tests exercise edition selection over the VM's wired connection. The
+guest downloads a checksum-pinned live filesystem, opens the matching installer
+profile and uses a disposable target.
+
+| Edition | Install and sign-in run |
+| --- | --- |
+| Ace Full | [47239697978](https://github.com/AceMedia/ace-os/actions/runs/47239697978) |
+| Ace Lite | [47240261670](https://github.com/AceMedia/ace-os/actions/runs/47240261670) |
+| Command line | [47241960034](https://github.com/AceMedia/ace-os/actions/runs/47241960034) |
+
+The experimental shutdown helper released the live image before
+[power-off](https://github.com/AceMedia/ace-os/actions/runs/47259140478),
+[restart](https://github.com/AceMedia/ace-os/actions/runs/47260152493) and
+[halt](https://github.com/AceMedia/ace-os/actions/runs/47260156981). Hardware
+Wi-Fi onboarding and booting these editions on a physical device have their
+own acceptance checks.
