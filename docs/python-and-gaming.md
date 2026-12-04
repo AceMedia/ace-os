@@ -228,3 +228,18 @@ module failed to load. The reachable x86-64 Linux server exposes a
 framebuffer and has no render node. The Pi and uConsole are ARM64.
 The Valve Proton game retest still needs access to a GPU-accelerated
 x86-64 Linux session.
+
+
+### Surface hardware check
+
+On the Surface running 0.1.15, open **Device Capabilities → Graphics** and
+record the Vulkan device type, GPU name and driver. Run **Test Vulkan
+presentation** in that same desktop session. A software-only result or a
+failed presentation leaves the hardware check open.
+
+Once presentation passes, use Steam's local library and set
+**Shredder's Revenge → Properties → Compatibility** to Valve's Proton
+Experimental. Record the runtime version and whether a stage is playable
+with local input and audible sound. Keep the Steam sign-in, if prompted,
+on the device running the game. Record these results under physical
+Surface acceptance (#39), separately from the QEMU results above.
