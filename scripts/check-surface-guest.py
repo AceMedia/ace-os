@@ -491,6 +491,17 @@ with tempfile.TemporaryDirectory(prefix="ace-install-qa-") as tmp:
                 updated.wait_screen("storage", 120)
                 shutil.copyfile(updated.screenshot, trace / "second-account-desktop.png")
                 print("Signed in to the second account through the Accounts switch button.", flush=True)
+                _, height = updated.snap()
+                updated.click(20, height - 20)
+                updated.click_text("Sign out", 45)
+                updated.wait_screen("Save your work in open apps", 45)
+                # The modal focuses Cancel first. Tab cycles to the affirmative button.
+                updated.key("tab")
+                updated.key("spc")
+                updated.sign_in(screenshot="return-to-first-greeter.png")
+                updated.wait_screen("Ace QA Accounts session", 90)
+                shutil.copyfile(updated.screenshot, trace / "first-account-resumed.png")
+                print("Returned to the original account with its Accounts window still open.", flush=True)
 
             if os.environ.get("ACE_QA_MEDIA") == "true":
                 updated.key("ctrl+alt+f3")
