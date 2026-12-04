@@ -47,7 +47,9 @@ chroot root /bin/sh -ec 'cd "$1"; apt-get download busybox-static' sh "${exitrd_
 deb=( "$exitrd_download"/busybox-static_*.deb )
 [[ ${#deb[@]} -eq 1 && -f ${deb[0]} ]]
 dpkg-deb -x "${deb[0]}" exitrd-tools
-busybox=$(find exitrd-tools -type f -name busybox)
+busybox=exitrd-tools/usr/bin/busybox
+[[ -x "$busybox" ]] || busybox=exitrd-tools/bin/busybox
+test -x "$busybox"
 bash "$repo/scripts/install-iso-exitrd.sh" root "$busybox"
 rm -f -- "${deb[0]}"
 rmdir "$exitrd_download"
