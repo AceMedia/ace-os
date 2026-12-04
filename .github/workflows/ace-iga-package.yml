@@ -6,6 +6,10 @@ on:
         description: Published IGA release tag, or leave blank for the latest compatible release
         type: string
         default: ''
+      software_rendering:
+        description: Compare the official browser with GPU acceleration disabled
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -30,7 +34,12 @@ jobs:
           bash scripts/package-iga-release.sh "$RUNNER_TEMP/iga-source" "$RUNNER_TEMP/iga-package/ace-iga.deb"
           cp "$RUNNER_TEMP/iga-source/iga-release.json" "$RUNNER_TEMP/iga-package/"
       - name: Open a local page in the packaged browser
+        env:
+          ACE_IGA_SOFTWARE_RENDERING: ${{ inputs.software_rendering }}
         run: |
+          if [[ "$ACE_IGA_SOFTWARE_RENDERING" == true ]]; then
+            export LIBGL_ALWAYS_SOFTWARE=1 QTWEBENGINE_CHROMIUM_FLAGS=--disable-gpu
+          fi
           sudo apt-get -o Acquire::Retries=2 update -qq
           sudo apt-get install -y --no-install-recommends xvfb xauth xdotool imagemagick openbox dbus-x11 "$RUNNER_TEMP/iga-package/ace-iga.deb"
           bundle=/opt/ace-os/iga/IGA/_internal
