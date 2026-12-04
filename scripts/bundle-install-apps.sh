@@ -3,21 +3,31 @@
 set -euo pipefail
 root=$(realpath -e "$1")
 out=$(realpath -m "$2")
-mkdir -p "$out"
+mkdir -p "$out/iga"
+scripts=$(cd "$(dirname "$0")" && pwd)
+scratch=$(mktemp -d)
+trap 'rm -rf -- "$scratch"' EXIT
+iga_options=()
+if [[ -n ${ACE_IGA_TAG:-} ]]; then iga_options=(--tag "$ACE_IGA_TAG"); fi
+python3 "$scripts/fetch-iga-release.py" "$scratch" "${iga_options[@]}"
+bash "$scripts/package-iga-release.sh" "$scratch" "$out/iga/ace-iga.deb"
+install -m644 "$scratch/iga-release.json" "$out/iga/"
 for app in galculator mousepad ristretto firefox-esr iga nexus blender freecad kdenlive audacity vlc mpv; do
-    package=$app
+    packages_requested=("$app")
     if [[ $app == iga ]]; then
-        package=python3-pyqt6.qtwebengine
+        read -ra packages_requested <<<"$(dpkg-deb -f "$out/iga/ace-iga.deb" Depends | tr -d ,)"
     elif [[ $app == nexus ]]; then
-        package=libnss3
+        packages_requested=(libnss3)
     fi
     chroot "$root" apt-get clean
-    chroot "$root" apt-get -y --download-only --no-install-recommends install "$package"
+    chroot "$root" apt-get -y --download-only --no-install-recommends install "${packages_requested[@]}"
     mkdir -p "$out/$app"
     packages=("$root"/var/cache/apt/archives/*.deb)
-    [[ -f "${packages[0]}" ]]
-    cp -- "${packages[@]}" "$out/$app/"
+    if [[ -f "${packages[0]}" ]]; then
+        cp -- "${packages[@]}" "$out/$app/"
+    else
+        [[ $app == iga ]]
+    fi
     (cd "$out/$app" && dpkg-scanpackages . >Packages)
 done
 chroot "$root" apt-get clean
-bash "$(dirname "$0")/bundle-iga.sh" "$out/iga"

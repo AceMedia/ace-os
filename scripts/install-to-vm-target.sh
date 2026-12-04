@@ -58,7 +58,7 @@ for app in "$@"; do
     packages=("$install_media/apps/$app/"*.deb)
     [[ -f "${packages[0]}" && -f "$install_media/apps/$app/Packages" ]]
     if [[ $app == nexus ]]; then [[ -f /opt/ace-os/ace-gaming.py ]]; fi
-    if [[ $app == iga ]]; then
+    if [[ $app == iga && ! -f "$install_media/apps/iga/ace-iga.deb" ]]; then
         for file in browser.py iga.desktop LICENSE REVISION logo.png iga_browser/{__init__,__main__,browser,desktop,pixelicon}.py; do
             [[ -f "$install_media/apps/iga/$file" ]]
         done
@@ -128,7 +128,12 @@ if (( ${#online[@]} )); then
     for app in "$@"; do
         case "$app" in
             steam|ge-proton) continue ;;
-            iga) requested+=(python3-pyqt6.qtwebengine) ;;
+            iga)
+                if [[ -f "$install_media/apps/iga/ace-iga.deb" ]]; then
+                    requested+=(ace-iga)
+                else
+                    requested+=(python3-pyqt6.qtwebengine)
+                fi ;;
             nexus) requested+=(libnss3) ;;
             *) requested+=("$app") ;;
         esac
@@ -256,7 +261,11 @@ if (( $# )); then
         printf 'deb [trusted=yes] file:%s/%s ./\n' "$app_root" "$app" >>"$sources"
         packages+=("$app")
         if [[ $app == iga ]]; then
-            packages[-1]=python3-pyqt6.qtwebengine
+            if [[ -f "$install_media/apps/iga/ace-iga.deb" ]]; then
+                packages[-1]=ace-iga
+            else
+                packages[-1]=python3-pyqt6.qtwebengine
+            fi
         elif [[ $app == nexus ]]; then
             packages[-1]=libnss3
         fi
@@ -289,6 +298,7 @@ for app in "$@"; do
             touch "$target/etc/ace-os/steam-proton-setup"
             ;;
         iga|ge-proton|nexus)
+            [[ $app != iga || ! -f "$install_media/apps/iga/ace-iga.deb" ]] || continue
             bundle="/tmp/ace-$app-module.deb"
             bash /opt/ace-os/package-installed-module.sh "$app" "$install_media/apps/$app" "$target$bundle"
             chroot "$target" dpkg --install "$bundle"

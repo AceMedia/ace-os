@@ -59,6 +59,7 @@ cat >"$scratch/DEBIAN/control" <<EOF
 Package: ace-iga
 Version: $version
 Architecture: amd64
+Installed-Size: $(du -sk "$scratch/opt" "$scratch/usr" | awk '{size += $1} END {print size}')
 Maintainer: AceMedia
 Depends: libc6, libgl1, libnss3, libxcb-cursor0, libxkbcommon-x11-0
 Description: IGA web browser from the shared AceMedia desktop release
