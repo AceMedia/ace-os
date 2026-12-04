@@ -30,7 +30,8 @@ def physical_confirmation(parent, disk, profile, apps):
         tk.Label(body, text=text, bg=t.PANEL, fg=colour, anchor="w", justify="left",
                  wraplength=width).pack(fill="x")
 
-    line(f"Erase {disk['model']} · {disk['size'] / 1024**3:,.1f} GiB", t.ORANGE)
+    drive_name = disk.get("model") or disk.get("serial") or disk["path"]
+    line(f"Erase {drive_name} · {disk['size'] / 1024**3:,.1f} GiB", t.ORANGE)
     line(f"{disk['path']} · {disk['identity']}")
     partitions = disk.get("partitions", [])
     if partitions:
