@@ -15,7 +15,9 @@ test "$(git -C "$scratch/source" rev-parse FETCH_HEAD)" = "$pin"
 app="$scratch/root/opt/ace-os/media"
 git -C "$scratch/source" archive "$pin" LICENSE \
     ops_gui/{__init__,media,music,style,visualisers,cover_lookup}.py \
-    ops_agent/{__init__,persistence}.py | tar -xf - -C "$app"
+    ops_agent/persistence.py | tar -xf - -C "$app"
+# The upstream agent initializer starts importing the full Ops application.
+touch "$app/ops_agent/__init__.py"
 install -Dm644 "$app/LICENSE" "$scratch/root/usr/share/doc/ace-os-media/copyright"
 install -m755 "$repo/prototype/ace-media/ace-media.py" "$app/ace-media.py"
 install -Dm644 "$repo/prototype/ace-media/ace-media.desktop" "$scratch/root/usr/share/applications/ace-media.desktop"

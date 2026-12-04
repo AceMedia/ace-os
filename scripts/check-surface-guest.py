@@ -291,7 +291,7 @@ def check_recovery(folder):
         shutil.copyfile(guest.screenshot, trace / "recovery-verified.png")
         guest.click_text("Open desktop setup")
         guest.wait_screen("Choose how to use Ace OS", 60)
-        guest.click_text("Try Ace Lite")
+        guest.click(875, 475)
         guest.wait_screen("Open an app", 90)
         shutil.copyfile(guest.screenshot, trace / "live-lite.png")
     finally:
@@ -338,7 +338,7 @@ with tempfile.TemporaryDirectory(prefix="ace-install-qa-") as tmp:
             optical.wait_screen("Installation profile", 30)
             optical.click_text("Open live desktop")
             optical.wait_screen("Choose how to use Ace OS", 60)
-            optical.click_text("Try Ace Full")
+            optical.click(400, 475)
             optical.wait_screen("storage", 90)
             shutil.copyfile(optical.screenshot, trace / "live-full.png")
         finally:
