@@ -5,7 +5,7 @@ work=$(mktemp -d)
 trap 'if [[ -n ${server:-} ]]; then kill "$server" 2>/dev/null || :; fi; sudo rm -rf -- "$work"' EXIT
 cd "$work"
 mkdir -p http live "$repo/mini-boot-evidence"
-curl --fail --location --retry 3 -o base.iso https://github.com/AceMedia/ace-os/releases/download/network-installer-preview-3/Ace-installer-preview.iso
+curl --fail --location --retry 3 --retry-max-time 360 --connect-timeout 20 --max-time 240 -o base.iso https://github.com/AceMedia/ace-os/releases/download/network-installer-preview-3/Ace-installer-preview.iso
 printf '%s  %s\n' 8c493ec2d196ab75585487599c342f0e8569afa913b68cb6799146967453fd55 base.iso | sha256sum -c
 xorriso -osirrox on -indev base.iso -extract /live/filesystem.squashfs old.sqfs -extract /sha256sum.txt old.sha256
 sudo unsquashfs -processors 2 -no-progress -d root old.sqfs

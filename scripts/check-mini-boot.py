@@ -98,7 +98,7 @@ def session(boot_args, phase):
                     while time.monotonic() < until:
                         call("screendump", filename=str(shot), format="png")
                         result = subprocess.check_output(["tesseract", str(shot), "stdout", "--psm", layout],
-                                                         text=True, stderr=subprocess.DEVNULL)
+                                                         text=True, stderr=subprocess.DEVNULL, timeout=15)
                         visible_text = " ".join(result.casefold().split())
                         match = next((label for label in labels if label in visible_text), None)
                         if match:
