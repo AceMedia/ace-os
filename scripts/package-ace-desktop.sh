@@ -21,6 +21,9 @@ install -Dm644 "$repo/prototype/store-appstream.conf" "$scratch/etc/apt/apt.conf
 install -d "$scratch/usr/share/themes/Ace/openbox-3"
 install -m644 "$repo/prototype/brand/openbox-themerc" "$scratch/usr/share/themes/Ace/openbox-3/themerc"
 install -m644 "$repo"/prototype/brand/openbox-buttons/*.xbm "$scratch/usr/share/themes/Ace/openbox-3/"
+install -d "$scratch/usr/share/fonts/truetype/ace-os" "$scratch/usr/share/doc/ace-os-desktop"
+install -m644 "$repo"/prototype/brand/{bricolage,press-start-2p}.ttf "$scratch/usr/share/fonts/truetype/ace-os/"
+install -m644 "$repo"/prototype/brand/OFL-*.txt "$scratch/usr/share/doc/ace-os-desktop/"
 cat >"$scratch/DEBIAN/control" <<EOF
 Package: ace-os-desktop
 Version: $version

@@ -52,8 +52,13 @@ import sys
 
 with open(sys.argv[1]) as source:
     data = json.load(source)
-assert data["hardware"] == "raspberry-pi" and data["entries"] == ["console"]
-assert data["model"] in ("pi-4b", "pi-5b")
+assert data["schema"] == 1 and data["entries"] == ["console"]
+assert data["architecture"] == "aarch64" and data["boot_abi"] == "rpi-firmware-aarch64"
+assert (
+    data["hardware"] == "raspberry-pi" and data["model"] in ("pi-4b", "pi-5b")
+    or data["hardware"] == "uconsole-cm5" and data["model"] == "uconsole-cm5"
+    and data.get("carrier_stack") == "clockworkpi-uconsole-cm5"
+)
 print(data["model"])
 BOARD
 )
@@ -77,7 +82,7 @@ chroot "$root" /bin/bash -e <<'INSTALL'
 export DEBIAN_FRONTEND=noninteractive
 apt_options=(-o Acquire::Retries=2 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20)
 apt-get "${apt_options[@]}" update
-apt-get "${apt_options[@]}" -y --no-install-recommends install     /tmp/ace-desktop.deb lightdm lightdm-gtk-greeter openbox dbus-x11     xserver-xorg-core xserver-xorg-input-libinput xserver-xorg-video-fbdev     xauth xinput x11-xkb-utils python3-dbus xcape fonts-dejavu-core
+apt-get "${apt_options[@]}" -y --no-install-recommends install     /tmp/ace-desktop.deb lightdm lightdm-gtk-greeter openbox dbus-x11     xserver-xorg-core xserver-xorg-input-libinput xserver-xorg-video-fbdev     xauth xinput x11-xkb-utils python3-dbus python3-pil.imagetk xcape fonts-dejavu-core
 apt-get clean
 INSTALL
 rm -f "$root/tmp/ace-desktop.deb" "$root/etc/resolv.conf" "$policy"
@@ -114,6 +119,11 @@ umount -R "$root"
 umount "$boot"
 losetup -d "$loop"
 loop=
+if [[ "$model" == uconsole-cm5 ]]; then
+    new_image="$output/Ace-$profile-uconsole-cm5.img"
+    mv -- "$image" "$new_image"
+    image=$new_image
+fi
 (
     cd "$output"
     sha256sum -- "${image##*/}" >SHA256SUMS
@@ -132,4 +142,4 @@ MANIFEST
 )
 mv -T --no-clobber "$output" "$out"
 test ! -e "$output"
-printf 'Pi graphical preview: %s\n' "$out"
+printf 'ARM64 graphical preview: %s\n' "$out"
