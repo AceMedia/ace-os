@@ -36,6 +36,8 @@ I keep the Pi preview separate from uConsole and x64. The uConsole needs its own
 
 I identified the test handheld as a Compute Module 5 Lite running Debian 13 with the ClockworkPi carrier overlay. The Pi 5B Console preview uses Raspberry Pi kernel 6.18.65. For a shared Pi OS base, I am evaluating the pinned [uConsole CM5 overlay and DKMS sources](https://github.com/yota9/uconsole-cm5/tree/bf7a0ab55654c96b74d013520e1196d39f66391a). The maintainer reported a stock Pi OS test on 6.18.34. I still need a build against the exact 6.18.65 image headers, then I need to check both overlays and verify that the matching modules are packaged for the booted kernel.
 
+I extracted the CM5 device tree from the 6.18.65 preview using a read-only image mount. Both pinned overlays compiled with DTC 1.6.1. The carrier overlay merged as supplied. For the offline merge, libfdt rejected the audio overlay until I removed the unused `frag0` label on its fragment body. With that local change, both overlays merged and the resulting tree contained the amplifier and RP1 sound card. Kernel module compilation and physical audio still need checking.
+
 The [ClockworkPi April 2026 kernel recipe](https://github.com/clockworkpi/uConsole/blob/9818c501e9dc9f184db5a7fcdbccf9fa917ba8d1/Code/patch/cm4/20260414/README.md) gives me a pinned 6.12.62 reference for comparing carrier support. I will qualify any Ace build on spare media with the built-in display, backlight, keyboard, trackball, Wi-Fi, speaker and headphones, battery reporting and suspend. The CM4 and CM5 hardware checks are separate.
 
 ## Run from source
