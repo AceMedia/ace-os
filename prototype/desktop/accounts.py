@@ -3,6 +3,7 @@ import grp
 import os
 import pwd
 import re
+import shutil
 import subprocess
 import tkinter as tk
 from tkinter import ttk
@@ -86,5 +87,29 @@ def controls(window, page):
                 "/opt/ace-os/desktop/login_configuration.py", choices[mode.get()]])
 
         t.secondary_button(body, text="Apply to next sign-in", command=apply_mode).grid(row=7, column=0, columnspan=2, sticky="w")
+    tool = shutil.which("dm-tool")
+    if tool and os.environ.get("XDG_SEAT_PATH"):
+        def switch_account():
+            try:
+                child = subprocess.Popen([tool, "switch-to-greeter"],
+                                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            except OSError:
+                status.set("Could not start the sign-in screen.")
+                return
+            switch.configure(state="disabled")
+
+            def switched():
+                if child.poll() is None:
+                    window.after(200, switched)
+                    return
+                switch.configure(state="normal")
+                if child.returncode:
+                    status.set("Could not open the sign-in screen from this session.")
+
+            window.after(200, switched)
+
+        switch = t.secondary_button(body, text="Switch account", command=switch_account)
+        switch.grid(row=8, column=1, sticky="w", pady=(6, 0))
+
     tk.Label(body, textvariable=status, fg=t.MUTED, bg=t.BG, wraplength=410, justify="left").grid(
-        row=8, columnspan=2, sticky="w", pady=9)
+        row=9, columnspan=2, sticky="w", pady=9)
