@@ -38,3 +38,9 @@ Check the preview ISO against its SHA-256 file. Use a boot-image writer with a s
 I start with a verified backup before attempting repairs. Windows boot repair, BitLocker access and repair writes to real drives need dedicated validation.
 
 On my Windows QEMU preview I installed Command line and Full desktop onto separate disposable disks and booted each with the ISO detached. The console booted to `multi-user.target`, reported a network route and ran `btm -V`. LightDM, Xorg and Openbox were absent. Full installed Calculator Plus, IGA and Steam from the selected plan, then reached the desktop. I opened the corrected standalone IGA build on that installed VM. I also booted the image as an emulated USB drive and opened graphical Recovery from the Ace menu.
+
+### System diagnostics from Recovery
+
+I can open **System diagnostics** from Recovery to check boot timing, failed services, the live root mount and detected drives. Closing the report returns me to Recovery. **Check filesystem read-only** checks the selected partition separately.
+
+In my live VM I opened the system report, returned to Recovery, and copied and verified files without changing the source NTFS disk. Separate disposable-drive tests also passed with ext4 and detected deliberate corruption in a backup. [Live graphical test](https://github.com/AceMedia/ace-os/actions/runs/47280916750) · [NTFS and ext4 tests](https://github.com/AceMedia/ace-os/actions/runs/47280734901)
