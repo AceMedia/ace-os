@@ -17,6 +17,10 @@ on:
         description: Compare the same IGA binary with the runner X11 and GLX client libraries
         type: boolean
         default: false
+      native_gl_runtime:
+        description: Compare the official bundle using the runner's Mesa runtime dependencies
+        type: boolean
+        default: false
       software_rendering:
         description: Compare the official browser with GPU acceleration disabled
         type: boolean
@@ -47,6 +51,7 @@ jobs:
       - name: Open a local page in the packaged browser
         env:
           ACE_IGA_NATIVE_X11: ${{ inputs.native_x11 }}
+          ACE_IGA_NATIVE_GL_RUNTIME: ${{ inputs.native_gl_runtime }}
           ACE_IGA_SOFTWARE_RENDERING: ${{ inputs.software_rendering }}
         run: |
           if [[ "$ACE_IGA_SOFTWARE_RENDERING" == true ]]; then
@@ -60,6 +65,14 @@ jobs:
               test -f "$libdir/$lib"
             done
             export LD_PRELOAD="$libdir/libX11.so.6:$libdir/libX11-xcb.so.1:$libdir/libxcb-glx.so.0"
+          fi
+          if [[ "$ACE_IGA_NATIVE_GL_RUNTIME" == true ]]; then
+            libdir=/usr/lib/x86_64-linux-gnu
+            for lib in libstdc++.so.6 libgcc_s.so.1 libgbm.so.1 libffi.so.8 libzstd.so.1; do
+              test -f "$libdir/$lib"
+              LD_PRELOAD="${LD_PRELOAD:+$LD_PRELOAD:}$libdir/$lib"
+            done
+            export LD_PRELOAD LIBGL_DEBUG=verbose
           fi
           bundle=/opt/ace-os/iga/IGA/_internal
           LD_LIBRARY_PATH="$bundle:$bundle/PyQt6/Qt6/lib" ldd "$bundle/PyQt6/Qt6/plugins/platforms/libqxcb.so"
