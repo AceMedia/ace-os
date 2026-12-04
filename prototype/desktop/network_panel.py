@@ -127,9 +127,11 @@ class Indicator:
         if not state.get("connected"):
             menu.add_command(label="No active connection" if state else "Network status unavailable", state="disabled")
         for interface, address in (*state.get("addresses", ()), *state.get("ipv6", ())):
-            menu.add_command(label=f"{interface}   {address}", command=lambda ip=address: self.copy_ip(ip))
+            menu.add_command(label=f"Copy {interface}: {address}",
+                             command=lambda ip=address: self.copy_connection_text(ip, "IP address copied."))
         if state:
-            menu.add_command(label="Copy connection details", command=lambda: self.copy_ip(describe(state)))
+            menu.add_command(label="Copy connection details",
+                             command=lambda: self.copy_connection_text(describe(state), "Connection details copied."))
         menu.add_separator()
         menu.add_command(label="Network settings…", command=self.settings)
         menu.update_idletasks()
@@ -150,9 +152,10 @@ class Indicator:
         menu.bind("<Unmap>", lambda _: menu.after_idle(menu.destroy))
         menu.tk_popup(x, y)
 
-    def copy_ip(self, address):
+    def copy_connection_text(self, text, confirmation):
         self.button.clipboard_clear()
-        self.button.clipboard_append(address)
+        self.button.clipboard_append(text)
+        self.desktop.ace_status.set(confirmation)
 
     def settings(self):
         if self.window and self.window.winfo_exists():

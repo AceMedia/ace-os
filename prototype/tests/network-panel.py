@@ -1,6 +1,8 @@
 """Check network report, glyph thresholds and non-disclosure without a radio."""
 from pathlib import Path
 import sys
+from types import SimpleNamespace
+from unittest.mock import Mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from desktop.network_manager import security
@@ -43,4 +45,10 @@ assert len(wired_cells) > 4 and all(colour == "active" for colour, _ in wired_ce
 assert [colour for colour, _ in wifi_cells] == ["active", "active", "grey", "grey"]
 
 assert "hardware switch" in describe(dict(wired="",wifi="wlan0",wireless_connected=False,hardware=False))
-print("Network glyph, security classification and sanitised errors passed.")
+widget.button = Mock()
+widget.desktop = SimpleNamespace(ace_status=Mock())
+widget.copy_connection_text("2001:db8::1", "IP address copied.")
+widget.button.clipboard_clear.assert_called_once()
+widget.button.clipboard_append.assert_called_once_with("2001:db8::1")
+widget.desktop.ace_status.set.assert_called_once_with("IP address copied.")
+print("Network glyph, security, clipboard confirmation and sanitised errors passed.")
