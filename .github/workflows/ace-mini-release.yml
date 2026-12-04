@@ -1,0 +1,53 @@
+name: Ace Mini release staging
+on:
+  workflow_dispatch:
+    inputs:
+      surface_run:
+        description: Passing Surface run that retained the offline installer
+        type: string
+        required: true
+      release_tag:
+        description: GitHub prerelease tag that will serve the Mini payload
+        type: string
+        required: true
+permissions:
+  actions: read
+  contents: read
+jobs:
+  stage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out the Mini builder revision
+        run: |
+          git init
+          git fetch --no-tags --depth=1 "https://github.com/$GITHUB_REPOSITORY.git" "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+      - name: Set up image tools
+        run: |
+          options=(-o Acquire::Retries=2 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20)
+          sudo timeout 150s apt-get "${options[@]}" update
+          sudo timeout 180s apt-get "${options[@]}" install -y --no-install-recommends \
+            xorriso squashfs-tools mtools grub-common gdisk fdisk openssl
+      - name: Download the verified Surface ISO and build Ace Mini
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SURFACE_RUN: ${{ inputs.surface_run }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          [[ "$SURFACE_RUN" =~ ^[0-9]+$ && "$RELEASE_TAG" =~ ^[A-Za-z0-9][A-Za-z0-9._-]+$ ]]
+          [[ "$(gh run view "$SURFACE_RUN" --repo "$GITHUB_REPOSITORY" --json conclusion --jq .conclusion)" == success ]]
+          timeout 400s gh run download "$SURFACE_RUN" --repo "$GITHUB_REPOSITORY" -n surface-vm-evidence -D vm-evidence
+          timeout 600s gh run download "$SURFACE_RUN" --repo "$GITHUB_REPOSITORY" -n surface-offline-installer -D offline
+          read -r digest _ <vm-evidence/installer.sha256
+          sudo bash scripts/stage-mini-release.sh offline/Ace-installer-preview.iso "$digest" \
+            "https://github.com/$GITHUB_REPOSITORY/releases/download/$RELEASE_TAG/filesystem.squashfs" mini-release
+          printf 'Surface run: %s\n' "$SURFACE_RUN" | sudo tee -a mini-release/source.txt
+      - name: Upload Mini staging files and checksums
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: ace-mini-release-staging
+          path: mini-release/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
