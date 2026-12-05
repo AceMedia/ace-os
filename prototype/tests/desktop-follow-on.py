@@ -31,6 +31,27 @@ if wallpaper.Image is not None:
             assert wallpaper.picture_for_canvas(None, picture, (60, 60), "Fit").size == (60, 30)
             assert wallpaper.picture_for_canvas(None, picture, (60, 60), "Fill").size == (60, 60)
 
+with tempfile.TemporaryDirectory() as folder:
+    def check_steam_setup(window):
+        window.after(220, window.quit)
+        original_loop(window)
+        box = window.winfo_children()[0]
+        label = box.winfo_children()[0]
+        assert "1.5 GB available" in window.getvar(label["textvariable"])
+        actions = box.winfo_children()[2]
+        log = next(widget for widget in actions.winfo_children() if widget["text"] == "VIEW LOG")
+        log.invoke()
+        assert "created when Steam starts" in window.getvar(label["textvariable"])
+        window.destroy()
+
+    original_loop = tk.Tk.mainloop
+    with (patch.object(tk.Tk, "mainloop", check_steam_setup),
+          patch.object(steam_setup.Path, "home", return_value=Path(folder)),
+          patch.object(steam_setup.shutil, "disk_usage", return_value=SimpleNamespace(free=1_500_000_000)),
+          patch.object(steam_setup.subprocess, "Popen") as launch):
+        steam_setup.first_launch("/usr/games/steam", [])
+        launch.assert_not_called()
+
 available = {"iga", "steam", "ge-proton", "blender", "kdenlive", "audacity"}
 assert "ge-proton" not in recommendations("full", [], available)
 assert "ge-proton" in recommendations("full", ["steam"], available)
