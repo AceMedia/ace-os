@@ -198,10 +198,16 @@ def first_launch(steam, args, offer_software=False):
         folder = client_root()
         while not folder.exists():
             folder = folder.parent
-        if shutil.disk_usage(folder).free < 5_000_000_000:
-            status.set("Steam needs 5 GB free in your home folder. " +
+        try:
+            free = shutil.disk_usage(folder).free
+        except OSError as exc:
+            status.set(f"Could not check free space for Steam. {exc.strerror or exc}")
+            start.configure(state="normal")
+            return
+        if free < 5_000_000_000:
+            status.set(f"Steam needs 5 GB free on its setup drive. {free / 1_000_000_000:.1f} GB available. " +
                        ("Install Ace OS to your drive first. This live session uses RAM."
-                        if live else "Free some space, then retry setup."))
+                        if live else "Free some space on that drive, then retry setup."))
             start.configure(state="normal")
             return
         try:
@@ -292,16 +298,21 @@ def first_launch(steam, args, offer_software=False):
     t.secondary_button(actions, text="Network", command=lambda: subprocess.Popen(
         ["xterm", "-T", "Connect to a network", "-e", "nmtui-connect"])).pack(side="left")
     def view_log():
-        if not log.is_file():
+        try:
+            with log.open("rb") as stream:
+                stream.seek(max(0, os.fstat(stream.fileno()).st_size - 32768))
+                excerpt = stream.read(32768).decode(errors="replace")
+        except FileNotFoundError:
             status.set("The log is created when Steam starts.")
+            return
+        except OSError as exc:
+            status.set(f"Could not read the Steam setup log. {exc.strerror or exc}")
             return
         viewer = t.app_window(root)
         viewer.title("Steam setup log")
         output = tk.Text(viewer, wrap="word", bg=t.BG, fg=t.INK)
         output.pack(fill="both", expand=True)
-        with log.open("rb") as stream:
-            stream.seek(max(0, log.stat().st_size - 32768))
-            output.insert("end", stream.read().decode(errors="replace"))
+        output.insert("end", excerpt)
         output.configure(state="disabled")
         output.see("end")
     t.secondary_button(actions, text="View log", command=view_log).pack(side="left")
