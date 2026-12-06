@@ -13,7 +13,7 @@ import tkinter as tk
 from tkinter import filedialog, ttk
 from urllib.parse import urlencode
 
-from . import capabilities, effects, theme as t
+from . import capabilities, effects, steam_setup, theme as t
 
 REPOSITORY = "AceMedia/ace-os"
 ISSUES = f"https://github.com/{REPOSITORY}/issues"
@@ -78,20 +78,45 @@ def issue_body(attempt, expected, actual, details="", game_log="", game_context=
     return body
 
 
-def log_tail(path):
+def log_tail(path, limit=LOG_BYTES):
     with path.open("rb") as stream:
         size = stream.seek(0, os.SEEK_END)
-        offset = max(0, size - LOG_BYTES)
+        offset = max(0, size - limit)
         if offset:
             stream.seek(offset - 1)
             starts_midline = stream.read(1) != b"\n"
         else:
             starts_midline = False
             stream.seek(0)
-        text = stream.read(LOG_BYTES).decode("utf-8", errors="replace")
+        text = stream.read(limit).decode("utf-8", errors="replace")
     if starts_midline:
         text = text.partition("\n")[2]
     return "".join(char for char in text if char.isprintable() or char in "\n\t")
+
+
+def steam_log_excerpt(home, steam):
+    """Collect small excerpts from known Steam logs for local review."""
+    proton = []
+    for path in home.glob("steam-*.log"):
+        if not re.fullmatch(r"steam-[0-9]+\.log", path.name):
+            continue
+        try:
+            if path.is_file():
+                proton.append((path.stat().st_mtime, path))
+        except OSError:
+            continue
+    paths = [max(proton)[1]] if proton else []
+    paths.extend(steam / "logs" / name for name in ("console-linux.txt", "cef_log.txt", "gameprocess_log.txt"))
+    sections = []
+    for path in paths:
+        try:
+            if path.is_file():
+                excerpt = redact_game_log(log_tail(path, 340))
+                if excerpt.strip():
+                    sections.append(f"[{path.name}]\n{excerpt.rstrip()}")
+        except OSError:
+            continue
+    return "\n\n".join(sections)
 
 
 def issue_command(executable, title, path, screenshot=None):
@@ -164,19 +189,25 @@ def open_feedback(root, preferences):
     else:
         tk.Label(evidence, text="Check the image for private information").grid(row=1, column=2, sticky="w", padx=8)
 
-    def add_game_log():
-        selected = filedialog.askopenfilename(parent=window, title="Choose a game or Proton log",
-                                              filetypes=[("Logs", "*.log *.txt"), ("All files", "*")])
-        if not selected:
-            return
-        path = Path(selected)
-        try:
-            if not path.is_file():
-                raise OSError()
-            tail = redact_game_log(log_tail(path))
-        except OSError:
-            status.set("Could not read that game log.")
-            return
+    def add_game_log(steam_logs=False):
+        if steam_logs:
+            tail = steam_log_excerpt(Path.home(), steam_setup.client_root())
+            if not tail:
+                status.set("No Steam or Proton log excerpts were found.")
+                return
+        else:
+            selected = filedialog.askopenfilename(parent=window, title="Choose a game or Proton log",
+                                                  filetypes=[("Logs", "*.log *.txt"), ("All files", "*")])
+            if not selected:
+                return
+            path = Path(selected)
+            try:
+                if not path.is_file():
+                    raise OSError()
+                tail = redact_game_log(log_tail(path))
+            except OSError:
+                status.set("Could not read that game log.")
+                return
         editor = t.app_window(window)
         editor.title("Review game crash excerpt")
         fields = tk.Frame(editor, padx=8, pady=6)
@@ -216,6 +247,8 @@ def open_feedback(root, preferences):
 
     t.secondary_button(evidence, text="Add game crash log…", command=add_game_log).grid(row=2, column=0, sticky="w")
     t.secondary_button(evidence, text="Clear log", command=clear_game_log).grid(row=2, column=1)
+    t.secondary_button(evidence, text="Find Steam logs", command=lambda: add_game_log(True)).grid(
+        row=3, column=0, sticky="w", pady=(5, 0))
 
     def draft():
         heading = title.get().strip()
@@ -359,7 +392,7 @@ def open_feedback(root, preferences):
     actions = tk.Frame(frame)
     actions.pack(fill="x", pady=(4, 0))
     t.secondary_button(evidence, text="Review report", command=review_report, padx=12).grid(
-        row=3, column=0, sticky="w", pady=(5, 0))
+        row=4, column=0, sticky="w", pady=(5, 0))
     open_draft = t.secondary_button(actions, text="Open GitHub draft", command=browser, padx=12)
     open_draft.pack(side="right")
     if cli is not None:

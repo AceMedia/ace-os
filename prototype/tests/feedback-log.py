@@ -4,7 +4,7 @@ import sys
 from tempfile import TemporaryDirectory
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from desktop.feedback import LOG_BYTES, log_tail, redact_game_log
+from desktop.feedback import LOG_BYTES, log_tail, redact_game_log, steam_log_excerpt
 
 with TemporaryDirectory() as folder:
     path = Path(folder) / "game.log"
@@ -17,6 +17,20 @@ with TemporaryDirectory() as folder:
     assert log_tail(path) == line
     report = redact_game_log("Authorization: Bearer fake-token\nDXVK: Device lost")
     assert "fake-token" not in report and "DXVK: Device lost" in report
+with TemporaryDirectory() as folder:
+    home = Path(folder)
+    assert steam_log_excerpt(home, home / "Steam") == ""
+    (home / "steam-1361510.log").write_text("DXVK: Device lost\n")
+    (home / "steam-invalid.log").write_text("Unrelated document\n")
+    logs = home / "Steam/logs"
+    logs.mkdir(parents=True)
+    (logs / "cef_log.txt").write_text("token=private-test-value\nCEF: GPU process failed\n")
+    (logs / "gameprocess_log.txt").write_text("Game process exited\n")
+    excerpt = steam_log_excerpt(home, home / "Steam")
+    assert "[steam-1361510.log]" in excerpt and "DXVK: Device lost" in excerpt
+    assert "CEF: GPU process failed" in excerpt and "Game process exited" in excerpt
+    assert "private-test-value" not in excerpt and "Unrelated document" not in excerpt
+
 print("Game-log boundaries and redaction passed.")
 
 if sys.argv[1:] == ["--ui"]:
