@@ -53,6 +53,8 @@ For [0.1.25](https://github.com/AceMedia/ace-os/actions/runs/47433030725), I tes
 
 For [0.1.26](https://github.com/AceMedia/ace-os/actions/runs/47559452549), I tested the Steam setup check and the signed desktop upgrade from 0.1.25 in the VM. I signed the exact package on the Pi, verified the public HTTPS package bytes and confirmed APT offers 0.1.26. Steam setup now shows available space on the setup drive and handles unavailable logs. Shredder’s Revenge and Valve Proton still need a physical Surface play test.
 
+For [0.1.27](https://github.com/AceMedia/ace-os/actions/runs/47592242502), I tested the signed upgrade from 0.1.26 in the VM and checked the exact package through the public HTTPS archive after signing it on the Pi. Steam Menu Recovery is now available in Start when Steam is installed. I still need the physical Surface result for the missing menus and Shredder’s Revenge launch.
+
 On the origin I create the replacement symlink beside the current one and give it the same owner and group as the release directory before switching it into place. I check ownership on the link itself with `ls -ld` and use `chown -h` if needed. A root-owned link to an AceMedia-owned release returned HTTP 404 on this host. I retain the previous target for rollback, then compare the public signed metadata and package bytes with staging and check the candidate using an isolated APT cache. If any public check fails, I restore the previous link and verify HTTPS again.
 
 I keep package versions immutable. The archive builder refuses to sign different bytes for a version already present in the previous channel, or to accept two different packages with the same name, version and architecture in one build. I use a new version when the package changes.
