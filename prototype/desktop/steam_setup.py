@@ -229,7 +229,7 @@ def first_launch(steam, args, offer_software=False):
         if client_ready() and gpu_failure(log_offset) and software_vm():
             bar.stop()
             if tried_software:
-                status.set("Steam’s web renderer also failed in software mode. Check the graphics driver or try a 3D-capable guest display.")
+                status.set("Steam’s web renderer also failed in software mode. Check the graphics driver and view the setup log.")
             else:
                 status.set("Steam’s web renderer stopped. Vulkan reports software graphics in this virtual machine.")
                 fallback.pack(side="left")
@@ -320,7 +320,7 @@ def first_launch(steam, args, offer_software=False):
         t.secondary_button(actions, text="Install Ace OS", command=lambda: subprocess.Popen(
             ["/usr/bin/python3", "/opt/ace-os/installer.py"])).pack(side="left")
     if offer_software:
-        status.set("Steam’s last web renderer stopped on this software-rendered virtual machine.")
+        status.set("If Steam menus are missing, try software graphics for its interface. Your games keep their normal graphics settings.")
         fallback.pack(side="left")
     else:
         root.after(150, retry)

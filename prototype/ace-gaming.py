@@ -187,14 +187,14 @@ def main(action):
     if action == "big-picture":
         start_big_picture()
         return
-    if action in {"steam", "valve"}:
+    if action in {"steam", "steam-repair", "valve"}:
         from desktop.steam_setup import client_ready, first_launch, needs_graphics_choice
         steam = shutil.which("steam") or "/usr/games/steam"
         if not os.access(steam, os.X_OK):
             raise ValueError("Install the Steam launcher in Ace Store first.")
         prepare_valve()
         args = ["steam://install/1493710"] if action == "valve" else []
-        offer_software = client_ready() and needs_graphics_choice()
+        offer_software = action == "steam-repair" or (client_ready() and needs_graphics_choice())
         if client_ready() and not offer_software:
             os.execv(steam, [steam, *args])
         first_launch(steam, args, offer_software)
@@ -217,7 +217,7 @@ def main(action):
 
 if __name__ == "__main__":
     if len(sys.argv) != 2 or sys.argv[1] not in {"steam", "valve", "ge-proton", "nexus", "session", "big-picture", "check", "smoke"}:
-        raise SystemExit("Usage: ace-gaming.py {steam|valve|ge-proton|nexus|session|big-picture|check|smoke}")
+        raise SystemExit("Usage: ace-gaming.py {steam|steam-repair|valve|ge-proton|nexus|session|big-picture|check|smoke}")
     try:
         main(sys.argv[1])
     except (OSError, ValueError, tarfile.TarError, subprocess.SubprocessError) as error:

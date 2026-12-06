@@ -102,6 +102,9 @@ def show_apps(event=None):
     if Path("/usr/share/applications/ninja.acemedia.iga.desktop").is_file():
         shortcuts += (("IGA", "Browse the web",
                        ("gio", "launch", "/usr/share/applications/ninja.acemedia.iga.desktop")),)
+    if shutil.which("steam"):
+        shortcuts += (("Steam Menu Recovery", "Restart Steam with software rendering for its menus",
+                       ("/usr/bin/python3", "/opt/ace-os/ace-gaming.py", "steam-repair")),)
     if launcher.gaming_session_available():
         shortcuts += (("Gaming Mode", "Open Steam Big Picture fullscreen",
                        lambda: launcher.start_gaming_session(root, status)),)
