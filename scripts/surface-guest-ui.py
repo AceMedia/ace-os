@@ -1,4 +1,5 @@
 """Exercise the installed desktop apps on the disposable guest's X session."""
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -6,10 +7,12 @@ import tempfile
 import time
 import tkinter as tk
 from tkinter import ttk
+from urllib.parse import parse_qs, urlsplit
 from urllib.request import urlopen
+from unittest.mock import patch
 
 sys.path.insert(0, "/opt/ace-os")
-from desktop import accounts, appearance, capabilities, desktop_widgets, files, monitor, settings, store, theme
+from desktop import accounts, appearance, capabilities, desktop_widgets, feedback, files, monitor, settings, store, theme
 
 root = tk.Tk()
 if sys.argv[1:] == ["accounts"]:
@@ -104,6 +107,50 @@ def store_lifecycle(window, search):
 
 
 
+def check_feedback():
+    home = folder / "feedback-fixture"
+    home.mkdir()
+    (home / "steam-1361510.log").write_text("token=fixture-secret\nDXVK: Device lost\n")
+    with (patch.dict(os.environ, {"HOME": str(home)}),
+          patch.object(feedback.effects, "screenshot", return_value=None),
+          patch.object(feedback.steam_setup, "client_root", return_value=home / "Steam")):
+        feedback.open_feedback(root, root.ace_appearance)
+        report = root.ace_feedback
+        try:
+            def action(parent, text):
+                return next(control for control in controls(parent, ttk.Button)
+                            if control["text"].casefold() == text)
+
+            next(controls(report, tk.Entry)).insert(0, "Steam feedback VM fixture")
+            attempt, _, actual = controls(report, tk.Text)
+            attempt.insert("1.0", "Launch Shredder’s Revenge")
+            actual.insert("1.0", "Game window closed")
+            action(report, "find steam logs").invoke()
+            log_editor = next(controls(report, tk.Toplevel))
+            assert "DXVK: Device lost" in next(controls(log_editor, tk.Text)).get("1.0", "end")
+            action(log_editor, "use this excerpt").invoke()
+            action(report, "review report").invoke()
+            review = next(controls(report, tk.Toplevel))
+            expected = next(controls(review, tk.Text)).get("1.0", "end-1c")
+            assert "DXVK: Device lost" in expected and "fixture-secret" not in expected
+            assert "Ace session diagnostics" not in expected
+            review.destroy()
+            with (patch.object(feedback.shutil, "which", return_value="/usr/bin/xdg-open"),
+                  patch.object(feedback.subprocess, "Popen") as opener):
+                action(report, "open github draft").invoke()
+                argv = opener.call_args.args[0]
+            url = urlsplit(argv[1])
+            assert url.scheme == "https" and url.netloc == "github.com"
+            assert url.path == "/AceMedia/ace-os/issues/new"
+            assert parse_qs(url.query) == {"title": ["Steam feedback VM fixture"], "body": [expected]}
+            assert root.clipboard_get() == f"Steam feedback VM fixture\n\n{expected}"
+            print("Ace Feedback QA: redacted Steam report, GitHub draft and clipboard verified", flush=True)
+        finally:
+            report.destroy()
+    window.lift()
+    window.focus_force()
+
+
 def advance(_=None):
     global window
     if window:
@@ -175,6 +222,8 @@ def advance(_=None):
     assert window.winfo_viewable()
     if (app, mode) == ("Store", "light") and sys.argv[1:] == ["store-lifecycle"]:
         store_lifecycle(window, search)
+    if (app, mode) == ("Store", "light"):
+        check_feedback()
     if app == "Monitor":
         graph = next(controls(window, tk.Canvas))
         deadline = time.monotonic() + 10
