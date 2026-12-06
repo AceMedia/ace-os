@@ -55,6 +55,8 @@ For [0.1.26](https://github.com/AceMedia/ace-os/actions/runs/47559452549), I tes
 
 For [0.1.27](https://github.com/AceMedia/ace-os/actions/runs/47592242502), I tested the signed upgrade from 0.1.26 in the VM and checked the exact package through the public HTTPS archive after signing it on the Pi. Steam Menu Recovery is now available in Start when Steam is installed. I still need the physical Surface result for the missing menus and Shredder’s Revenge launch.
 
+For [0.1.28](https://github.com/AceMedia/ace-os/actions/runs/47670530172), I tested the signed upgrade from 0.1.27 in the VM. I used a fixture to check Ace Feedback's Steam log discovery, redaction, report review, clipboard and prefilled GitHub draft. The test intercepted the browser handoff before posting. I signed the exact package on the Pi and verified the public HTTPS package and APT candidate.
+
 On the origin I create the replacement symlink beside the current one and give it the same owner and group as the release directory before switching it into place. I check ownership on the link itself with `ls -ld` and use `chown -h` if needed. A root-owned link to an AceMedia-owned release returned HTTP 404 on this host. I retain the previous target for rollback, then compare the public signed metadata and package bytes with staging and check the candidate using an isolated APT cache. If any public check fails, I restore the previous link and verify HTTPS again.
 
 I keep package versions immutable. The archive builder refuses to sign different bytes for a version already present in the previous channel, or to accept two different packages with the same name, version and architecture in one build. I use a new version when the package changes.
