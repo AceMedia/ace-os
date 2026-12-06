@@ -2,12 +2,12 @@
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/.." && pwd)
 base=$(realpath -e "$1")
-baseline=0.1.25
-candidate=0.1.26
+baseline=0.1.26
+candidate=0.1.27
 if [[ ${ACE_QA_DEVELOPMENT:-false} == true ]]; then
     candidate+="~qa+$(git -C "$repo" rev-parse --short=12 HEAD)"
 fi
-baseline_digest=bf60c5c9bfd42b8f6672ccd1ba16a7e94341b2e0cff8975381d84e4911e3960f
+baseline_digest=b8e3fa6fd0827c8c70d6dedcaffdc0f700697563b1a3926c32313d8dfd2b9735
 evidence="$repo/surface-vm-evidence"
 mkdir -p "$evidence"
 work=$(mktemp -d)
