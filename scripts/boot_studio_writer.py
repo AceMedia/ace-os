@@ -67,6 +67,8 @@ def _launch_elevated_windows(executable, catalogue):
     info.lpFile = str(executable)
     info.lpParameters = subprocess.list2cmdline(["--repo", str(catalogue)])
     info.nShow = 1
+    # The elevated process starts from this process's environment.
+    os.environ["RPI_IMAGER_TELEMETRY_URL"] = "off"
     if not shell.ShellExecuteExW(ctypes.byref(info)):
         raise ctypes.WinError(ctypes.get_last_error())
     def wait():

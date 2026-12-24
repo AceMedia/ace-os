@@ -23,7 +23,7 @@ Changes from anyone else arrive as pull requests and are reviewed by a committer
 
 This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.
 
-Ace Boot Studio reads the release files you select and writes a new image file beside them. It opens a web page only when you choose a link, and it starts Raspberry Pi Imager only when you choose to write a drive. Raspberry Pi Imager is a separate program with its own policy. Boot Studio starts it with Imager's telemetry switched off.
+Ace Boot Studio reads the release files you select and writes a new image file beside them. It opens a web page only when you choose a link, and it starts Raspberry Pi Imager only when you choose to write a drive. Raspberry Pi Imager is a separate program with its own policy. Boot Studio asks Imager to keep its telemetry off when it starts it.
 
 ## Changes to your computer and removal
 
