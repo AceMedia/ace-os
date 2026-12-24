@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Inspect and export immutable board-specific release disks without flashing hardware."""
 import gzip
 import io

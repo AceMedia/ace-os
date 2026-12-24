@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Open a validated raw Ace image in Raspberry Pi Imager's interactive writer."""
 import hashlib
 import json
