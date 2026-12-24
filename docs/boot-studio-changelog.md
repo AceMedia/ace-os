@@ -2,6 +2,15 @@
 
 Each entry links to its release, which has the downloads, SHA-256 files and full notes. All releases so far are unsigned previews.
 
+## Preview 5, 24 December 2026
+
+[boot-studio-preview-5](https://github.com/AceMedia/ace-os/releases/tag/boot-studio-preview-5)
+
+- On Windows, the request to keep Raspberry Pi Imager's telemetry off now also applies when Imager starts with administrator rights.
+- The macOS app carries a three-part version, 0.5.0. Preview 4's Mac apps carried 0.4.0.0.
+- The build rejects a Windows version part above 65535.
+- No change to features since preview 3.
+
 ## Preview 4, 24 December 2026
 
 [boot-studio-preview-4](https://github.com/AceMedia/ace-os/releases/tag/boot-studio-preview-4)
