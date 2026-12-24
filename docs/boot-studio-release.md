@@ -1,0 +1,65 @@
+# Release and sign Ace Boot Studio
+
+The [desktop packages workflow](../.github/workflows/ace-boot-studio-package.yml) builds Boot Studio for Linux x64, macOS arm64, macOS x86_64 and Windows x64 on GitHub-hosted runners. Start it by hand from the commit to release. It never publishes anything. It leaves artifacts on the run for a maintainer to check and attach to a release.
+
+## Inputs
+
+| Input | Use |
+| --- | --- |
+| `version` | Four numbers such as `0.4.0.0`. Written into the Windows file properties and the macOS bundle. Use a new value for every release. |
+| `signing` | `none` builds an unsigned Windows package. `signpath` or `azure` also runs the signing job. Leave it as `none` until one of those services is set up. |
+
+## Windows build
+
+The Windows job pins Python 3.13, PyInstaller and every Python package (`scripts/requirements-boot-studio-media.txt` and `scripts/constraints-boot-studio.txt`). It sets `PYTHONHASHSEED` and takes `SOURCE_DATE_EPOCH` from the commit, so two builds of the same commit with the same Python give the same file. Two local builds on one Windows 11 machine with Python 3.14 produced identical SHA-256 values. A second run on a hosted runner has not been compared yet. The Python patch release on the runner can change between runs and would change the file.
+
+The job then starts the built program, checks that it stays open, and checks the product name and version in the file.
+
+## Signing placeholder
+
+The `windows-sign` job holds the steps for both services. Nothing in it runs while `signing` is `none`. It uses a GitHub environment named `release-signing`. Add yourself as a required reviewer on that environment before the first signed run, so each signing run waits for approval.
+
+For SignPath, set:
+
+| Kind | Name |
+| --- | --- |
+| Environment secret | `SIGNPATH_API_TOKEN` |
+| Variable | `SIGNPATH_ORGANIZATION_ID` |
+| Variable | `SIGNPATH_PROJECT_SLUG` |
+| Variable | `SIGNPATH_SIGNING_POLICY_SLUG` |
+
+The SignPath artifact configuration should expect a ZIP file containing one Windows executable named `Ace-Boot-Studio-Windows-x64.exe`, with the product name fixed to `Ace Boot Studio`.
+
+For Azure Artifact Signing, create an app registration with a federated credential for this repository's `release-signing` environment, give it the certificate profile signer role, and set:
+
+| Kind | Name |
+| --- | --- |
+| Variable | `AZURE_CLIENT_ID` |
+| Variable | `AZURE_TENANT_ID` |
+| Variable | `AZURE_SUBSCRIPTION_ID` |
+| Variable | `AZURE_SIGNING_ENDPOINT` |
+| Variable | `AZURE_SIGNING_ACCOUNT` |
+| Variable | `AZURE_SIGNING_PROFILE` |
+
+Neither set of steps has run against a real account.
+
+## Checksums
+
+A `.sha256` file must describe the file people download. Signing changes the file, so the checksum is written after signing, in the signing job. Never reuse the checksum of the unsigned build for a signed release. The same applies on macOS: staple the notarisation ticket first, then create the zip, then write its checksum.
+
+## macOS notarisation
+
+The macOS packages are unsigned. Gatekeeper warns about them. To remove the warning the build needs:
+
+1. Membership of the Apple Developer Program and a **Developer ID Application** certificate, stored as a base64 `.p12` secret with its password.
+2. `codesign` with the hardened runtime and a secure timestamp on the app bundle. PyInstaller can do this through `codesign_identity` and `entitlements_file` in the spec. A PyInstaller app normally needs the `com.apple.security.cs.allow-unsigned-executable-memory` entitlement.
+3. `xcrun notarytool submit --wait` with an App Store Connect API key, then `xcrun stapler staple` on the `.app`.
+4. `ditto` to make the zip from the stapled app, then the checksum.
+
+These steps are not in the workflow yet, and they have not been tested.
+
+## Before publishing
+
+1. Download the artifacts from the run and compare `source-revision.txt` with the commit you meant to release.
+2. On Windows, open the file's **Digital Signatures** tab and confirm the signer.
+3. Attach the package and its `.sha256` file to the release together.

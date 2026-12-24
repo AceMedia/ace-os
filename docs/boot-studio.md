@@ -95,4 +95,4 @@ python -m pip install PyInstaller==6.22.3
 python -m PyInstaller --noconfirm scripts/boot-studio.spec
 ```
 
-On Windows, launch `dist/Ace Boot Studio.exe`. On Linux, run `dist/Ace Boot Studio` in a graphical session. On macOS, open `dist/Ace Boot Studio.app`. The macOS recipe produces a local unsigned build.
+On Windows, launch `dist/Ace Boot Studio.exe`. On Linux, run `dist/Ace Boot Studio` in a graphical session. On macOS, open `dist/Ace Boot Studio.app`. The macOS recipe produces a local unsigned build. Release builds come from the GitHub workflow described in [Release and sign Ace Boot Studio](boot-studio-release.md).
