@@ -11,7 +11,7 @@ Ace OS source in this repository is licensed under the GNU General Public Licens
 
 ## Built into the Ace Boot Studio packages
 
-PyInstaller collects these when the Windows, Linux and macOS packages are built. Versions are pinned in `scripts/requirements-boot-studio-media.txt` and `scripts/constraints-boot-studio.txt`.
+PyInstaller collects these when the Windows, Linux and macOS packages are built. `scripts/requirements-boot-studio-media.txt` pins the direct dependencies for every platform. `scripts/constraints-boot-studio.txt` also pins the indirect ones, and only the Windows build uses it.
 
 | Component | Licence | Source |
 | --- | --- | --- |

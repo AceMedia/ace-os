@@ -14,8 +14,8 @@ plugins, plugin_modules = collect_entry_point('fs.opener')
 
 # The release workflow supplies the four-part version. Local builds are 0.0.0.0.
 version = os.environ.get('ACE_BOOT_STUDIO_VERSION', '0.0.0.0')
-if not re.fullmatch(r'\d+(\.\d+){3}', version):
-    raise SystemExit('ACE_BOOT_STUDIO_VERSION must look like 0.4.0.0')
+if not re.fullmatch(r'\d+(\.\d+){3}', version) or any(int(part) > 65535 for part in version.split('.')):
+    raise SystemExit('ACE_BOOT_STUDIO_VERSION must look like 0.4.0.0, with each part at most 65535')
 version_info = None
 if sys.platform == 'win32':
     # Signing services check that the product name and version are set in the file.
@@ -48,4 +48,6 @@ exe = EXE(PYZ(analysis.pure), analysis.scripts, analysis.binaries, analysis.data
           name='Ace Boot Studio', console=False, upx=False, version=version_info)
 if sys.platform == 'darwin':
     app = BUNDLE(exe, name='Ace Boot Studio.app',
-                 bundle_identifier='ninja.acemedia.os.bootstudio', version=version)
+                 bundle_identifier='ninja.acemedia.os.bootstudio',
+                 # macOS bundle versions have three parts.
+                 version=version.rsplit('.', 1)[0])

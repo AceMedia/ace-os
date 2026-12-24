@@ -6,12 +6,12 @@ The [desktop packages workflow](../.github/workflows/ace-boot-studio-package.yml
 
 | Input | Use |
 | --- | --- |
-| `version` | Four numbers such as `0.4.0.0`. Written into the Windows file properties and the macOS bundle. Use a new value for every release. |
+| `version` | Four numbers such as `0.4.0.0`, each at most 65535. Windows file properties get all four. The macOS bundle gets the first three. Use a new value for every release. |
 | `signing` | `none` builds an unsigned Windows package. `signpath` or `azure` also runs the signing job. Leave it as `none` until one of those services is set up. |
 
 ## Windows build
 
-The Windows job pins Python 3.13, PyInstaller and every Python package (`scripts/requirements-boot-studio-media.txt` and `scripts/constraints-boot-studio.txt`). It sets `PYTHONHASHSEED` and takes `SOURCE_DATE_EPOCH` from the commit, so two builds of the same commit with the same Python give the same file. Two local builds on one Windows 11 machine with Python 3.14 produced identical SHA-256 values. A second run on a hosted runner has not been compared yet. The Python patch release on the runner can change between runs and would change the file.
+The Windows job pins Python 3.13, PyInstaller and every Python package it installs (`scripts/requirements-boot-studio-media.txt` and `scripts/constraints-boot-studio.txt`). It sets `PYTHONHASHSEED` and takes `SOURCE_DATE_EPOCH` from the commit, so two builds of the same commit with the same Python give the same file. Two local builds on one Windows 11 machine with Python 3.14 produced identical SHA-256 values. A second run on a hosted runner has not been compared yet. The Python patch release on the runner can change between runs and would change the file.
 
 The job then starts the built program, checks that it stays open, and checks the product name and version in the file.
 
@@ -61,5 +61,5 @@ These steps are not in the workflow yet, and they have not been tested.
 ## Before publishing
 
 1. Download the artifacts from the run and compare `source-revision.txt` with the commit you meant to release.
-2. On Windows, open the file's **Digital Signatures** tab and confirm the signer.
+2. For a signed build, open the Windows file's **Digital Signatures** tab and confirm the signer. An unsigned build has no such tab.
 3. Attach the package and its `.sha256` file to the release together.
