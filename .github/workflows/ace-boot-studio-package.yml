@@ -1,8 +1,20 @@
 name: Ace Boot Studio desktop packages
 on:
   workflow_dispatch:
+    inputs:
+      version:
+        description: Four-part version written into the packages, for example 0.4.0.0
+        type: string
+        default: 0.0.0.0
+      signing:
+        description: Windows signing service. Leave as none until an account is set up.
+        type: choice
+        options: [none, signpath, azure]
+        default: none
 permissions:
   contents: read
+env:
+  ACE_BOOT_STUDIO_VERSION: ${{ inputs.version }}
 jobs:
   package:
     runs-on: ubuntu-24.04
@@ -87,6 +99,170 @@ jobs:
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: ace-boot-studio-macos-${{ matrix.arch }}
+          path: package/
+          if-no-files-found: error
+          retention-days: 7
+  windows-package:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    outputs:
+      artifact-id: ${{ steps.upload.outputs.artifact-id }}
+    steps:
+      - name: Get the exact source revision
+        shell: bash
+        run: |
+          git init
+          git fetch --no-tags --depth=1 "https://github.com/$GITHUB_REPOSITORY.git" "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Set up Python with Tk
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.13'
+      - name: Build the Windows executable
+        shell: bash
+        env:
+          PYTHONHASHSEED: '0'
+        run: |
+          [[ "$ACE_BOOT_STUDIO_VERSION" =~ ^[0-9]+(\.[0-9]+){3}$ ]]
+          SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)
+          export SOURCE_DATE_EPOCH
+          python -m pip install --disable-pip-version-check -r scripts/requirements-boot-studio-media.txt \
+            -c scripts/constraints-boot-studio.txt PyInstaller==6.22.3
+          python -m pip freeze
+          python prototype/tests/boot-studio-sources.py
+          python -m PyInstaller --noconfirm scripts/boot-studio.spec
+          mkdir unsigned
+          mv "dist/Ace Boot Studio.exe" unsigned/Ace-Boot-Studio-Windows-x64.exe
+      - name: Open the Windows executable and check its properties
+        shell: pwsh
+        run: |
+          $exe = Resolve-Path 'unsigned\Ace-Boot-Studio-Windows-x64.exe'
+          $info = (Get-Item $exe).VersionInfo
+          if ($info.ProductName -ne 'Ace Boot Studio') { throw "Unexpected product name '$($info.ProductName)'" }
+          if ($info.ProductVersion -ne $env:ACE_BOOT_STUDIO_VERSION) { throw "Unexpected version '$($info.ProductVersion)'" }
+          $app = Start-Process -FilePath $exe -PassThru
+          Start-Sleep -Seconds 15
+          if ($app.HasExited) { throw "Boot Studio closed early with exit code $($app.ExitCode)" }
+          & taskkill /PID $app.Id /T /F
+          (Get-FileHash $exe -Algorithm SHA256).Hash.ToLower()
+      - name: Save the unsigned executable
+        id: upload
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: ace-boot-studio-windows-x64-unsigned
+          path: unsigned/Ace-Boot-Studio-Windows-x64.exe
+          if-no-files-found: error
+          retention-days: 7
+      - name: Write the unsigned package checksum
+        if: inputs.signing == 'none'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory package | Out-Null
+          Copy-Item 'unsigned\Ace-Boot-Studio-Windows-x64.exe' package\
+          $hash = (Get-FileHash 'package\Ace-Boot-Studio-Windows-x64.exe' -Algorithm SHA256).Hash.ToLower()
+          [IO.File]::WriteAllText("$PWD\package\Ace-Boot-Studio-Windows-x64.exe.sha256", "$hash  Ace-Boot-Studio-Windows-x64.exe`n")
+          [IO.File]::WriteAllText("$PWD\package\source-revision.txt", "$env:GITHUB_SHA`n")
+      - name: Save the unsigned package
+        if: inputs.signing == 'none'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: ace-boot-studio-windows-x64-unsigned-package
+          path: package/
+          if-no-files-found: error
+          retention-days: 7
+
+  # ---------------------------------------------------------------------------
+  # SIGNING PLACEHOLDER. Not active.
+  #
+  # This job runs only when the workflow is started with signing set to
+  # "signpath" or "azure". Neither service has an account yet, and these steps
+  # have never run against one. See docs/boot-studio-release.md for the secrets
+  # and variables each service needs.
+  #
+  # Before the first signed run, add a required reviewer to the
+  # "release-signing" environment in the repository settings. GitHub creates the
+  # environment without any protection if it does not exist.
+  # ---------------------------------------------------------------------------
+  windows-sign:
+    if: inputs.signing != 'none'
+    needs: windows-package
+    runs-on: windows-2025
+    timeout-minutes: 90
+    environment: release-signing
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      # Option 1: SignPath Foundation. SignPath fetches the unsigned artifact
+      # from this run itself, waits for manual approval, then returns the signed file.
+      - name: Sign with SignPath
+        if: inputs.signing == 'signpath'
+        uses: SignPath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb  # v3.3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          github-artifact-id: ${{ needs.windows-package.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: signed
+
+      # Option 2: Azure Artifact Signing. Sign-in uses GitHub's OIDC token, so
+      # no Azure password or client secret is stored in the repository.
+      - name: Fetch the unsigned executable for Azure
+        if: inputs.signing == 'azure'
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131  # v7.0.0
+        with:
+          name: ace-boot-studio-windows-x64-unsigned
+          path: signed
+      - name: Sign in to Azure
+        if: inputs.signing == 'azure'
+        uses: Azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e  # v3.1.1
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Sign with Azure Artifact Signing
+        if: inputs.signing == 'azure'
+        uses: Azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82  # v2.0.0
+        with:
+          endpoint: ${{ vars.AZURE_SIGNING_ENDPOINT }}
+          signing-account-name: ${{ vars.AZURE_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ vars.AZURE_SIGNING_PROFILE }}
+          files: ${{ github.workspace }}\signed\Ace-Boot-Studio-Windows-x64.exe
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+          description: Ace Boot Studio
+          description-url: https://os.acemedia.ninja/features/boot-studio/
+
+      # Both options leave signed\Ace-Boot-Studio-Windows-x64.exe behind.
+      - name: Check the signature and write the checksum of the signed file
+        run: |
+          $exe = 'signed\Ace-Boot-Studio-Windows-x64.exe'
+          $signature = Get-AuthenticodeSignature $exe
+          if ($signature.Status -ne 'Valid') { throw "Signature status is $($signature.Status): $($signature.StatusMessage)" }
+          if (-not $signature.TimeStamperCertificate) { throw 'The signature has no timestamp.' }
+          "Signed by: $($signature.SignerCertificate.Subject)"
+          $info = (Get-Item $exe).VersionInfo
+          if ($info.ProductName -ne 'Ace Boot Studio' -or $info.ProductVersion -ne $env:ACE_BOOT_STUDIO_VERSION) {
+            throw 'The signed file is not the Boot Studio build from this run.'
+          }
+          New-Item -ItemType Directory package | Out-Null
+          Copy-Item $exe package\
+          $hash = (Get-FileHash 'package\Ace-Boot-Studio-Windows-x64.exe' -Algorithm SHA256).Hash.ToLower()
+          [IO.File]::WriteAllText("$PWD\package\Ace-Boot-Studio-Windows-x64.exe.sha256", "$hash  Ace-Boot-Studio-Windows-x64.exe`n")
+          [IO.File]::WriteAllText("$PWD\package\source-revision.txt", "$env:GITHUB_SHA`n")
+      - name: Save the signed package
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: ace-boot-studio-windows-x64
           path: package/
           if-no-files-found: error
           retention-days: 7

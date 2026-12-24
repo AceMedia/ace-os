@@ -1,0 +1,7 @@
+altgraph==0.17.5
+appdirs==1.4.4
+packaging==26.4
+pefile==2024.8.26
+pyinstaller-hooks-contrib==2026.11
+pywin32-ctypes==0.2.3
+six==1.17.0
