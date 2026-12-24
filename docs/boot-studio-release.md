@@ -11,7 +11,7 @@ The [desktop packages workflow](../.github/workflows/ace-boot-studio-package.yml
 
 ## Windows build
 
-The Windows job pins Python 3.13, PyInstaller and every Python package it installs (`scripts/requirements-boot-studio-media.txt` and `scripts/constraints-boot-studio.txt`). It sets `PYTHONHASHSEED` and takes `SOURCE_DATE_EPOCH` from the commit, so two builds of the same commit with the same Python give the same file. Two local builds on one Windows 11 machine with Python 3.14 produced identical SHA-256 values. A second run on a hosted runner has not been compared yet. The Python patch release on the runner can change between runs and would change the file.
+The Windows job pins Python 3.13.17, PyInstaller and every Python package it installs (`scripts/requirements-boot-studio-media.txt` and `scripts/constraints-boot-studio.txt`). It sets `PYTHONHASHSEED` and takes `SOURCE_DATE_EPOCH` from the commit, so two builds of the same commit with the same Python give the same file. Two hosted-runner builds of commit 6f862c1 at version 0.5.0.0 produced the same SHA-256 (runs 51491387645 and 51502410097). A new runner image can still change the file. To move to a newer Python, change `python-version` in the Windows job and compare two runs again.
 
 The job then starts the built program, checks that it stays open, and checks the product name and version in the file.
 
