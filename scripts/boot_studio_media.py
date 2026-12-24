@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Compose verified, x86-64 UEFI Ace media into a new regular disk image."""
 import argparse
 import contextlib

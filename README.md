@@ -47,3 +47,9 @@ The downloadable preview targets x86-64 UEFI PCs. The Surface is the first physi
 Work from Windows, macOS or Linux. The contribution guide covers VM and browser previews, coding agents and MCP. The roadmap tracks device profiles, desktop modules, gaming and further system services.
 
 [Contribution guide](CONTRIBUTING.md) · [Source and build results](docs/vm-build-results.md) · [Issues](https://github.com/AceMedia/ace-os/issues)
+
+## Licence
+
+Ace OS is free software. The source in this repository is licensed under the [GNU General Public License, version 3 or later](LICENSE). Bundled fonts and the libraries built into Ace Boot Studio keep their own licences, listed in the [third-party notices](THIRD-PARTY-NOTICES.md). The Ace name and logos identify builds from Ace Media. The licence does not grant trademark rights.
+
+The Boot Studio downloads are not code-signed yet, so Windows and macOS warn before opening them. Check a download against its SHA-256 file. [Code signing policy](docs/code-signing-policy.md) · [Release and signing steps](docs/boot-studio-release.md)

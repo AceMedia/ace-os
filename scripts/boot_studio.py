@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Ace Boot Studio, a desktop front end for composing and writing Ace boot media."""
 
 import argparse

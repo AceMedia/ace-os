@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Read-only structural checks for a Flipper-hosted GPT USB boot image."""
 import os
 from pathlib import Path

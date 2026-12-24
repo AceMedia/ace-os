@@ -70,3 +70,7 @@ On a Mac you can also try UTM with a new **Emulate** VM, x86-64, UEFI enabled, a
 ## Send a pull request
 
 Run the syntax and whitespace checks again. Boot the part you changed and record the host, guest mode, steps, result and any remaining gaps. If it is a visible change, include a screenshot. Push your branch to your fork and open a pull request against `AceMedia/ace-os:main`. Link the issue and state what you tested so someone else can repeat it in VNC.
+
+## Licence of contributions
+
+Ace OS is licensed under the [GNU General Public License, version 3 or later](LICENSE). By opening a pull request you agree that your contribution is released under the same licence. Only add third-party code or assets whose licence is compatible with it, and record them in the [third-party notices](THIRD-PARTY-NOTICES.md).
