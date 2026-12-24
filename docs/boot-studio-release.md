@@ -7,6 +7,7 @@ The [desktop packages workflow](../.github/workflows/ace-boot-studio-package.yml
 | Input | Use |
 | --- | --- |
 | `version` | Four numbers such as `0.4.0.0`, each at most 65535. Windows file properties get all four. The macOS bundle gets the first three. Use a new value for every release. |
+| `mac_signing` | `none` builds unsigned macOS packages only. `developer-id` also runs the macOS signing job. Leave it as `none` until an Apple Developer ID is set up. |
 | `signing` | `none` builds an unsigned Windows package. `signpath` or `azure` also runs the signing job. Leave it as `none` until one of those services is set up. |
 
 ## Windows build
@@ -56,7 +57,20 @@ The macOS packages are unsigned. Gatekeeper warns about them. To remove the warn
 3. `xcrun notarytool submit --wait` with an App Store Connect API key, then `xcrun stapler staple` on the `.app`.
 4. `ditto` to make the zip from the stapled app, then the checksum.
 
-These steps are not in the workflow yet, and they have not been tested.
+The `mac-sign` job holds these steps. Nothing in it runs while `mac_signing` is `none`, and the unsigned `mac-package` job is unchanged. The job builds the app again with the certificate, so the libraries inside the single-file program are signed too, then notarises, staples, zips and writes the checksum. It saves `ace-boot-studio-macos-<arch>-signed`.
+
+It uses the `release-signing` environment. Set:
+
+| Kind | Name |
+| --- | --- |
+| Environment secret | `MACOS_CERTIFICATE_P12` (base64 of the Developer ID Application `.p12`) |
+| Environment secret | `MACOS_CERTIFICATE_PASSWORD` |
+| Environment secret | `MACOS_NOTARY_KEY_P8` (the App Store Connect API key file's text) |
+| Variable | `MACOS_SIGNING_IDENTITY`, for example `Developer ID Application: Your Name (TEAMID1234)` |
+| Variable | `MACOS_NOTARY_KEY_ID` |
+| Variable | `MACOS_NOTARY_ISSUER_ID` |
+
+This job has never run. It needs an Apple Developer Program membership, so expect to fix details on its first run. The entitlement in `scripts/boot-studio-entitlements.plist` is the usual one for a PyInstaller app and may need changing.
 
 ## Before publishing
 

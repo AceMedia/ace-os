@@ -44,10 +44,15 @@ analysis = Analysis(
     datas=[(str(logo), '.')] + plugins + copy_metadata('fs') + copy_metadata('pyfatfs'),
     hiddenimports=plugin_modules + ['boot_studio_platform', 'boot_studio_writer'],
 )
+# Only the macOS signing job sets an identity. Without one the build is unchanged.
+codesign_identity = os.environ.get('ACE_MAC_CODESIGN_IDENTITY') or None
+entitlements = str(source / 'boot-studio-entitlements.plist') if codesign_identity else None
 exe = EXE(PYZ(analysis.pure), analysis.scripts, analysis.binaries, analysis.datas,
-          name='Ace Boot Studio', console=False, upx=False, version=version_info)
+          name='Ace Boot Studio', console=False, upx=False, version=version_info,
+          codesign_identity=codesign_identity, entitlements_file=entitlements)
 if sys.platform == 'darwin':
     app = BUNDLE(exe, name='Ace Boot Studio.app',
                  bundle_identifier='ninja.acemedia.os.bootstudio',
+                 codesign_identity=codesign_identity, entitlements_file=entitlements,
                  # macOS bundle versions have three parts.
                  version=version.rsplit('.', 1)[0])
