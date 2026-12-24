@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Trial manifest. For a Store submission, Name, Publisher and PublisherDisplayName
+     must be replaced with the values Partner Center gives for the reserved app name. -->
+<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+         xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+         xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+         IgnorableNamespaces="uap rescap">
+  <Identity Name="AceMedia.AceBootStudio" Publisher="CN=Ace Boot Studio MSIX Trial"
+            Version="0.0.0.0" ProcessorArchitecture="x64" />
+  <Properties>
+    <DisplayName>Ace Boot Studio</DisplayName>
+    <PublisherDisplayName>Ace Media</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+  </Properties>
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+  <Resources>
+    <Resource Language="en-GB" />
+  </Resources>
+  <Applications>
+    <Application Id="AceBootStudio" Executable="AceBootStudio.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements DisplayName="Ace Boot Studio"
+                          Description="Builds verified boot images for Ace OS"
+                          BackgroundColor="transparent"
+                          Square150x150Logo="Assets\Square150x150Logo.png"
+                          Square44x44Logo="Assets\Square44x44Logo.png" />
+    </Application>
+  </Applications>
+  <Capabilities>
+    <rescap:Capability Name="runFullTrust" />
+  </Capabilities>
+</Package>

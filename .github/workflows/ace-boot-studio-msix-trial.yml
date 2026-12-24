@@ -1,0 +1,112 @@
+name: Ace Boot Studio MSIX trial
+# A trial of Microsoft Store packaging. It publishes nothing and submits nothing.
+# The package it saves is unsigned: the Store signs packages it accepts.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Four-part version. The Store needs the last part to be 0.
+        type: string
+        default: 0.0.1.0
+  pull_request:
+    paths:
+      - .github/workflows/ace-boot-studio-msix-trial.yml
+      - scripts/msix/**
+permissions:
+  contents: read
+env:
+  ACE_BOOT_STUDIO_VERSION: ${{ inputs.version || '0.0.1.0' }}
+jobs:
+  msix:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Get the exact source revision
+        shell: bash
+        run: |
+          git init
+          git fetch --no-tags --depth=1 "https://github.com/$GITHUB_REPOSITORY.git" "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+      - name: Set up Python with Tk
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.13.17'
+      - name: Build the Windows executable
+        shell: bash
+        env:
+          PYTHONHASHSEED: '0'
+        run: |
+          export SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
+          python -m pip install --disable-pip-version-check -r scripts/requirements-boot-studio-media.txt -c scripts/constraints-boot-studio.txt PyInstaller==6.22.3
+          python -m PyInstaller --noconfirm scripts/boot-studio.spec
+          test -f "dist/Ace Boot Studio.exe"
+      - name: Lay out the package
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force layout/Assets | Out-Null
+          Copy-Item 'dist/Ace Boot Studio.exe' layout/AceBootStudio.exe
+          $logo = if (Test-Path scripts/boot-studio.png) { 'scripts/boot-studio.png' } else { 'prototype/brand/boot-studio.png' }
+          Add-Type -AssemblyName System.Drawing
+          $source = [System.Drawing.Image]::FromFile((Resolve-Path $logo))
+          foreach ($asset in @{ 'StoreLogo.png' = 50; 'Square44x44Logo.png' = 44; 'Square150x150Logo.png' = 150 }.GetEnumerator()) {
+            $bitmap = New-Object System.Drawing.Bitmap $asset.Value, $asset.Value
+            $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+            $graphics.InterpolationMode = 'HighQualityBicubic'
+            $graphics.DrawImage($source, 0, 0, $asset.Value, $asset.Value)
+            $bitmap.Save((Join-Path (Resolve-Path layout/Assets) $asset.Key), [System.Drawing.Imaging.ImageFormat]::Png)
+            $graphics.Dispose(); $bitmap.Dispose()
+          }
+          $source.Dispose()
+          (Get-Content scripts/msix/AppxManifest.xml -Raw).Replace('0.0.0.0', $env:ACE_BOOT_STUDIO_VERSION) |
+            Set-Content layout/AppxManifest.xml -Encoding utf8
+          Get-ChildItem layout -Recurse | Select-Object FullName, Length
+      - name: Pack the MSIX
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $kit = Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin\10.*\x64\makeappx.exe' | Sort-Object FullName | Select-Object -Last 1
+          "KIT=$($kit.DirectoryName)" >> $env:GITHUB_ENV
+          New-Item -ItemType Directory -Force package | Out-Null
+          & $kit.FullName pack /d layout /p package/Ace-Boot-Studio-Windows-x64.msix /o
+          if ($LASTEXITCODE) { throw 'makeappx failed' }
+          $hash = (Get-FileHash package/Ace-Boot-Studio-Windows-x64.msix -Algorithm SHA256).Hash.ToLower()
+          "$hash  Ace-Boot-Studio-Windows-x64.msix" | Set-Content package/Ace-Boot-Studio-Windows-x64.msix.sha256 -Encoding ascii
+          "$env:GITHUB_SHA" | Set-Content package/source-revision.txt -Encoding ascii
+      - name: Install and start a test-signed copy on the runner
+        run: |
+          # The test certificate is made on this runner and never leaves it.
+          # The saved package stays unsigned.
+          $ErrorActionPreference = 'Stop'
+          Copy-Item package/Ace-Boot-Studio-Windows-x64.msix test.msix
+          $cert = New-SelfSignedCertificate -Type Custom -Subject 'CN=Ace Boot Studio MSIX Trial' -KeyUsage DigitalSignature `
+            -CertStoreLocation Cert:\CurrentUser\My -NotAfter (Get-Date).AddDays(1) `
+            -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}')
+          Export-Certificate -Cert $cert -FilePath trial.cer | Out-Null
+          Import-Certificate -FilePath trial.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
+          & "$env:KIT\signtool.exe" sign /fd SHA256 /sha1 $cert.Thumbprint test.msix
+          if ($LASTEXITCODE) { throw 'signtool failed' }
+          Add-AppxPackage -Path test.msix
+          $package = Get-AppxPackage -Name AceMedia.AceBootStudio
+          if (-not $package) { throw 'The package did not install' }
+          $package | Format-List Name, Version, PackageFamilyName, InstallLocation, SignatureKind
+          Start-Process "shell:AppsFolder\$($package.PackageFamilyName)!AceBootStudio"
+          $deadline = (Get-Date).AddSeconds(60); $window = $null
+          while ((Get-Date) -lt $deadline -and -not $window) {
+            Start-Sleep -Seconds 2
+            $window = Get-Process AceBootStudio -ErrorAction SilentlyContinue | Where-Object MainWindowTitle -eq 'Ace Boot Studio'
+          }
+          Get-Process AceBootStudio -ErrorAction SilentlyContinue | Format-Table Id, MainWindowTitle, Path
+          if (-not $window) { throw 'Boot Studio did not show its window from the installed package' }
+          Start-Sleep -Seconds 5
+          if (-not (Get-Process AceBootStudio -ErrorAction SilentlyContinue)) { throw 'Boot Studio closed straight after starting' }
+          Get-Process AceBootStudio | Stop-Process -Force
+          Remove-AppxPackage -Package $package.PackageFullName
+      - name: Save the unsigned trial package
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: ace-boot-studio-windows-x64-msix-trial
+          path: package/
+          if-no-files-found: error
+          retention-days: 7
