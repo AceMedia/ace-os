@@ -11,6 +11,11 @@ on:
         type: choice
         options: [none, signpath, azure]
         default: none
+      mac_signing:
+        description: macOS signing. Leave as none until an Apple Developer ID is set up.
+        type: choice
+        options: [none, developer-id]
+        default: none
 permissions:
   contents: read
 env:
@@ -263,6 +268,101 @@ jobs:
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: ace-boot-studio-windows-x64
+          path: package/
+          if-no-files-found: error
+          retention-days: 7
+  # macOS signing and notarisation. Nothing here runs while mac_signing is none.
+  # It has never run: it needs an Apple Developer Program membership first.
+  # See docs/boot-studio-release.md for the secrets and variables.
+  mac-sign:
+    if: inputs.mac_signing != 'none'
+    needs: mac-package
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+          - runner: macos-15-intel
+            arch: x86_64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    environment: release-signing
+    env:
+      ACE_MAC_ARCH: ${{ matrix.arch }}
+      KEYCHAIN: ${{ github.workspace }}/../signing.keychain-db
+    steps:
+      - name: Get the exact source revision
+        run: |
+          git init
+          git fetch --no-tags --depth=1 "https://github.com/$GITHUB_REPOSITORY.git" "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+      - name: Set up Python with Tk
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.13'
+      - name: Put the Developer ID certificate in a temporary keychain
+        env:
+          MACOS_CERTIFICATE_P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+        run: |
+          keychain_password="$(openssl rand -hex 24)"
+          printf '%s' "$MACOS_CERTIFICATE_P12" | base64 --decode >"$RUNNER_TEMP/certificate.p12"
+          security create-keychain -p "$keychain_password" "$KEYCHAIN"
+          security set-keychain-settings -lut 3600 "$KEYCHAIN"
+          security unlock-keychain -p "$keychain_password" "$KEYCHAIN"
+          security import "$RUNNER_TEMP/certificate.p12" -P "$MACOS_CERTIFICATE_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN"
+          security set-key-partition-list -S apple-tool:,apple: -k "$keychain_password" "$KEYCHAIN" >/dev/null
+          security list-keychains -d user -s "$KEYCHAIN"
+          rm -f "$RUNNER_TEMP/certificate.p12"
+      - name: Build and sign the application
+        env:
+          # For example: Developer ID Application: Your Name (TEAMID1234)
+          ACE_MAC_CODESIGN_IDENTITY: ${{ vars.MACOS_SIGNING_IDENTITY }}
+        run: |
+          test -n "$ACE_MAC_CODESIGN_IDENTITY"
+          python -m pip install --disable-pip-version-check -r scripts/requirements-boot-studio-media.txt PyInstaller==6.22.3
+          python -m PyInstaller --noconfirm scripts/boot-studio.spec
+          app="dist/Ace Boot Studio.app"
+          test "$(lipo -archs "$app/Contents/MacOS/Ace Boot Studio")" = "$ACE_MAC_ARCH"
+          codesign --verify --deep --strict --verbose=2 "$app"
+          codesign --display --verbose=2 "$app" 2>&1 | tee signature.txt
+          grep -F 'flags=0x10000(runtime)' signature.txt
+          grep -F "Authority=$ACE_MAC_CODESIGN_IDENTITY" <(codesign --display --verbose=4 "$app" 2>&1)
+          "$app/Contents/MacOS/Ace Boot Studio" --help | grep -F -- '--flavour'
+      - name: Notarise and staple
+        env:
+          MACOS_NOTARY_KEY_P8: ${{ secrets.MACOS_NOTARY_KEY_P8 }}
+          MACOS_NOTARY_KEY_ID: ${{ vars.MACOS_NOTARY_KEY_ID }}
+          MACOS_NOTARY_ISSUER_ID: ${{ vars.MACOS_NOTARY_ISSUER_ID }}
+        run: |
+          app="dist/Ace Boot Studio.app"
+          printf '%s' "$MACOS_NOTARY_KEY_P8" >"$RUNNER_TEMP/notary.p8"
+          ditto -c -k --keepParent "$app" "$RUNNER_TEMP/submit.zip"
+          xcrun notarytool submit "$RUNNER_TEMP/submit.zip" --key "$RUNNER_TEMP/notary.p8" \
+            --key-id "$MACOS_NOTARY_KEY_ID" --issuer "$MACOS_NOTARY_ISSUER_ID" --wait --timeout 45m | tee notary.txt
+          rm -f "$RUNNER_TEMP/notary.p8"
+          grep -F 'status: Accepted' notary.txt
+          xcrun stapler staple "$app"
+          xcrun stapler validate "$app"
+          spctl --assess --type execute --verbose=2 "$app"
+      - name: Package the stapled application and write its checksum
+        run: |
+          # The checksum describes the signed, stapled package, never the unsigned one.
+          mkdir package
+          filename="Ace-Boot-Studio-macOS-$ACE_MAC_ARCH.zip"
+          ditto -c -k --keepParent "dist/Ace Boot Studio.app" "package/$filename"
+          cd package
+          shasum -a 256 "$filename" >"$filename.sha256"
+          shasum -a 256 -c "$filename.sha256"
+          printf '%s\n' "$GITHUB_SHA" >source-revision.txt
+      - name: Remove the temporary keychain
+        if: always()
+        run: security delete-keychain "$KEYCHAIN" || true
+      - name: Save the signed macOS build
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: ace-boot-studio-macos-${{ matrix.arch }}-signed
           path: package/
           if-no-files-found: error
           retention-days: 7
